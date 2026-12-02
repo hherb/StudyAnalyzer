@@ -97,11 +97,12 @@ while building* / *As built*.
 - **#170 and #171 are fixed** on `fix/repin-821-doc-and-appraisal-followups`
   (PR #173), with the re-pin to bmlib #821's merge (the RoB 2 fixture
   unchanged). `cargo doc -D warnings` is now a gate and a CI step. Compare
-  keeps a stored answer to a question the rules dropped (`known: false`).
+  keeps a stored answer to a question the rules dropped (`known: false`),
+  the reader's or the machine's on a paired run under earlier rules.
   `AppraisalEdit<S>` is generic over its mark's span, and only the webview's
   `Utf16Span` form reads from JSON. `ipc_requests.json` pins the requests the
   webview builds, and Rust decodes them. The read-back damage branches are
-  tested. Tests at head: core 780 passed and 1 ignored, src-tauri 95,
+  tested. Tests at head: core 781 passed and 1 ignored, src-tauri 95,
   vitest 274.
 
 ## Calls later work builds on

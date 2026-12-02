@@ -161,8 +161,8 @@ pub async fn confirm_appraisal<R: Runtime>(
 
 /// `edit` as the core takes it: a mark's span arrives in UTF-16 units of
 /// appraisal `appraisal_id`'s text (the webview's), and is converted into
-/// code points here, the one boundary. A span ending inside a character or
-/// past the text is `invalid_input`; every other edit passes as it is.
+/// code points here, the one boundary. A span starting or ending inside a
+/// character, or past the text, is `invalid_input`; every other edit passes as it is.
 fn from_webview(
     db: &mut dyn bmlib::db::Db,
     appraisal_id: i64,
@@ -233,8 +233,8 @@ fn from_webview(
 }
 
 /// Span `units` (UTF-16, the webview's) of appraisal `appraisal_id`'s text in
-/// code points; one ending inside a character or past the text is
-/// `invalid_input`.
+/// code points; one starting or ending inside a character, or past the
+/// text, is `invalid_input`.
 fn code_points(
     db: &mut dyn bmlib::db::Db,
     appraisal_id: i64,

@@ -52,7 +52,8 @@ in flight and what is owed stays in `HANDOVER.md`.
   `handler()`, `commands()`, `api.ts` and the vitest call list together.
   After a deliberate change: `UPDATE_CONTRACT=1 cargo test -p studyanalyzer
   contract`, review the diff, rerun. Requests go the other way (#171):
-  `appraisalTab.test.ts` writes what the real builders send to
+  `appraisalTab.test.ts` writes what the tab's builders send (the note and
+  the cleared mark as literals mirroring `AppraisalDomain.svelte`) to
   `src/lib/fixtures/ipc_requests.json` (`pnpm exec vitest run -u` rewrites
   it), and `contract.rs`'s `webview_requests_decode` decodes each request
   and checks that it reads back unchanged. A request whose spans are UTF-16

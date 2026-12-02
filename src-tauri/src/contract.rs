@@ -62,7 +62,9 @@ const FIXTURE: &str = concat!(
 );
 
 /// The requests the webview sends, as `src/lib/appraisalTab.test.ts` writes
-/// them from the real builders (`pnpm exec vitest run -u` rewrites it).
+/// them: from the tab's builders, and as literals mirroring
+/// `AppraisalDomain.svelte` for the note and the cleared mark
+/// (`pnpm exec vitest run -u` rewrites it).
 const REQUESTS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../src/lib/fixtures/ipc_requests.json"
@@ -1531,8 +1533,9 @@ fn every_registered_command_is_listed() {
     assert_eq!(registered, listed, "add the command to commands() here");
 }
 
-/// The kind name of edit `e`; a new kind fails to compile here until named,
-/// and then [`webview_requests_decode`] until the frontend's test sends one.
+/// The kind name of edit `e`; a new kind fails to compile here until named.
+/// Name it in [`webview_requests_decode`]'s `every` too, which then fails
+/// until the frontend's test sends one.
 fn edit_kind(e: &AppraisalEdit<Utf16Span>) -> &'static str {
     match e {
         AppraisalEdit::Answer { .. } => "answer",
@@ -1565,11 +1568,12 @@ fn webview_requests_decode() {
     );
     assert!(input.outcomes.iter().any(|o| o.from_proposed.is_none()));
     let mut kinds = Vec::new();
+    let mut spans = Vec::new();
     for v in sent("edit_appraisal") {
         let e: AppraisalEdit<Utf16Span> = serde_json::from_value(v.clone()).unwrap();
         assert_eq!(serde_json::to_value(&e).unwrap(), v);
         if let AppraisalEdit::Mark { span: Some(s), .. } = &e {
-            assert_eq!(*s, Utf16Span { start: 22, end: 35 });
+            spans.push(*s);
         }
         kinds.push(edit_kind(&e));
     }
@@ -1586,4 +1590,9 @@ fn webview_requests_decode() {
     ];
     every.sort_unstable();
     assert_eq!(kinds, every, "send every edit kind in appraisalTab.test.ts");
+    assert_eq!(
+        spans,
+        [Utf16Span { start: 22, end: 35 }],
+        "send one mark with a span"
+    );
 }
