@@ -68,8 +68,9 @@ pub struct ConfirmedOutcomeInput {
 /// One write of the reader to their appraisal. `domain` and `outcome` name
 /// where it goes: D1 with no outcome, D2–D5 with the index of a confirmed
 /// outcome. `S` is a mark's span: [`TextSpan`] (code points) as [`edit`]
-/// takes it, or [`crate::view::Utf16Span`] as the webview sends it. Only the webview's
-/// form is read from JSON ([`WebviewSpan`]), so a command must convert it.
+/// takes it, or [`crate::view::Utf16Span`] as the webview sends it. Only
+/// the webview's form is read from JSON ([`WebviewSpan`]), so a command
+/// must convert it.
 ///
 /// ```
 /// use studyanalyzer_core::{appraisal_store::AppraisalEdit, view::Utf16Span};

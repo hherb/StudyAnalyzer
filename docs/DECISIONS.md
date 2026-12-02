@@ -51,7 +51,13 @@ in flight and what is owed stays in `HANDOVER.md`.
   `contract()` plus `SameKeys` rows; a new command goes in `lib.rs`'s
   `handler()`, `commands()`, `api.ts` and the vitest call list together.
   After a deliberate change: `UPDATE_CONTRACT=1 cargo test -p studyanalyzer
-  contract`, review the diff, rerun.
+  contract`, review the diff, rerun. Requests go the other way (#171):
+  `appraisalTab.test.ts` writes what the real builders send to
+  `src/lib/fixtures/ipc_requests.json` (`pnpm exec vitest run -u` rewrites
+  it), and `contract.rs`'s `webview_requests_decode` decodes each request
+  and checks that it reads back unchanged. A request whose spans are UTF-16
+  is its own type (`AppraisalEdit<Utf16Span>`; only a `WebviewSpan` reads
+  from JSON), converted in the command.
 
 ## Phase 2b: the Interrogator (plan `2026-11-02-phase2b-interrogator.md`)
 
