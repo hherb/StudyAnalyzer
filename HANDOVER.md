@@ -162,6 +162,11 @@ PRISMA, the hand-off, the paper library) are in
     run before *Save and compare* (any route that does now marks it not
     blind);
   - [ ] *N analysed* `12.5` is refused in the reader's words before confirm.
+  - [ ] a dropped question in compare (PR #173; only a DB edit makes one:
+    rename a paired run's `1.2` answer in `evidence_answers` to `1.0` and
+    bump its `rob2_prompt_version`): the row comes after D1's known ones,
+    says the rules no longer have it, shows the machine's answer beside
+    *Not answered*, and is never *Differs*.
 - **Sign off:** compare shows the open revision by default while one is
   open; design §6 says the first record (DECISIONS, *Evidence weight
   appraisal*).
