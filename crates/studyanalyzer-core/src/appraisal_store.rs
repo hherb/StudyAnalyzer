@@ -1833,7 +1833,9 @@ pub(crate) mod tests {
     /// A row the store did not write is read back as corrupt: version
     /// numbers that are not 0, 1, 2… (two first records the schema's unique
     /// key refuses outright), an answer naming no question, D1 naming an
-    /// outcome, D2 naming one not confirmed, and a mark past the text's end.
+    /// outcome, D2 naming one not confirmed, a mark past the text's end or
+    /// half stored, a revision before the save, outcomes on an appraisal not
+    /// confirmed, and a gap in the outcomes' positions.
     #[test]
     fn a_damaged_row_is_corrupt() {
         let damages = [
@@ -1842,6 +1844,13 @@ pub(crate) mod tests {
             "UPDATE evidence_appraisal_answers SET outcome = 0",
             "UPDATE evidence_appraisal_answers SET domain = 'D2', outcome = 2, question_id = '2.1'",
             "UPDATE evidence_appraisal_answers SET mark_end = 100000",
+            "UPDATE evidence_appraisal_answers SET mark_end = NULL",
+            "INSERT INTO evidence_appraisal_versions (appraisal_id, number, algorithm_version,
+                                                      ladder_version)
+             SELECT appraisal_id, 1, algorithm_version, ladder_version
+             FROM evidence_appraisal_versions",
+            "UPDATE evidence_appraisals SET confirmed_at = NULL, design = NULL, rct_layout = NULL",
+            "UPDATE evidence_appraisal_outcomes SET position = 2 WHERE position = 1",
         ];
         for damage in damages {
             let mut c = open_memory_store().unwrap();
@@ -1899,6 +1908,30 @@ pub(crate) mod tests {
                 "UPDATE evidence_appraisal_versions SET frozen_at = datetime('now'), closed_at = NULL",
             );
             assert_eq!(answered(&stored(&mut c, a).versions[0]), before, "{damage}");
+        }
+    }
+
+    /// A saved appraisal whose revisions break the order of versions is
+    /// Corrupt: a frozen revision (only the first record is frozen), and an
+    /// open revision with a later one after it.
+    #[test]
+    fn a_saved_appraisal_with_damaged_revisions_is_corrupt() {
+        let damages = [
+            "UPDATE evidence_appraisal_versions SET frozen_at = datetime('now') WHERE number = 1",
+            "INSERT INTO evidence_appraisal_versions (appraisal_id, number, algorithm_version,
+                                                      ladder_version)
+             SELECT appraisal_id, 2, algorithm_version, ladder_version
+             FROM evidence_appraisal_versions WHERE number = 1",
+        ];
+        for damage in damages {
+            let mut c = open_memory_store().unwrap();
+            let (_, a, _) = confirmed(&mut c);
+            answer_low(&mut c, a, 2);
+            save(&mut c, a).unwrap();
+            edit(&mut c, a, &answer(Domain::D1, None, "1.2", Answer::N)).unwrap();
+            assert_eq!(stored(&mut c, a).versions.len(), 2);
+            sql(&mut c, damage);
+            corrupt(appraisal(&mut c, a));
         }
     }
 
