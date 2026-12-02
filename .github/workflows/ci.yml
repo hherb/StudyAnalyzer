@@ -82,3 +82,9 @@ jobs:
       - name: Test the Rust
         if: hashFiles('Cargo.toml') != ''
         run: cargo test --workspace
+
+      - name: Check the Rust docs
+        if: hashFiles('Cargo.toml') != ''
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --workspace

@@ -38,6 +38,8 @@ own `finalcheck`, not this one.
      - `Test the Rust` → `cargo test --workspace`. A contract failure (`json_matches_the_fixture`) means
        the frontend's JSON changed: rerun with `UPDATE_CONTRACT=1`, review the fixture's diff, and update
        `src/lib/api.ts` to match.
+     - `Check the Rust docs` → `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace` (most often a
+       public doc linking to a private item: make it a plain code span)
      - A bmlib fetch or compile failure → check the `rev` pin in the root `Cargo.toml` is a commit on
        bmlib's `main` (`git -C ~/src/bmlib branch -r --contains <rev>`).
 

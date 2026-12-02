@@ -95,7 +95,7 @@ impl From<StoreError> for LibraryFault {
 /// installation (its id made on first use, [`LIBRARY_INSTALLATION_KEY`]) and
 /// `label` (the app and the machine, [`LIBRARY_LABEL_FALLBACK`] when bmlib
 /// refuses it). An empty folder becomes a library the first time it is
-/// opened ([`opened_before`]); once opened, a folder that has lost its
+/// opened (`opened_before`); once opened, a folder that has lost its
 /// marker (an unmounted drive leaves its empty mount point) is unreachable.
 /// One that cannot be used is [`Configured::Unreachable`], logged, ending
 /// with why the launch could not reach it (see [`configured_with`]).

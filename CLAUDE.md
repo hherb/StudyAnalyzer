@@ -41,8 +41,9 @@ Everything must pass before a commit.
 - **StudyAnalyzer** (from the repo root; CI runs the same):
   `pnpm run check:web`, `pnpm run test:web`, `pnpm exec vite build`,
   `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`. A change to these commands changes
-  [ci.yml](.github/workflows/ci.yml) with it.
+  `cargo test --workspace`,
+  `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`. A change to
+  these commands changes [ci.yml](.github/workflows/ci.yml) with it.
 
 ## Coding rules
 

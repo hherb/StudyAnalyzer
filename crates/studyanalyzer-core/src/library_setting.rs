@@ -452,7 +452,7 @@ pub(crate) fn ready(
 
 /// Moves every source kept in the app into the library set (§4.7, run from
 /// the setting). Without a usable library it is [`SettingError::Unreachable`]
-/// (its reason ending with `launch_note`, see [`ready`]).
+/// (its reason ending with `launch_note`, see `ready`).
 pub fn move_in(
     db: &mut dyn Db,
     label: &str,
