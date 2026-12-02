@@ -95,7 +95,7 @@ while building* / *As built*.
   `2026-11-26-evidence-tab-3-appraisal.md`, with its *Changed while
   building*; calls in `docs/DECISIONS.md`).
 - **#170 and #171 are fixed** on `fix/repin-821-doc-and-appraisal-followups`
-  (its PR, open), with the re-pin to bmlib #821's merge (the RoB 2 fixture
+  (PR #173), with the re-pin to bmlib #821's merge (the RoB 2 fixture
   unchanged). `cargo doc -D warnings` is now a gate and a CI step. Compare
   keeps a stored answer to a question the rules dropped (`known: false`).
   `AppraisalEdit<S>` is generic over its mark's span, and only the webview's
@@ -112,7 +112,7 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **Merge** `fix/repin-821-doc-and-appraisal-followups`'s PR (#170, #171).
+1. **Merge PR #173** (#170, #171).
 2. **The appraisal's hand check** (owed, below). Phase 4 must also check
    marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
