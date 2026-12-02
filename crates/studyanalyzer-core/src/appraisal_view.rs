@@ -230,13 +230,15 @@ pub struct CompareRowView {
     /// RoB 2's number.
     pub question_id: String,
     /// Whether today's rules ask this question. A row that is not known
-    /// holds the reader's stored answer to a question a re-pin dropped,
-    /// shown as stored and never counted as a difference.
+    /// holds an answer to a question a re-pin dropped, the reader's stored
+    /// one or the machine's on a run under earlier rules, shown as stored
+    /// and never counted as a difference.
     pub known: bool,
     /// The reader's answer, when it counts (asked under their answers); on
     /// a row that is not known, their stored answer.
     pub reader: Option<String>,
-    /// The machine's answer, once its domain is done.
+    /// The machine's answer, once its domain is done (on a row that is not
+    /// known, as its run under earlier rules stored it).
     pub machine: Option<String>,
     /// Whether both answered a known question and their answers differ: a
     /// side with no answer (not applicable, not answered, or a domain the
@@ -957,22 +959,24 @@ impl Shown<'_> {
 /// answered. The reader's answer counts only where it is asked under their
 /// answers (`record`); the machine's is read from its revealed run view
 /// (`machine`, as text, so a run under earlier rules is compared as made).
-/// The reader's stored answer to a question today's rules lack (version
-/// `v`'s) gets a row marked not known after its domain's known ones.
+/// An answer to a question today's rules lack, the reader's (version `v`'s)
+/// or the machine's (a run under earlier rules), gets a row marked not known
+/// after its domain's known ones, never a difference.
 fn compare_view(
     a: &StoredAppraisal,
     v: &StoredVersion,
     record: &RaterRecord,
     machine: Option<&EvidenceRunView>,
 ) -> Result<CompareView, StoreError> {
+    let machine_domain = |domain: Domain, outcome: Option<usize>| match outcome {
+        None => machine.and_then(|m| m.study.as_ref()),
+        Some(o) => machine
+            .and_then(|m| m.outcomes.iter().find(|x| x.index == o))
+            .and_then(|x| x.domains.iter().find(|d| d.domain == domain_name(domain))),
+    };
     let machine_answer = |domain: Domain, outcome: Option<usize>, q: &str| {
-        let d = match outcome {
-            None => machine.and_then(|m| m.study.as_ref()),
-            Some(o) => machine
-                .and_then(|m| m.outcomes.iter().find(|x| x.index == o))
-                .and_then(|x| x.domains.iter().find(|d| d.domain == domain_name(domain))),
-        };
-        d.and_then(|d| d.answers.iter().find(|x| x.question_id == q))
+        machine_domain(domain, outcome)
+            .and_then(|d| d.answers.iter().find(|x| x.question_id == q))
             .map(|x| x.answer.clone())
     };
     let mut outcomes = Vec::new();
@@ -1004,23 +1008,37 @@ fn compare_view(
                     machine,
                 });
             }
-            // The machine's run reads an unknown question id as `Corrupt`
-            // (`evidence_rows`), so only the reader's side can hold one.
+            // Either side can hold an answer to a question today's rules
+            // lack: the reader's version, or a paired run under earlier rules
+            // (`check_question` lets those through). Reader's ids first, then
+            // the machine's others.
             let known = questions(domain);
-            for x in v.answers.iter().filter(|x| {
-                x.domain == domain
-                    && x.outcome == outcome
-                    && !known.contains(&x.question_id.as_str())
-            }) {
-                let Some(answer) = x.answer else {
-                    continue;
-                };
+            let mut dropped: Vec<&str> = v
+                .answers
+                .iter()
+                .filter(|x| x.domain == domain && x.outcome == outcome && x.answer.is_some())
+                .map(|x| x.question_id.as_str())
+                .collect();
+            for x in machine_domain(domain, outcome).map_or(&[][..], |d| &d.answers) {
+                if !dropped.contains(&x.question_id.as_str()) {
+                    dropped.push(&x.question_id);
+                }
+            }
+            dropped.retain(|q| !known.contains(q));
+            for q in dropped {
+                let reader = v
+                    .answers
+                    .iter()
+                    .find(|x| x.domain == domain && x.outcome == outcome && x.question_id == q)
+                    .and_then(|x| x.answer.as_ref())
+                    .map(wire)
+                    .transpose()?;
                 rows.push(CompareRowView {
                     domain: domain_name(domain).to_string(),
-                    question_id: x.question_id.clone(),
+                    question_id: q.to_string(),
                     known: false,
-                    reader: Some(wire(&answer)?),
-                    machine: None,
+                    reader,
+                    machine: machine_answer(domain, outcome, q),
                     differs: false,
                 });
             }
@@ -1254,6 +1272,49 @@ mod tests {
         assert_eq!((r.domain.as_str(), r.reader.as_deref()), ("D1", Some("NI")));
         assert!(rows[..at].iter().all(|r| r.domain == "D1" && r.known));
         assert_ne!(rows[at + 1].domain, "D1");
+    }
+
+    /// A paired run under earlier rules keeps its answers to questions the
+    /// rules no longer have: one the reader answered too shows both sides
+    /// (never a difference), and one only the machine answered gets its own
+    /// row, both after the domain's known rows.
+    #[test]
+    fn compare_keeps_the_machine_s_answer_to_a_dropped_question() {
+        let mut c = open_memory_store().unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let (aid, run) = confirmed(&mut c, &p, cid, 1);
+        save_pending(&mut c, &p, cid, run, &[]);
+        for e in low_answers(1) {
+            edit(&mut c, aid, &e).unwrap();
+        }
+        for sql in [
+            "UPDATE evidence_answers SET question_id = '1.9' WHERE question_id = '1.1'",
+            "UPDATE evidence_answers SET question_id = '1.0' WHERE question_id = '1.2'",
+            "UPDATE evidence_runs SET rob2_prompt_version = rob2_prompt_version + 1",
+            "INSERT INTO evidence_appraisal_answers (version_id, domain, question_id, answer)
+             SELECT id, 'D1', '1.9', 'NI' FROM evidence_appraisal_versions",
+        ] {
+            bmlib::db::execute(&mut c, sql, &[]).unwrap();
+        }
+        reveal_now(&mut c, aid).unwrap();
+        let rows = view(&mut c, aid)
+            .compare
+            .unwrap()
+            .outcomes
+            .remove(0)
+            .questions;
+        let row = |id: &str| rows.iter().position(|r| r.question_id == id).unwrap();
+        let (both, machine_only) = (row("1.9"), row("1.0"));
+        let r = &rows[both];
+        assert!(!r.known && !r.differs && r.machine.is_some());
+        assert_eq!(r.reader.as_deref(), Some("NI"));
+        let r = &rows[machine_only];
+        assert!(!r.known && !r.differs && r.reader.is_none() && r.machine.is_some());
+        let first = both.min(machine_only);
+        assert!(rows[..first].iter().all(|r| r.domain == "D1" && r.known));
+        assert!(rows[first..=both.max(machine_only)]
+            .iter()
+            .all(|r| r.domain == "D1" && !r.known));
     }
 
     /// One override is one departure: D1 overridden to high departs from the
