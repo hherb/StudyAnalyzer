@@ -229,13 +229,18 @@ pub struct CompareRowView {
     pub domain: String,
     /// RoB 2's number.
     pub question_id: String,
-    /// The reader's answer, when it counts (asked under their answers).
+    /// Whether today's rules ask this question. A row that is not known
+    /// holds the reader's stored answer to a question a re-pin dropped,
+    /// shown as stored and never counted as a difference.
+    pub known: bool,
+    /// The reader's answer, when it counts (asked under their answers); on
+    /// a row that is not known, their stored answer.
     pub reader: Option<String>,
     /// The machine's answer, once its domain is done.
     pub machine: Option<String>,
-    /// Whether both answered and their answers differ: a side with no answer
-    /// (not applicable, not answered, or a domain the machine has not done)
-    /// is no disagreement.
+    /// Whether both answered a known question and their answers differ: a
+    /// side with no answer (not applicable, not answered, or a domain the
+    /// machine has not done) is no disagreement.
     pub differs: bool,
 }
 
@@ -244,7 +249,8 @@ pub struct CompareRowView {
 pub struct CompareOutcomeView {
     /// The outcome's index.
     pub index: usize,
-    /// Every question either rater answered, in RoB 2's order.
+    /// Every question either rater answered, in RoB 2's order; per domain,
+    /// any answer to a question today's rules lack comes after its known ones.
     pub questions: Vec<CompareRowView>,
 }
 
@@ -555,7 +561,7 @@ fn read_view(
     });
     let record = rater_record(v);
     let compare = revealed
-        .then(|| compare_view(&a, &record, shown.as_ref()))
+        .then(|| compare_view(&a, v, &record, shown.as_ref()))
         .transpose()?;
     Ok(AppraisalView {
         id: a.id,
@@ -951,8 +957,11 @@ impl Shown<'_> {
 /// answered. The reader's answer counts only where it is asked under their
 /// answers (`record`); the machine's is read from its revealed run view
 /// (`machine`, as text, so a run under earlier rules is compared as made).
+/// The reader's stored answer to a question today's rules lack (version
+/// `v`'s) gets a row marked not known after its domain's known ones.
 fn compare_view(
     a: &StoredAppraisal,
+    v: &StoredVersion,
     record: &RaterRecord,
     machine: Option<&EvidenceRunView>,
 ) -> Result<CompareView, StoreError> {
@@ -989,9 +998,30 @@ fn compare_view(
                 rows.push(CompareRowView {
                     domain: domain_name(domain).to_string(),
                     question_id: q.to_string(),
+                    known: true,
                     differs: reader.is_some() && machine.is_some() && reader != machine,
                     reader,
                     machine,
+                });
+            }
+            // The machine's run reads an unknown question id as `Corrupt`
+            // (`evidence_rows`), so only the reader's side can hold one.
+            let known = questions(domain);
+            for x in v.answers.iter().filter(|x| {
+                x.domain == domain
+                    && x.outcome == outcome
+                    && !known.contains(&x.question_id.as_str())
+            }) {
+                let Some(answer) = x.answer else {
+                    continue;
+                };
+                rows.push(CompareRowView {
+                    domain: domain_name(domain).to_string(),
+                    question_id: x.question_id.clone(),
+                    known: false,
+                    reader: Some(wire(&answer)?),
+                    machine: None,
+                    differs: false,
                 });
             }
         }
@@ -1190,6 +1220,40 @@ mod tests {
             .collect();
         assert!(!one_sided.is_empty());
         assert!(one_sided.iter().all(|r| !r.differs));
+        assert!(rows.iter().all(|r| r.known));
+    }
+
+    /// A stored answer to a question the rules no longer have (as a re-pin
+    /// can leave) keeps a compare row, marked not known, after its domain's
+    /// known rows, and is never a difference.
+    #[test]
+    fn compare_keeps_an_answer_to_a_dropped_question() {
+        let mut c = open_memory_store().unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let (aid, _) = confirmed(&mut c, &p, cid, 1);
+        for e in low_answers(1) {
+            edit(&mut c, aid, &e).unwrap();
+        }
+        bmlib::db::execute(
+            &mut c,
+            "INSERT INTO evidence_appraisal_answers (version_id, domain, question_id, answer)
+             SELECT id, 'D1', '1.9', 'NI' FROM evidence_appraisal_versions",
+            &[],
+        )
+        .unwrap();
+        reveal_now(&mut c, aid).unwrap();
+        let rows = view(&mut c, aid)
+            .compare
+            .unwrap()
+            .outcomes
+            .remove(0)
+            .questions;
+        let at = rows.iter().position(|r| r.question_id == "1.9").unwrap();
+        let r = &rows[at];
+        assert!(!r.known && !r.differs && r.machine.is_none());
+        assert_eq!((r.domain.as_str(), r.reader.as_deref()), ("D1", Some("NI")));
+        assert!(rows[..at].iter().all(|r| r.domain == "D1" && r.known));
+        assert_ne!(rows[at + 1].domain, "D1");
     }
 
     /// One override is one departure: D1 overridden to high departs from the
