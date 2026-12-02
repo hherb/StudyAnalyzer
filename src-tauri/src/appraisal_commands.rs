@@ -11,6 +11,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+use bmlib::fulltext::canonical::TextSpan;
 use studyanalyzer_core::appraisal_rows;
 use studyanalyzer_core::appraisal_store::{self, AppraisalEdit, ConfirmInput};
 use studyanalyzer_core::appraisal_view::{self, AppraisalEvent, AppraisalView};
@@ -165,32 +166,85 @@ pub async fn confirm_appraisal<R: Runtime>(
 fn from_webview(
     db: &mut dyn bmlib::db::Db,
     appraisal_id: i64,
-    edit: AppraisalEdit,
+    edit: AppraisalEdit<Utf16Span>,
 ) -> Result<AppraisalEdit, CommandError> {
-    let (domain, outcome, question_id, units) = match edit {
-        AppraisalEdit::Mark {
+    use AppraisalEdit as E;
+    Ok(match edit {
+        E::Mark {
             domain,
             outcome,
             question_id,
-            span: Some(units),
-        } => (domain, outcome, question_id, units),
-        other => return Ok(other),
-    };
+            span,
+        } => E::Mark {
+            domain,
+            outcome,
+            question_id,
+            span: span
+                .map(|units| code_points(db, appraisal_id, units))
+                .transpose()?,
+        },
+        E::Answer {
+            domain,
+            outcome,
+            question_id,
+            answer,
+        } => E::Answer {
+            domain,
+            outcome,
+            question_id,
+            answer,
+        },
+        E::Sources {
+            domain,
+            outcome,
+            question_id,
+            protocol,
+            registry,
+            supplement,
+        } => E::Sources {
+            domain,
+            outcome,
+            question_id,
+            protocol,
+            registry,
+            supplement,
+        },
+        E::Override {
+            domain,
+            outcome,
+            judgement,
+        } => E::Override {
+            domain,
+            outcome,
+            judgement,
+        },
+        E::Escalate { outcome, escalate } => E::Escalate { outcome, escalate },
+        E::OverallOverride { outcome, judgement } => E::OverallOverride { outcome, judgement },
+        E::Note {
+            domain,
+            outcome,
+            note,
+        } => E::Note {
+            domain,
+            outcome,
+            note,
+        },
+    })
+}
+
+/// Span `units` (UTF-16, the webview's) of appraisal `appraisal_id`'s text in
+/// code points; one ending inside a character or past the text is
+/// `invalid_input`.
+fn code_points(
+    db: &mut dyn bmlib::db::Db,
+    appraisal_id: i64,
+    units: Utf16Span,
+) -> Result<TextSpan, CommandError> {
     let a = appraisal_rows::appraisal(db, appraisal_id)?
         .ok_or_else(|| CommandError::invalid_input(APPRAISAL_NOT_STORED))?;
-    let units = Utf16Span {
-        start: units.start,
-        end: units.end,
-    };
-    let span = span_from_utf16(&utf16_offsets(&a.text.text), units).ok_or_else(|| {
+    span_from_utf16(&utf16_offsets(&a.text.text), units).ok_or_else(|| {
         log::warn!("appraisal {appraisal_id}: a mark at UTF-16 {units:?} is not on the text");
         CommandError::invalid_input(SELECTION_OUTSIDE)
-    })?;
-    Ok(AppraisalEdit::Mark {
-        domain,
-        outcome,
-        question_id,
-        span: Some(span),
     })
 }
 
@@ -202,7 +256,7 @@ fn from_webview(
 pub async fn edit_appraisal<R: Runtime>(
     app: AppHandle<R>,
     appraisal_id: i64,
-    edit: AppraisalEdit,
+    edit: AppraisalEdit<Utf16Span>,
 ) -> Result<AppraisalView, CommandError> {
     blocking(app, move |s| {
         let mut db = s.connect()?;
@@ -739,29 +793,39 @@ mod tests {
         let units: Vec<u16> = t.encode_utf16().collect();
         let twice: Vec<u16> = "twice".encode_utf16().collect();
         let at = units.windows(twice.len()).position(|w| w == twice).unwrap();
-        let mark = |start, end| AppraisalEdit::Mark {
-            domain: Domain::D1,
-            outcome: None,
-            question_id: "1.1".into(),
-            span: Some(TextSpan { start, end }),
-        };
+        /// A mark on 1.1 at `span`, in either unit.
+        fn mark<S>(span: S) -> AppraisalEdit<S> {
+            AppraisalEdit::Mark {
+                domain: Domain::D1,
+                outcome: None,
+                question_id: "1.1".into(),
+                span: Some(span),
+            }
+        }
+        let units = |start, end| mark(Utf16Span { start, end });
         let start = t[..t.find("twice").unwrap()].chars().count();
-        let want = mark(start, start + "twice".len());
-        let got = from_webview(&mut db, id, mark(at, at + twice.len())).unwrap();
+        let want = mark(TextSpan {
+            start,
+            end: start + "twice".len(),
+        });
+        let got = from_webview(&mut db, id, units(at, at + twice.len())).unwrap();
         assert_eq!(got, want);
         // "😀 " (two units, then one) comes just before "twice".
         let emoji = at - 3;
-        let e = from_webview(&mut db, id, mark(emoji + 1, at)).unwrap_err();
+        let e = from_webview(&mut db, id, units(emoji + 1, at)).unwrap_err();
         assert_eq!(
             (e.kind, e.message.as_str()),
             (ErrorKind::InvalidInput, SELECTION_OUTSIDE)
         );
-        let note = AppraisalEdit::Note {
-            domain: Domain::D1,
-            outcome: None,
-            note: Some("n".into()),
-        };
-        assert_eq!(from_webview(&mut db, id, note.clone()).unwrap(), note);
+        /// A note "n" on D1, in either unit.
+        fn note<S>() -> AppraisalEdit<S> {
+            AppraisalEdit::Note {
+                domain: Domain::D1,
+                outcome: None,
+                note: Some("n".into()),
+            }
+        }
+        assert_eq!(from_webview(&mut db, id, note()).unwrap(), note());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
