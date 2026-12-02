@@ -35,6 +35,7 @@ use crate::config::APPRAISAL_NOTE_MAX_CHARS;
 use crate::evidence_rows::{ladder_step_view, wire};
 use crate::evidence_store::{any_shown, domain_name, plan_paired, StepStatus, STEP_OUTCOMES};
 use crate::store::{last_id, latest_canonical_id, PaperId, StoreError};
+use crate::view::WebviewSpan;
 
 /// What the reader confirms in steps 1 and 2: the design, its layout, and
 /// the primary outcomes to appraise, as the webview sends them.
@@ -64,12 +65,28 @@ pub struct ConfirmedOutcomeInput {
     pub result: Option<ReportedResult>,
 }
 
-/// One write of the reader to their appraisal, as the webview sends it.
-/// `domain` and `outcome` name where it goes: D1 with no outcome, D2–D5 with
-/// the index of a confirmed outcome.
+/// One write of the reader to their appraisal. `domain` and `outcome` name
+/// where it goes: D1 with no outcome, D2–D5 with the index of a confirmed
+/// outcome. `S` is a mark's span: [`TextSpan`] (code points) as [`edit`]
+/// takes it, or [`crate::view::Utf16Span`] as the webview sends it. Only
+/// the webview's form is read from JSON ([`WebviewSpan`]), so a command
+/// must convert it.
+///
+/// ```
+/// use studyanalyzer_core::{appraisal_store::AppraisalEdit, view::Utf16Span};
+/// let _: Result<AppraisalEdit<Utf16Span>, _> = serde_json::from_str("{}");
+/// ```
+/// ```compile_fail
+/// use studyanalyzer_core::appraisal_store::AppraisalEdit;
+/// let _: Result<AppraisalEdit, _> = serde_json::from_str("{}");
+/// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum AppraisalEdit {
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    bound(deserialize = "S: Deserialize<'de> + WebviewSpan")
+)]
+pub enum AppraisalEdit<S = TextSpan> {
     /// The answer to a signalling question; `None` clears it.
     Answer {
         /// The question's domain.
@@ -89,9 +106,8 @@ pub enum AppraisalEdit {
         outcome: Option<usize>,
         /// RoB 2's question number.
         question_id: String,
-        /// The span in code points of the canonical text (the command
-        /// converts the webview's UTF-16 span).
-        span: Option<TextSpan>,
+        /// The span in the canonical text, in `S`'s units.
+        span: Option<S>,
     },
     /// The ticks *I also used: protocol / registry / supplement*.
     Sources {
@@ -1080,6 +1096,7 @@ pub(crate) mod tests {
     use crate::evidence_store::{create_run, pending_steps, EvidenceStep};
     use crate::pico_store::tests::{count, paper_with_pmid, paper_with_text};
     use crate::store::open_memory_store;
+    use crate::view::Utf16Span;
     use bmlib::db::{execute, fetch_one, Value};
     use bmlib::quality::{plan_rob2, EffectScale};
     use rusqlite::Connection;
@@ -1157,13 +1174,13 @@ pub(crate) mod tests {
         appraisal(c, aid).unwrap().unwrap()
     }
 
-    /// An answer edit.
-    pub(crate) fn answer(
+    /// An answer edit (of either span type).
+    pub(crate) fn answer<S>(
         domain: Domain,
         outcome: Option<usize>,
         q: &str,
         a: Answer,
-    ) -> AppraisalEdit {
+    ) -> AppraisalEdit<S> {
         AppraisalEdit::Answer {
             domain,
             outcome,
@@ -1816,7 +1833,9 @@ pub(crate) mod tests {
     /// A row the store did not write is read back as corrupt: version
     /// numbers that are not 0, 1, 2… (two first records the schema's unique
     /// key refuses outright), an answer naming no question, D1 naming an
-    /// outcome, D2 naming one not confirmed, and a mark past the text's end.
+    /// outcome, D2 naming one not confirmed, a mark past the text's end or
+    /// half stored, a revision before the save, outcomes on an appraisal not
+    /// confirmed, and a gap in the outcomes' positions.
     #[test]
     fn a_damaged_row_is_corrupt() {
         let damages = [
@@ -1825,6 +1844,13 @@ pub(crate) mod tests {
             "UPDATE evidence_appraisal_answers SET outcome = 0",
             "UPDATE evidence_appraisal_answers SET domain = 'D2', outcome = 2, question_id = '2.1'",
             "UPDATE evidence_appraisal_answers SET mark_end = 100000",
+            "UPDATE evidence_appraisal_answers SET mark_end = NULL",
+            "INSERT INTO evidence_appraisal_versions (appraisal_id, number, algorithm_version,
+                                                      ladder_version)
+             SELECT appraisal_id, 1, algorithm_version, ladder_version
+             FROM evidence_appraisal_versions",
+            "UPDATE evidence_appraisals SET confirmed_at = NULL, design = NULL, rct_layout = NULL",
+            "UPDATE evidence_appraisal_outcomes SET position = 2 WHERE position = 1",
         ];
         for damage in damages {
             let mut c = open_memory_store().unwrap();
@@ -1885,6 +1911,30 @@ pub(crate) mod tests {
         }
     }
 
+    /// A saved appraisal whose revisions break the order of versions is
+    /// Corrupt: a frozen revision (only the first record is frozen), and an
+    /// open revision with a later one after it.
+    #[test]
+    fn a_saved_appraisal_with_damaged_revisions_is_corrupt() {
+        let damages = [
+            "UPDATE evidence_appraisal_versions SET frozen_at = datetime('now') WHERE number = 1",
+            "INSERT INTO evidence_appraisal_versions (appraisal_id, number, algorithm_version,
+                                                      ladder_version)
+             SELECT appraisal_id, 2, algorithm_version, ladder_version
+             FROM evidence_appraisal_versions WHERE number = 1",
+        ];
+        for damage in damages {
+            let mut c = open_memory_store().unwrap();
+            let (_, a, _) = confirmed(&mut c);
+            answer_low(&mut c, a, 2);
+            save(&mut c, a).unwrap();
+            edit(&mut c, a, &answer(Domain::D1, None, "1.2", Answer::N)).unwrap();
+            assert_eq!(stored(&mut c, a).versions.len(), 2);
+            sql(&mut c, damage);
+            corrupt(appraisal(&mut c, a));
+        }
+    }
+
     /// Deleting the paper deletes its appraisals, every row under them, and
     /// their paired runs.
     #[test]
@@ -1933,12 +1983,12 @@ pub(crate) mod tests {
     /// The webview's JSON reads as the edit and the input it means.
     #[test]
     fn edits_and_inputs_read_from_the_webview_s_json() {
-        let e: AppraisalEdit = serde_json::from_str(
+        let e: AppraisalEdit<Utf16Span> = serde_json::from_str(
             r#"{"kind":"answer","domain":"D2","outcome":0,"question_id":"2.1","answer":"PY"}"#,
         )
         .unwrap();
         assert_eq!(e, answer(Domain::D2, Some(0), "2.1", Answer::Py));
-        let e: AppraisalEdit =
+        let e: AppraisalEdit<Utf16Span> =
             serde_json::from_str(r#"{"kind":"overall_override","outcome":1,"judgement":"high"}"#)
                 .unwrap();
         assert_eq!(
@@ -1948,6 +1998,18 @@ pub(crate) mod tests {
                 judgement: Some(Judgement::High)
             }
         );
+        let e: AppraisalEdit<Utf16Span> = serde_json::from_str(
+            r#"{"kind":"mark","domain":"D1","outcome":null,"question_id":"1.1",
+                "span":{"start":1,"end":3}}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            e,
+            AppraisalEdit::Mark {
+                span: Some(Utf16Span { start: 1, end: 3 }),
+                ..
+            }
+        ));
         let i: ConfirmInput = serde_json::from_str(
             r#"{"design":"rct","rct_layout":"parallel","outcomes":[{"from_proposed":null,
                 "name":"Pain","timepoint":null,"result":null}]}"#,

@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import type { AppraisalEvent, AppraisalView, CommandError, PaperView } from "./api";
-import { answerToggle, sourcesTick } from "./appraisal";
+import {
+  answerToggle,
+  confirmDraft,
+  confirmInput,
+  escalateToggle,
+  outcomeDraft,
+  overallToggle,
+  overrideToggle,
+  sourcesTick,
+} from "./appraisal";
 import { AppraisalTab, type AppraisalTabOptions } from "./appraisalTab.svelte";
 
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(async () => {}) }));
@@ -468,5 +477,45 @@ describe("fix wave", () => {
     api.startAppraisal.mockResolvedValue({ ...confirming, id: confirming.id + 1 });
     await t.start("p");
     expect(t.confirmDraft!.outcomes[0].name).not.toBe("edited");
+  });
+});
+
+describe("requests Rust decodes", () => {
+  test("every edit and a confirm input, as the tab sends them, are the request fixture Rust decodes", async () => {
+    api.appraisal.mockResolvedValue(confirming);
+    api.confirmAppraisal.mockResolvedValue(done);
+    api.editAppraisal.mockResolvedValue(done);
+    const { t } = tab();
+    await t.open(1);
+    const draft = confirmDraft(confirming.proposals!);
+    draft.outcomes[0].result = {
+      ...draft.outcomes[0].result,
+      measure: "risk ratio",
+      scale: "ratio",
+      estimate: "0.8",
+      ci_low: "0.6",
+      ci_high: "1.1",
+      ci_level: "95",
+      n_analysed: "120",
+    };
+    draft.outcomes.push({ ...outcomeDraft(null, null), name: "nausea", timepoint: "12 weeks" });
+    await t.confirm(confirmInput(draft));
+    const d1 = { domain: "D1", outcome: null, question_id: "1.1" };
+    const d2 = { domain: "D2", outcome: 0, question_id: "2.1" };
+    await t.edit(answerToggle(d2, "PY"));
+    t.marking = d1;
+    await t.mark({ start: 22, end: 35 });
+    await t.edit({ kind: "mark", ...d1, span: null });
+    await t.edit(sourcesTick(d1, "registry", true));
+    await t.edit(overrideToggle("D2", 0, "high"));
+    await t.edit(escalateToggle(0, true));
+    await t.edit(overallToggle(0, "some_concerns"));
+    await t.edit({ kind: "note", domain: "D1", outcome: null, note: "n" });
+    const requests = {
+      confirm_appraisal: api.confirmAppraisal.mock.calls.map((c) => c[1]),
+      edit_appraisal: api.editAppraisal.mock.calls.map((c) => c[1]),
+    };
+    // `vitest run -u` rewrites it; `src-tauri/src/contract.rs` decodes every request in it.
+    await expect(`${JSON.stringify(requests, null, 2)}\n`).toMatchFileSnapshot("./fixtures/ipc_requests.json");
   });
 });

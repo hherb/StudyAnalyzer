@@ -342,6 +342,8 @@ export interface CompareRow {
   machine: string;
   /** Whether both answered, differently (Rust's `differs`). */
   differs: boolean;
+  /** Whether today's rules ask it (Rust's `known`); the pane says so when not. */
+  known: boolean;
   /** The sentence the reader marked for it, or null. */
   mark: Utf16Span | null;
 }
@@ -365,6 +367,7 @@ export function compareRows(c: CompareView, v: VersionView, outcome: number): Co
       reader: r.reader === null ? readerNone : labelOf(ANSWER_LABELS, r.reader),
       machine: r.machine === null ? NOT_ANSWERED : labelOf(ANSWER_LABELS, r.machine),
       differs: r.differs,
+      known: r.known,
       mark: q?.mark ?? null,
     };
   });

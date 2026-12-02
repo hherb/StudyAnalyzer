@@ -4,7 +4,8 @@
    * appraisal is revealed: per confirmed outcome, each signalling question
    * with the reader's answer and the machine's side by side, the differences
    * marked in words (*Differs*), a side with no answer said as such, never a
-   * difference; the reader's marked sentence one click from the paper
+   * difference, and a stored answer to a question the rules no longer have
+   * said as such; the reader's marked sentence one click from the paper
    * (outlined there). Then each domain's verdicts, the reader's as they left
    * it beside the machine's (*Not assessed*
    * for a domain it has not done), each departure from the rules under its
@@ -23,6 +24,7 @@
     compareRows,
     departureLine,
     markKey,
+    UNKNOWN_QUESTION,
   } from "../lib/appraisal";
   import { ANSWER_LABELS, DOMAIN_LABELS, judgementLabel, labelOf, ladderLine, type EvidenceCite } from "../lib/evidence";
   import EvidenceDomain from "./EvidenceDomain.svelte";
@@ -106,7 +108,7 @@
                   {/if}
                 </td>
                 <td>{r.machine}</td>
-                <td>{#if r.differs}<strong>{DIFFERS}</strong>{/if}</td>
+                <td>{#if r.differs}<strong>{DIFFERS}</strong>{:else if !r.known}<span class="note">{UNKNOWN_QUESTION}</span>{/if}</td>
               </tr>
             {/each}
           </tbody>

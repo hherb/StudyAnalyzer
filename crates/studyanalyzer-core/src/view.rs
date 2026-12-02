@@ -24,14 +24,23 @@ use crate::store::{
 };
 
 /// A half-open range `[start, end)` of UTF-16 code units, as JavaScript's
-/// `String.prototype.slice` counts them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// `String.prototype.slice` counts them. Read from the webview's JSON only
+/// where a command converts it ([`WebviewSpan`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Utf16Span {
     /// The first unit covered.
     pub start: usize,
     /// One past the last unit covered.
     pub end: usize,
 }
+
+/// The span type a request from the webview may carry: only [`Utf16Span`].
+/// A request type generic over its span (as `AppraisalEdit`) is read from
+/// JSON only with this bound, so a span in code points can never be read
+/// straight from the webview's UTF-16 units.
+pub trait WebviewSpan {}
+
+impl WebviewSpan for Utf16Span {}
 
 /// The whole paper as the frontend renders it.
 #[derive(Debug, Clone, PartialEq, Serialize)]

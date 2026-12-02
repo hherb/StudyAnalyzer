@@ -652,7 +652,8 @@ mypy` before pushing).
 - **bmlib pin ruling.** The bmlib PR #821 is not merged by the builder:
   StudyAnalyzer pins its head `4f2a097f` meanwhile. OWED before merge:
   re-pin to #821's merge commit and recopy bmlib's
-  `rob2_algorithm.json` fixture.
+  `rob2_algorithm.json` fixture (done 2026-12-02: pinned `3c3d8822`, the
+  fixture unchanged).
 - `plan_paired` and `covered` live in `evidence_store`; readers split into
   `appraisal_rows.rs`, writers in `appraisal_store.rs`. `derived` returns
   `Result<Option<Judgement>, Rob2Error>`; `appraisal_view` takes

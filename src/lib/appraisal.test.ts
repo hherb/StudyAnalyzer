@@ -531,6 +531,33 @@ describe("compare", () => {
     expect(row("1.2").mark).toBeNull();
   });
 
+  test("an answer to a question the rules no longer have is shown as stored and said so", () => {
+    const dropped = copy(saved);
+    dropped.compare!.outcomes[0].questions.splice(3, 0, {
+      domain: "D1",
+      question_id: "1.9",
+      known: false,
+      reader: "NI",
+      machine: null,
+      differs: false,
+    }, {
+      // A paired run under earlier rules can hold one the reader never saw.
+      domain: "D1",
+      question_id: "1.0",
+      known: false,
+      reader: null,
+      machine: "Y",
+      differs: false,
+    });
+    const rows = compareRows(dropped.compare!, dropped.version, 0);
+    const r = rows.find((x) => x.question_id === "1.9")!;
+    expect(r).toMatchObject({ reader: "No information", machine: NOT_ANSWERED, differs: false, known: false });
+    const m = rows.find((x) => x.question_id === "1.0")!;
+    expect(m).toMatchObject({ reader: NOT_ANSWERED, machine: "Yes", known: false, mark: null });
+    expect(pane(dropped)).toContain(UNKNOWN_QUESTION);
+    expect(pane(saved)).not.toContain(UNKNOWN_QUESTION);
+  });
+
   test("an outcome compare does not have has no rows", () => {
     expect(compareRows(saved.compare!, saved.version, 9)).toEqual([]);
   });

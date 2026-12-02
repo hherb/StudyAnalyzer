@@ -926,7 +926,9 @@ export interface CompareRowView {
   domain: string;
   /** RoB 2's number. */
   question_id: string;
-  /** The reader's answer, when it counts. */
+  /** Whether today's rules ask it; false: the reader's stored answer to a question a re-pin dropped, never a difference. */
+  known: boolean;
+  /** The reader's answer, when it counts (on a row not known, as stored). */
   reader: string | null;
   /** The machine's answer, once its domain is done. */
   machine: string | null;

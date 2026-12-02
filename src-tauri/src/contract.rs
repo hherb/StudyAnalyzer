@@ -46,7 +46,7 @@ use studyanalyzer_core::store::{
 };
 use studyanalyzer_core::view::{
     conversation_view, paper_view, pico_run_view, pico_view, ConversationView, InterrogatorView,
-    PicoRunView, PicoView,
+    PicoRunView, PicoView, Utf16Span,
 };
 
 use crate::commands::{DownloadProgress, EmbedderStatus};
@@ -59,6 +59,15 @@ use crate::{LibrarySettled, LIBRARY_SETTLED_EVENT};
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../src/lib/fixtures/ipc_contract.json"
+);
+
+/// The requests the webview sends, as `src/lib/appraisalTab.test.ts` writes
+/// them: from the tab's builders, and as literals mirroring
+/// `AppraisalDomain.svelte` for the note and the cleared mark
+/// (`pnpm exec vitest run -u` rewrites it).
+const REQUESTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../src/lib/fixtures/ipc_requests.json"
 );
 
 /// A paper with astral characters (two UTF-16 units each), a table and a
@@ -1522,4 +1531,68 @@ fn every_registered_command_is_listed() {
     registered.sort();
     let listed: Vec<String> = commands().as_object().unwrap().keys().cloned().collect();
     assert_eq!(registered, listed, "add the command to commands() here");
+}
+
+/// The kind name of edit `e`; a new kind fails to compile here until named.
+/// Name it in [`webview_requests_decode`]'s `every` too, which then fails
+/// until the frontend's test sends one.
+fn edit_kind(e: &AppraisalEdit<Utf16Span>) -> &'static str {
+    match e {
+        AppraisalEdit::Answer { .. } => "answer",
+        AppraisalEdit::Mark { .. } => "mark",
+        AppraisalEdit::Sources { .. } => "sources",
+        AppraisalEdit::Override { .. } => "override",
+        AppraisalEdit::Escalate { .. } => "escalate",
+        AppraisalEdit::OverallOverride { .. } => "overall_override",
+        AppraisalEdit::Note { .. } => "note",
+    }
+}
+
+/// The requests the webview builds decode as `confirm_appraisal`'s and
+/// `edit_appraisal`'s argument types and mean what they say: each reads back
+/// unchanged (no field dropped or renamed), every edit kind is sent, a mark
+/// arrives in UTF-16 units and a reported result with its numbers.
+#[test]
+fn webview_requests_decode() {
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(REQUESTS).unwrap()).unwrap();
+    let sent = |key: &str| fixture[key].as_array().unwrap().clone();
+    for v in sent("confirm_appraisal") {
+        let input: ConfirmInput = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&input).unwrap(), v);
+    }
+    let input: ConfirmInput = serde_json::from_value(sent("confirm_appraisal")[0].clone()).unwrap();
+    let r = input.outcomes[0].result.as_ref().unwrap();
+    assert_eq!(
+        (r.estimate, r.ci_level, r.n_analysed),
+        (0.8, Some(0.95), Some(120))
+    );
+    assert!(input.outcomes.iter().any(|o| o.from_proposed.is_none()));
+    let mut kinds = Vec::new();
+    let mut spans = Vec::new();
+    for v in sent("edit_appraisal") {
+        let e: AppraisalEdit<Utf16Span> = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&e).unwrap(), v);
+        if let AppraisalEdit::Mark { span: Some(s), .. } = &e {
+            spans.push(*s);
+        }
+        kinds.push(edit_kind(&e));
+    }
+    kinds.sort_unstable();
+    kinds.dedup();
+    let mut every = [
+        "answer",
+        "mark",
+        "sources",
+        "override",
+        "escalate",
+        "overall_override",
+        "note",
+    ];
+    every.sort_unstable();
+    assert_eq!(kinds, every, "send every edit kind in appraisalTab.test.ts");
+    assert_eq!(
+        spans,
+        [Utf16Span { start: 22, end: 35 }],
+        "send one mark with a span"
+    );
 }

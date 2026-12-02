@@ -37,7 +37,11 @@ own `finalcheck`, not this one.
      - `Lint the Rust` → `cargo clippy --workspace --all-targets -- -D warnings`
      - `Test the Rust` → `cargo test --workspace`. A contract failure (`json_matches_the_fixture`) means
        the frontend's JSON changed: rerun with `UPDATE_CONTRACT=1`, review the fixture's diff, and update
-       `src/lib/api.ts` to match.
+       `src/lib/api.ts` to match. A `webview_requests_decode` failure means a request the webview builds
+       (typed in `api.ts`) no longer decodes as Rust's argument type: fix whichever side is wrong, then `pnpm exec vitest run -u`
+       rewrites `src/lib/fixtures/ipc_requests.json`.
+     - `Check the Rust docs` → `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace` (most often a
+       public doc linking to a private item: make it a plain code span)
      - A bmlib fetch or compile failure → check the `rev` pin in the root `Cargo.toml` is a commit on
        bmlib's `main` (`git -C ~/src/bmlib branch -r --contains <rev>`).
 
