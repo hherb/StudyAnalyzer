@@ -40,6 +40,8 @@
   import * as api from "../lib/api";
   import { applyEvent, paperMarks, type LiveAnswer } from "../lib/chat";
   import { appraisalMarks, machineChoice, readerMarks, summaryOf, tabMode, versionEditable } from "../lib/appraisal";
+  import Reviewers from "./Reviewers.svelte";
+  import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
   import { conversationCaption } from "../lib/interrogator";
   import { askBlockedNote } from "../lib/paper";
@@ -96,6 +98,17 @@
   /** Whether a conversation is loading or being started. */
   let working = $state(false);
 
+  /** The reviewers, read each time the Evidence tab opens; null until then. */
+  let reviewers = $state<api.ReviewersView | null>(null);
+  /** Whether the reviewer prompt is shown by *Switch* although a reviewer is chosen. */
+  let choosing = $state(false);
+  /**
+   * Whether the Evidence tab waits for a reviewer: none read yet, the launch's
+   * choice not made, or *Switch* pressed. Then the prompt shows instead of the
+   * tab, and the paper pane shows no mark, outlines nothing and takes no
+   * selection, so the next person sees nothing of the previous reviewer's.
+   */
+  let reviewerPending = $derived(reviewers === null || reviewers.ask || choosing);
   /** Whether a model is chosen in Settings (read when the PICO, PRISMA or evidence tab first opens). */
   let modelChosen = $state(true);
   /** The model chosen in Settings, read with `modelChosen`; null for none. */
@@ -333,12 +346,55 @@
    */
   async function openEvidence() {
     tab = "evidence";
+    // Who is appraising comes first: Rust refuses every evidence command until one is chosen.
+    try {
+      reviewers = await api.reviewers();
+    } catch (e) {
+      report("reviewers", e);
+      return;
+    }
+    choosing = false;
+    if (reviewers.ask) return;
+    await openEvidenceView();
+  }
+
+  /** The Evidence tab's first open, once a reviewer is chosen. */
+  async function openEvidenceView() {
     await evidence.open(
       readModel,
       (v, attempted) => askable && evidenceAutoRun(v, attempted, modelChosen, machineChosen),
       null,
     );
     openAppraisal();
+  }
+
+  /**
+   * Whether the tab is idle: no run, load, write or set aside, so the reviewer
+   * may change. A note flushed when *Switch* unmounts the tab is a write, so
+   * it is stored for its own reviewer before anyone can be chosen.
+   */
+  let evidenceIdle = $derived(
+    !evidence.running &&
+      !evidence.working &&
+      !appraisal.running &&
+      !appraisal.working &&
+      !appraisal.writing &&
+      !appraisal.settingAside,
+  );
+
+  /**
+   * A reviewer was chosen: nothing of the previous reviewer's appraisal or
+   * runs stays, so the choice flags and the appraisal are cleared and the
+   * tab's view is loaded afresh, as on a first open.
+   */
+  async function reviewerChosen(v: api.ReviewersView) {
+    reviewers = v;
+    choosing = false;
+    machineChosen = false;
+    machineRuns = false;
+    appraisal.reset();
+    evidence.reset();
+    if (!v.ask) await openEvidenceView();
   }
 
   /** Reads the Evidence tab's opening view again, its current run shown. */
@@ -506,6 +562,25 @@
     </div>
     <div class="split">
       <section class="chat-side" aria-label="Evidence weight">
+        {#if reviewers === null}
+          <!-- loading, or the reviewers could not be read (reported): nothing of the tab shows -->
+        {:else if reviewerPending}
+          <h3>{reviewers.reviewers.length === 0 ? REVIEWER_LABELS.first : REVIEWER_LABELS.who}</h3>
+          <Reviewers
+            view={reviewers}
+            edit={false}
+            busy={!evidenceIdle}
+            onchange={reviewerChosen}
+            {onerror}
+            oncancel={reviewers.ask ? undefined : () => (choosing = false)}
+          />
+        {:else}
+          <p class="appraising">
+            {REVIEWER_LABELS.appraising} <strong>{currentReviewer(reviewers)?.name}</strong>
+            {#if canSwitch(reviewers)}
+              <button type="button" disabled={!evidenceIdle} onclick={() => (choosing = true)}>{REVIEWER_LABELS.switch}</button>
+            {/if}
+          </p>
         <EvidenceTab
           run={evidence.shown}
           readOnly={evidence.readOnly}
@@ -551,20 +626,30 @@
           }}
           onside={showSide}
         />
+        {/if}
       </section>
       <section class="paper-side" aria-label="Paper">
         <!-- Before the choice is made the paper shows no mark: an unshown run's citations tell where the machine looked. -->
+        <!-- Nor while a reviewer is chosen: the marks are the previous reviewer's. -->
         <PaperPane
           view={(evidenceMode === "appraisal" ? appraisal.text : evidence.text) ?? view}
-          marks={evidenceMode === "appraisal"
-            ? appraisal.view
-              ? appraisalMarks(appraisal.view, appraisal.current)
-              : []
-            : evidenceMode === "machine" && evidence.shown
-              ? evidenceMarks(evidence.shown, evidence.current)
-              : []}
-          outlined={evidenceMode === "appraisal" && appraisal.view ? readerMarks(appraisal.view, appraisal.current) : []}
-          onSelect={evidenceMode === "appraisal" && appraisal.marking && appraisal.view && versionEditable(appraisal.view)
+          marks={reviewerPending
+            ? []
+            : evidenceMode === "appraisal"
+              ? appraisal.view
+                ? appraisalMarks(appraisal.view, appraisal.current)
+                : []
+              : evidenceMode === "machine" && evidence.shown
+                ? evidenceMarks(evidence.shown, evidence.current)
+                : []}
+          outlined={!reviewerPending && evidenceMode === "appraisal" && appraisal.view
+            ? readerMarks(appraisal.view, appraisal.current)
+            : []}
+          onSelect={!reviewerPending &&
+          evidenceMode === "appraisal" &&
+          appraisal.marking &&
+          appraisal.view &&
+          versionEditable(appraisal.view)
             ? (span) => {
                 appraisal.mark(span);
                 pane = "chat";
@@ -626,6 +711,11 @@
   .pane-switch button[aria-pressed="true"] {
     background: var(--accent);
     color: var(--paper-bg);
+  }
+  .appraising {
+    margin: 0;
+    padding: 0.5rem;
+    font-family: var(--sans);
   }
   .original {
     flex: 1;

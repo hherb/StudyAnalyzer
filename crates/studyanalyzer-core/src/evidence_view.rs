@@ -26,8 +26,9 @@ use crate::evidence_rows::{
     StoredContradicted, StoredDesign, StoredLadder, StoredOutcome, StoredQuotes, StoredResult,
 };
 use crate::evidence_store::{
-    any_shown, domain_name, is_hidden, latest_run, run as stored_run, runs, EvidenceRunSummary,
-    EvidenceStep, RunKind, RunStatus, StepStatus, StoredEvidenceRun, StoredStep,
+    any_shown, domain_name, is_hidden_from, latest_run, run as stored_run, runs, shown_at,
+    EvidenceRunSummary, EvidenceStep, RunKind, RunStatus, StepStatus, StoredEvidenceRun,
+    StoredStep,
 };
 use crate::prisma_view::PrismaCitationView;
 use crate::store::{latest_canonical_id, PaperId, StoreError};
@@ -263,7 +264,8 @@ pub struct EvidenceRunView {
     pub model: String,
     /// When it was started (UTC, `YYYY-MM-DD HH:MM:SS`).
     pub created_at: String,
-    /// When the tab first showed it with a RoB 2 result.
+    /// When the tab first showed it with a RoB 2 result to the reviewer it
+    /// is read for ([`shown_at`]).
     pub first_shown_at: Option<String>,
     /// `incomplete` or `complete`.
     pub status: RunStatus,
@@ -303,7 +305,8 @@ pub struct EvidenceRunView {
 pub struct EvidenceView {
     /// The paper's latest canonical text, the one a run goes to.
     pub canonical_id: i64,
-    /// The newest run on that text, if there is one and it can be read.
+    /// The newest run on that text the reviewer may be served
+    /// ([`latest_run`]), if there is one and it can be read.
     pub current: Option<EvidenceRunView>,
     /// Why the newest run on that text cannot be read (a row it refuses, as
     /// [`StoreError::Corrupt`]'s message, or a value of the wrong type, as
@@ -311,16 +314,17 @@ pub struct EvidenceView {
     /// tab still offers a new run and the earlier ones (#165). The run stays
     /// stored.
     pub current_error: Option<String>,
-    /// Every other run, newest first.
+    /// Every other run in the reviewer's list ([`runs`]), newest first.
     pub earlier: Vec<EvidenceRunSummary>,
-    /// The paper's newest appraisal by the reader (open, or set aside when
-    /// none is open), if it has one.
+    /// The reviewer's newest appraisal of the paper (open, or set aside when
+    /// none is open), if they have one.
     pub appraisal: Option<AppraisalSummary>,
-    /// The paper's open appraisal whose row cannot be read, with `appraisal`
-    /// then `None`, so the tab still opens and offers to set it aside.
+    /// The reviewer's open appraisal of the paper whose row cannot be read,
+    /// with `appraisal` then `None`, so the tab still opens and offers to set
+    /// it aside.
     pub appraisal_error: Option<DamagedAppraisal>,
-    /// Whether any run of the paper was shown with a RoB 2 result
-    /// (`first_shown_at`): then the tab offers no blind appraisal.
+    /// Whether any run of the paper was shown to the reviewer with a RoB 2
+    /// result ([`any_shown`]): then the tab offers them no blind appraisal.
     pub any_shown: bool,
 }
 
@@ -628,26 +632,35 @@ fn outcome_view(
     Ok(view)
 }
 
-/// The stored evidence run `run_id`. Every citation's text is the paper's at
-/// its span, and the spans are in the run's own text's UTF-16 units. It is
-/// read in one transaction, so a step saved meanwhile (a run under way) is
-/// seen whole or not at all, never as a half-written run.
+/// The stored evidence run `run_id` as reviewer `reviewer` is shown it, with
+/// their first-shown mark. Every citation's text is the paper's at its span,
+/// and the spans are in the run's own text's UTF-16 units. It is read in one
+/// transaction, so a step saved meanwhile (a run under way) is seen whole or
+/// not at all, never as a half-written run.
 ///
 /// # Errors
 ///
-/// [`StoreError::NotFound`] when there is no such run, or it is hidden
-/// ([`is_hidden`]: paired with an appraisal not yet revealed, so nothing it
-/// judged may be shown); a row the readers
-/// refuse, or a span outside the run's text, as [`StoreError::Corrupt`]; any
-/// other store failure as [`StoreError`].
-pub fn evidence_run_view(db: &mut dyn Db, run_id: i64) -> Result<EvidenceRunView, StoreError> {
-    transaction_with(db, |tx| read_run_view(tx, run_id))
+/// [`StoreError::NotFound`] when there is no such run, or it is hidden from
+/// the reviewer ([`is_hidden_from`]: paired with an appraisal not yet
+/// revealed, or with another reviewer's, so nothing it judged may be shown);
+/// a row the readers refuse, or a span outside the run's text, as
+/// [`StoreError::Corrupt`]; any other store failure as [`StoreError`].
+pub fn evidence_run_view(
+    db: &mut dyn Db,
+    run_id: i64,
+    reviewer: i64,
+) -> Result<EvidenceRunView, StoreError> {
+    transaction_with(db, |tx| read_run_view(tx, run_id, reviewer))
 }
 
 /// [`evidence_run_view`]'s reads, on a transaction it opened.
-pub(crate) fn read_run_view(db: &mut dyn Db, run_id: i64) -> Result<EvidenceRunView, StoreError> {
-    if is_hidden(db, run_id)? {
-        log::warn!("evidence run {run_id} is hidden until its appraisal's reveal: not shown");
+pub(crate) fn read_run_view(
+    db: &mut dyn Db,
+    run_id: i64,
+    reviewer: i64,
+) -> Result<EvidenceRunView, StoreError> {
+    if is_hidden_from(db, run_id, reviewer)? {
+        log::warn!("evidence run {run_id} is hidden from reviewer {reviewer}: not shown");
         return Err(StoreError::NotFound(format!("evidence run {run_id}")));
     }
     let run = stored_run(db, run_id)?
@@ -718,7 +731,7 @@ pub(crate) fn read_run_view(db: &mut dyn Db, run_id: i64) -> Result<EvidenceRunV
         condensed: run.steps.iter().any(|s| s.condensed == Some(true)),
         model: run.model.clone(),
         created_at: run.created_at.clone(),
-        first_shown_at: run.first_shown_at.clone(),
+        first_shown_at: shown_at(db, run_id, reviewer)?,
         status: run.status,
         kind: run.kind,
         earlier_rules: run.earlier_rules,
@@ -733,8 +746,10 @@ pub(crate) fn read_run_view(db: &mut dyn Db, run_id: i64) -> Result<EvidenceRunV
     })
 }
 
-/// The Evidence weight tab of `paper`: its latest text, the newest run on it
-/// and every other run, read in one transaction. A run on an older text is
+/// The Evidence weight tab of `paper` as reviewer `reviewer` sees it: its
+/// latest text, the newest run on it they may be served ([`latest_run`]),
+/// every other run in their list ([`runs`]), their appraisal and whether
+/// they were shown a run, read in one transaction. A run on an older text is
 /// listed in `earlier`, never current. A newest run that reads as
 /// [`StoreError::Corrupt`] or a [`DbError::Column`] is logged and held apart
 /// in `current_error`, and a damaged appraisal row in `appraisal_error`.
@@ -743,15 +758,19 @@ pub(crate) fn read_run_view(db: &mut dyn Db, run_id: i64) -> Result<EvidenceRunV
 ///
 /// [`StoreError::NotFound`] when the paper has no canonical text; any other
 /// store failure as [`StoreError`].
-pub fn evidence_view(db: &mut dyn Db, paper: &PaperId) -> Result<EvidenceView, StoreError> {
-    transaction_with(db, |tx| read_view(tx, paper))
+pub fn evidence_view(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: i64,
+) -> Result<EvidenceView, StoreError> {
+    transaction_with(db, |tx| read_view(tx, paper, reviewer))
 }
 
 /// [`evidence_view`]'s reads, on a transaction it opened.
-fn read_view(db: &mut dyn Db, paper: &PaperId) -> Result<EvidenceView, StoreError> {
+fn read_view(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<EvidenceView, StoreError> {
     let canonical_id = latest_canonical_id(db, paper)?
         .ok_or_else(|| StoreError::NotFound(format!("full text of paper {}", paper.as_str())))?;
-    let current_id = latest_run(db, paper, canonical_id)?;
+    let current_id = latest_run(db, paper, canonical_id, reviewer)?;
     let held_apart = |why: String| {
         log::error!(
             "paper {}: its newest evidence run cannot be read: {why}",
@@ -759,7 +778,10 @@ fn read_view(db: &mut dyn Db, paper: &PaperId) -> Result<EvidenceView, StoreErro
         );
         (None, Some(why))
     };
-    let (current, current_error) = match current_id.map(|id| read_run_view(db, id)).transpose() {
+    let (current, current_error) = match current_id
+        .map(|id| read_run_view(db, id, reviewer))
+        .transpose()
+    {
         Ok(current) => (current, None),
         Err(StoreError::Corrupt(why)) => held_apart(why),
         // A value of the wrong type is damage too: SQLite does not enforce
@@ -767,11 +789,11 @@ fn read_view(db: &mut dyn Db, paper: &PaperId) -> Result<EvidenceView, StoreErro
         Err(StoreError::Db(e @ DbError::Column(_))) => held_apart(e.to_string()),
         Err(e) => return Err(e),
     };
-    let earlier = runs(db, paper)?
+    let earlier = runs(db, paper, reviewer)?
         .into_iter()
         .filter(|r| Some(r.id) != current_id)
         .collect();
-    let (appraisal, appraisal_error) = opening_appraisal(db, paper)?;
+    let (appraisal, appraisal_error) = opening_appraisal(db, paper, reviewer)?;
     Ok(EvidenceView {
         canonical_id,
         current,
@@ -779,7 +801,7 @@ fn read_view(db: &mut dyn Db, paper: &PaperId) -> Result<EvidenceView, StoreErro
         earlier,
         appraisal,
         appraisal_error,
-        any_shown: any_shown(db, paper)?,
+        any_shown: any_shown(db, paper, reviewer)?,
     })
 }
 
@@ -800,6 +822,7 @@ pub(crate) mod tests {
     use crate::identifiers::Identifiers;
     use crate::intake::SourceKind;
     use crate::pico_store::tests::{cite, paper_with_text};
+    use crate::reviewers::tests::me;
     use crate::store::{
         canonical_by_id, create_paper, open_memory_store, save_canonical, save_source, NewSource,
         SourcePlace,
@@ -820,7 +843,8 @@ pub(crate) mod tests {
 
     /// The view of run `run_id`.
     fn view(c: &mut Connection, run_id: i64) -> EvidenceRunView {
-        evidence_run_view(c, run_id).unwrap()
+        let me = me(c);
+        evidence_run_view(c, run_id, me).unwrap()
     }
 
     /// Stores `md` as a new canonical text of `paper`.
@@ -1170,9 +1194,10 @@ pub(crate) mod tests {
     #[test]
     fn earlier_run_uses_its_text() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, old, run_id) = astral_run(&mut c);
         let new = add_text(&mut c, &p, "# T\n\nAnother text.\n");
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.canonical_id, new);
         assert_eq!(v.current, None);
         assert_eq!(v.earlier.iter().map(|r| r.id).collect::<Vec<_>>(), [run_id]);
@@ -1181,7 +1206,7 @@ pub(crate) mod tests {
         let cited = &alone.design.unwrap().quotes.citations[0];
         assert_eq!(sliced(&mut c, &p, old, cited), NEEDLE);
         let second = create_run(&mut c, &p, new, "m", None).unwrap();
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current.unwrap().id, second);
         assert_eq!(v.earlier.len(), 1);
     }
@@ -1191,6 +1216,7 @@ pub(crate) mod tests {
     #[test]
     fn a_corrupt_current_run_is_held_apart() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let first = create_run(&mut c, &p, cid, "m", None).unwrap();
         let second = create_run(&mut c, &p, cid, "m", None).unwrap();
@@ -1201,13 +1227,13 @@ pub(crate) mod tests {
             &[bmlib::db::Value::from(second)],
         )
         .unwrap();
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current, None);
         let why = v.current_error.unwrap();
         assert!(why.contains(&format!("evidence run {second}")), "{why}");
         assert_eq!(v.earlier.iter().map(|r| r.id).collect::<Vec<_>>(), [first]);
         let third = create_run(&mut c, &p, cid, "m", None).unwrap();
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!((v.current.unwrap().id, v.current_error), (third, None));
     }
 
@@ -1216,6 +1242,7 @@ pub(crate) mod tests {
     #[test]
     fn a_mistyped_current_run_is_held_apart_but_a_db_failure_is_not() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let first = create_run(&mut c, &p, cid, "m", None).unwrap();
         let second = create_run(&mut c, &p, cid, "m", None).unwrap();
@@ -1225,7 +1252,7 @@ pub(crate) mod tests {
             &[Value::from(second)],
         )
         .unwrap();
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current, None);
         let why = v.current_error.unwrap();
         assert!(why.contains("rob2_prompt_version"), "{why}");
@@ -1233,7 +1260,7 @@ pub(crate) mod tests {
         execute(&mut c, "DROP TABLE evidence_designs", &[]).unwrap();
         create_run(&mut c, &p, cid, "m", None).unwrap();
         assert!(matches!(
-            evidence_view(&mut c, &p),
+            evidence_view(&mut c, &p, me),
             Err(StoreError::Db(DbError::Backend(_)))
         ));
     }
@@ -1278,20 +1305,21 @@ pub(crate) mod tests {
     #[test]
     fn a_span_outside_the_text_is_corrupt() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, _, run_id) = assessed_run(&mut c);
         execute(&mut c, "UPDATE evidence_citations SET span_end = 9999", &[]).unwrap();
         assert!(matches!(
-            evidence_run_view(&mut c, run_id),
+            evidence_run_view(&mut c, run_id, me),
             Err(StoreError::Corrupt(_))
         ));
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert!(v.current.is_none() && v.current_error.is_some());
         assert!(matches!(
-            evidence_run_view(&mut c, run_id + 1),
+            evidence_run_view(&mut c, run_id + 1, me),
             Err(StoreError::NotFound(_))
         ));
         assert!(matches!(
-            evidence_view(&mut c, &PaperId("nope".into())),
+            evidence_view(&mut c, &PaperId("nope".into()), me),
             Err(StoreError::NotFound(_))
         ));
     }
@@ -1375,10 +1403,11 @@ pub(crate) mod tests {
     fn an_earlier_run_is_read_without_today_s_names() {
         for edit in &UNKNOWN_NAMES {
             let mut c = open_memory_store().unwrap();
+            let me = me(&mut c);
             let (_, run_id) = run_with_names(&mut c, std::slice::from_ref(edit));
             assert!(
                 matches!(
-                    evidence_run_view(&mut c, run_id),
+                    evidence_run_view(&mut c, run_id, me),
                     Err(StoreError::Corrupt(_))
                 ),
                 "{}",
@@ -1386,6 +1415,7 @@ pub(crate) mod tests {
             );
         }
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, run_id) = run_with_names(&mut c, &UNKNOWN_NAMES);
         execute(
             &mut c,
@@ -1395,7 +1425,7 @@ pub(crate) mod tests {
         .unwrap();
         let v = view(&mut c, run_id);
         assert_eq!(
-            evidence_view(&mut c, &p).unwrap().current.as_ref(),
+            evidence_view(&mut c, &p, me).unwrap().current.as_ref(),
             Some(&v)
         );
         assert!(v.earlier_rules);
@@ -1454,7 +1484,8 @@ pub(crate) mod tests {
     /// A paired run of a new appraisal of `p`, its proposals stored, so it
     /// waits; returns the appraisal and the run.
     fn waiting_run(c: &mut Connection, p: &PaperId, cid: i64) -> (i64, i64) {
-        let aid = start_appraisal(c, p).unwrap();
+        let me = me(c);
+        let aid = start_appraisal(c, p, me).unwrap();
         let run_id = create_run(c, p, cid, "m", Some(aid)).unwrap();
         save_pending(c, p, cid, run_id, &[]);
         (aid, run_id)
@@ -1466,33 +1497,69 @@ pub(crate) mod tests {
     #[test]
     fn hidden_runs_are_left_out() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let (aid, hidden) = waiting_run(&mut c, &p, cid);
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!((v.current, v.current_error), (None, None));
         assert!(v.earlier.is_empty());
-        assert!(runs(&mut c, &p).unwrap().is_empty());
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), None);
+        assert!(runs(&mut c, &p, me).unwrap().is_empty());
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), None);
         let shown = create_run(&mut c, &p, cid, "m", None).unwrap();
         // A set-aside appraisal's run stays hidden too.
         crate::appraisal_store::set_aside(&mut c, aid).unwrap();
         let (bid, later) = waiting_run(&mut c, &p, cid);
-        assert!(is_hidden(&mut c, hidden).unwrap() && is_hidden(&mut c, later).unwrap());
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(shown));
+        assert!(
+            is_hidden_from(&mut c, hidden, me).unwrap()
+                && is_hidden_from(&mut c, later, me).unwrap()
+        );
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), Some(shown));
         let ids = |c: &mut Connection| -> Vec<i64> {
-            runs(c, &p).unwrap().into_iter().map(|r| r.id).collect()
+            runs(c, &p, me).unwrap().into_iter().map(|r| r.id).collect()
         };
         assert_eq!(ids(&mut c), [shown]);
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current.unwrap().id, shown);
         assert!(v.earlier.is_empty());
         reveal_now(&mut c, bid).unwrap();
-        assert!(!is_hidden(&mut c, later).unwrap());
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(later));
+        assert!(!is_hidden_from(&mut c, later, me).unwrap());
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), Some(later));
         assert_eq!(ids(&mut c), [later, shown]);
-        let v = evidence_view(&mut c, &p).unwrap();
+        let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current.unwrap().id, later);
         assert_eq!(v.earlier.iter().map(|r| r.id).collect::<Vec<_>>(), [shown]);
+    }
+
+    /// The tab is the reviewer's: another reviewer's appraisal, marks and
+    /// revealed paired run reach neither their view nor their run view.
+    #[test]
+    fn the_view_is_the_reviewers() {
+        let mut c = open_memory_store().unwrap();
+        let a = me(&mut c);
+        let b = crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        let (p, cid, run_id) = assessed_run(&mut c);
+        let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d1);
+        assert!(crate::evidence_store::mark_shown(&mut c, run_id, a).unwrap());
+        let aid = start_appraisal(&mut c, &p, a).unwrap();
+        let paired = create_run(&mut c, &p, cid, "m", Some(aid)).unwrap();
+        save_pending(&mut c, &p, cid, paired, &[]);
+        reveal_now(&mut c, aid).unwrap();
+        let theirs = evidence_view(&mut c, &p, a).unwrap();
+        assert_eq!(theirs.appraisal.map(|x| x.id), Some(aid));
+        assert!(theirs.any_shown);
+        assert_eq!(theirs.current.unwrap().id, paired);
+        let mine = evidence_view(&mut c, &p, b).unwrap();
+        assert_eq!((mine.appraisal, mine.appraisal_error), (None, None));
+        assert!(!mine.any_shown);
+        let current = mine.current.unwrap();
+        assert_eq!((current.id, current.first_shown_at), (run_id, None));
+        assert!(mine.earlier.is_empty());
+        assert!(matches!(
+            evidence_run_view(&mut c, paired, b),
+            Err(StoreError::NotFound(_))
+        ));
+        assert!(evidence_run_view(&mut c, paired, a).is_ok());
     }
 
     /// `evidence_run` refuses a hidden run as not stored, even once it has a
@@ -1501,16 +1568,17 @@ pub(crate) mod tests {
     #[test]
     fn evidence_run_refuses_a_hidden_run() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let (aid, run_id) = waiting_run(&mut c, &p, cid);
         assert!(matches!(
-            evidence_run_view(&mut c, run_id),
+            evidence_run_view(&mut c, run_id, me),
             Err(StoreError::NotFound(_))
         ));
         confirm_two(&mut c, aid);
         save_pending(&mut c, &p, cid, run_id, &[]);
         assert!(matches!(
-            evidence_run_view(&mut c, run_id),
+            evidence_run_view(&mut c, run_id, me),
             Err(StoreError::NotFound(_))
         ));
         reveal_now(&mut c, aid).unwrap();

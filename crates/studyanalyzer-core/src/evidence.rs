@@ -1158,6 +1158,7 @@ mod tests {
     use crate::evidence_store::{RunKind, StoredStep};
     use crate::identifiers::Identifiers;
     use crate::intake::SourceKind;
+    use crate::reviewers::tests::me;
     use crate::store::{
         confirm_full_text, create_paper, open_memory_store, save_canonical, save_source, NewSource,
         SourcePlace,
@@ -2599,7 +2600,8 @@ mod tests {
     /// by `chat` to its wait; returns the store, appraisal and run.
     fn waiting_with(chat: &mut FakeChat) -> (Connection, i64, i64) {
         let (mut c, p) = store_with(&trial_md(""));
-        let aid = start_appraisal(&mut c, &p).unwrap();
+        let me = me(&mut c);
+        let aid = start_appraisal(&mut c, &p, me).unwrap();
         let id = paired(&mut c, aid, false, chat, &AtomicBool::new(false)).unwrap();
         (c, aid, id)
     }
@@ -2847,7 +2849,8 @@ mod tests {
             other => reply_to(other),
         });
         let (mut c, p) = store_with(&trial_md(""));
-        let aid = start_appraisal(&mut c, &p).unwrap();
+        let me = me(&mut c);
+        let aid = start_appraisal(&mut c, &p, me).unwrap();
         let stop = AtomicBool::new(false);
         assert!(paired(&mut c, aid, false, &mut chat, &stop).is_err());
         let id = newest(&mut c);
@@ -2867,12 +2870,13 @@ mod tests {
     #[test]
     fn an_unpaired_run_is_unchanged() {
         let (mut c, p) = store_with(&trial_md(""));
+        let me = me(&mut c);
         let id = start(&mut c, &p, &mut FakeChat::trial(), &AtomicBool::new(false)).unwrap();
         let run = stored(&mut c, id);
         assert_eq!(run.appraisal, None);
         assert!(!is_hidden(&mut c, id).unwrap());
         assert_eq!(
-            crate::evidence_store::latest_run(&mut c, &p, run.canonical_id).unwrap(),
+            crate::evidence_store::latest_run(&mut c, &p, run.canonical_id, me).unwrap(),
             Some(id)
         );
         assert_eq!(

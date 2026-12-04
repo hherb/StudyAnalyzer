@@ -17,6 +17,8 @@
   import { onMount } from "svelte";
   import * as api from "../lib/api";
   import LibrarySetting from "./LibrarySetting.svelte";
+  import Reviewers from "./Reviewers.svelte";
+  import { REVIEWER_LABELS } from "../lib/reviewers";
   import { keyStatus, modelChoices, parseContextTokens } from "../lib/interrogator";
 
   let {
@@ -177,7 +179,14 @@
     await Promise.all([readWindow(llm?.model ?? null), readModels(provider)]);
   }
 
+  /** The reviewers of this install; null until read. */
+  let reviewers = $state<api.ReviewersView | null>(null);
+
   onMount(async () => {
+    api.reviewers().then(
+      (v) => (reviewers = v),
+      (e) => report("reviewers", e),
+    );
     try {
       const s = await api.llmSettings();
       const at = s.model?.indexOf(":") ?? -1;
@@ -287,6 +296,10 @@
   {/each}
   <h3>Paper library</h3>
   <LibrarySetting {onerror} bind:busy={libraryBusy} />
+  <h3>{REVIEWER_LABELS.heading}</h3>
+  {#if reviewers}
+    <Reviewers view={reviewers} edit={true} busy={false} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
+  {/if}
   <h3>Full-text sources</h3>
   <form
     onsubmit={(e) => {
