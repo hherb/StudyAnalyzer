@@ -2139,6 +2139,63 @@ pub(crate) mod tests {
         assert_eq!(row.get_i64("blind").unwrap(), 0);
     }
 
+    /// The rows that exist when migration 18 runs have no reviewer; the
+    /// first reviewer added takes them, a later one does not.
+    #[test]
+    fn todays_rows_go_to_the_first_reviewer() {
+        let mut c = bmlib::db::open_memory().unwrap();
+        bmlib::db::run_migrations(
+            &mut c,
+            crate::schema::migrations().into_iter().take(17).collect(),
+        )
+        .unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        execute(
+            &mut c,
+            "INSERT INTO evidence_runs (paper_id, canonical_id, model, design_prompt_version,
+               outcome_prompt_version, rob2_prompt_version, algorithm_version, ladder_version,
+               ladder_settings_json, status, first_shown_at)
+             VALUES (?, ?, 'm', 1, 1, 1, 'a', 'l', '{}', 'incomplete', '2026-11-25 09:05:00')",
+            &[Value::from(p.as_str()), Value::from(cid)],
+        )
+        .unwrap();
+        for set_aside in ["datetime('now')", "NULL"] {
+            execute(
+                &mut c,
+                &format!(
+                    "INSERT INTO evidence_appraisals (paper_id, canonical_id, blind, set_aside_at)
+                     VALUES (?, ?, 1, {set_aside})"
+                ),
+                &[Value::from(p.as_str()), Value::from(cid)],
+            )
+            .unwrap();
+        }
+        bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
+        let count = |c: &mut Connection, sql: &str| {
+            fetch_one(c, sql, &[])
+                .unwrap()
+                .unwrap()
+                .get_i64("n")
+                .unwrap()
+        };
+        let marks = "SELECT count(*) AS n FROM evidence_shown_marks WHERE first_shown_at = '2026-11-25 09:05:00'";
+        let unowned = "SELECT (SELECT count(*) FROM evidence_shown_marks WHERE reviewer_id IS NULL)
+            + (SELECT count(*) FROM evidence_appraisals WHERE reviewer_id IS NULL) AS n";
+        let started =
+            "SELECT count(*) AS n FROM evidence_appraisals WHERE expertise_at_start IS NOT NULL";
+        assert_eq!(count(&mut c, marks), 1);
+        assert_eq!(count(&mut c, unowned), 3);
+        assert_eq!(count(&mut c, started), 0);
+        let ada = crate::reviewers::add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let hers = format!(
+            "SELECT (SELECT count(*) FROM evidence_shown_marks WHERE reviewer_id = {ada})
+            + (SELECT count(*) FROM evidence_appraisals WHERE reviewer_id = {ada}) AS n"
+        );
+        assert_eq!(count(&mut c, &hers), 3);
+        crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        assert_eq!(count(&mut c, &hers), 3);
+    }
+
     /// An unpaired run shown while a blind appraisal is open and not yet
     /// revealed leaves that appraisal not blind; a run with no RoB 2 result
     /// yet leaves it as it was.

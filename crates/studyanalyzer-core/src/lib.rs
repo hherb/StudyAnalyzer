@@ -33,6 +33,7 @@ pub mod prisma_view;
 pub mod prompt;
 pub mod retrieval;
 pub mod retry;
+pub mod reviewers;
 pub mod schema;
 pub mod store;
 pub mod view;

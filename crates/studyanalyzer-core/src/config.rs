@@ -425,6 +425,19 @@ pub const CONTEXT_TOKENS_KEY: &str = "context_tokens";
 /// `KeyBundle::keyring`, item `API_KEYS_ACCOUNT`).
 pub const KEYCHAIN_SERVICE: &str = "com.bmlibrarian.studyanalyzer";
 
+/// The expertise levels a reviewer can declare, lowest first.
+pub const EXPERTISE_LEVELS: [&str; 4] = ["student", "trainee", "specialist", "methodologist"];
+
+/// The most characters a reviewer's name may have, after trimming. A longer
+/// name is refused, never cut.
+pub const REVIEWER_NAME_MAX_CHARS: usize = 80;
+
+/// The settings key holding the id of the reviewer now appraising.
+pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
+
+/// What the reader is told when an appraisal needs a reviewer chosen first.
+pub const CHOOSE_REVIEWER_FIRST: &str = "Choose who is appraising first.";
+
 #[cfg(test)]
 mod tests {
     use super::*;

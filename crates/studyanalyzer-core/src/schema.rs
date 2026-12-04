@@ -289,6 +289,34 @@ const SCHEMA_V17: [&str; 10] = [
     "ALTER TABLE evidence_runs ADD COLUMN appraisal_id INTEGER REFERENCES evidence_appraisals(id) ON DELETE CASCADE",
 ];
 
+/// The DDL of migration 18: named reviewers, and what each was shown. A
+/// reviewer has a private `uuid` (never sent to the webview), a name kept as
+/// typed and `name_key`, its lower-cased trim, which must be unique. The
+/// consent columns stay empty until the reviewer agrees to share. An
+/// appraisal belongs to a reviewer and records the expertise they declared
+/// when it started; one reviewer may have one open appraisal per paper. A
+/// run's first showing is kept per reviewer in `evidence_shown_marks`; the
+/// rows that exist now have no reviewer until the first one is added
+/// (`reviewers::add_reviewer`).
+const SCHEMA_V18: [&str; 7] = [
+    "CREATE TABLE reviewers (id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, expertise TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  consented_at TEXT, consent_version INTEGER,
+  name_in_export INTEGER NOT NULL DEFAULT 0 CHECK (name_in_export IN (0, 1)))",
+    "ALTER TABLE evidence_appraisals ADD COLUMN reviewer_id INTEGER REFERENCES reviewers(id)",
+    "ALTER TABLE evidence_appraisals ADD COLUMN expertise_at_start TEXT",
+    "DROP INDEX evidence_appraisals_open",
+    "CREATE UNIQUE INDEX evidence_appraisals_open
+  ON evidence_appraisals(paper_id, reviewer_id) WHERE set_aside_at IS NULL",
+    "CREATE TABLE evidence_shown_marks (
+  run_id INTEGER NOT NULL REFERENCES evidence_runs(id) ON DELETE CASCADE,
+  reviewer_id INTEGER REFERENCES reviewers(id), first_shown_at TEXT NOT NULL,
+  UNIQUE (run_id, reviewer_id))",
+    "INSERT INTO evidence_shown_marks (run_id, first_shown_at)
+  SELECT id, first_shown_at FROM evidence_runs WHERE first_shown_at IS NOT NULL",
+];
+
 /// Migration 11 (see [`SCHEMA_V11_BEFORE`]): every stored source's SHA-256
 /// is computed here, one row at a time, so memory holds one source's bytes
 /// at a time.
@@ -369,6 +397,9 @@ pub fn migrations() -> Vec<Migration> {
         Migration::new(17, "Evidence weight appraisals", |db| {
             run_all(db, &SCHEMA_V17)
         }),
+        Migration::new(18, "reviewers, and what each was shown", |db| {
+            run_all(db, &SCHEMA_V18)
+        }),
     ]
 }
 
@@ -390,7 +421,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
         );
     }
 }
