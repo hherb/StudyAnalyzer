@@ -115,6 +115,22 @@ describe("opening", () => {
   });
 });
 
+describe("reset", () => {
+  test("reset forgets the appraisal shown", async () => {
+    api.appraisal.mockResolvedValue(confirming);
+    const { t } = tab();
+    await t.open(1);
+    t.current = { number: 1 } as never;
+    t.marking = { domain: "D1", outcome: null, question_id: "1.1" };
+    expect(t.confirmDraft).not.toBeNull();
+    t.reset();
+    expect([t.view, t.text, t.current, t.progress, t.notice, t.marking, t.confirmDraft]).toEqual(Array(7).fill(null));
+    api.appraisal.mockResolvedValue({ ...confirming, id: 2 });
+    await t.open(2);
+    expect(t.view?.id).toBe(2);
+  });
+});
+
 describe("the reader's steps", () => {
   test("starting one runs its paired run", async () => {
     api.startAppraisal.mockResolvedValue({ ...confirming, machine: { ...confirming.machine, run_id: null } });

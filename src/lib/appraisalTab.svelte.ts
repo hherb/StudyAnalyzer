@@ -74,6 +74,21 @@ export class AppraisalTab {
   }
 
   /**
+   * Forgets the appraisal shown: its view, text, focus, counts, notice, mark
+   * and draft. Only called when idle (no run, load or set aside), after the
+   * reviewer changed, so nothing of the previous reviewer's appraisal stays.
+   */
+  reset(): void {
+    this.view = null;
+    this.text = null;
+    this.current = null;
+    this.progress = null;
+    this.notice = null;
+    this.marking = null;
+    this.draft = null;
+  }
+
+  /**
    * The draft of steps 1 and 2 of the appraisal shown, made the first time it
    * waits for confirmation (and kept after); null before that or for another
    * appraisal.
