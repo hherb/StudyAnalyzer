@@ -494,4 +494,40 @@ git commit -m "feat(quality): read and write the appraisal file (Rust)"
 
 ## Changed while building
 
-_(empty until built)_
+Built on bmlib branch `feat/appraisal-file` (subagent-driven, a review
+after each task and a whole-branch review). The committed manual,
+`docs/manual/appraisal_file.md`, is the format's text; where it and the
+format section above differ, the manual holds. What moved:
+
+- **Top-level order** (R5): `format`, then `format_version`, are checked
+  before unknown fields, so a newer file always says to update bmlib.
+- **A Step's outcome faults** (R4) give only the combination message; the
+  `outcome` messages are ReaderDomain's.
+- **JSON is read as serde_json reads it** (R7): integers only within
+  u64 / i64, `-0` and others are floats, a non-finite number, a lone
+  surrogate or nesting 128 deep is `file: is not JSON`; the last duplicate
+  key wins. Python mirrors serde with `parse_int` / `parse_float` hooks and
+  a walk after parsing.
+- **The writer re-reads its own bytes** (R8) and writes *num* fields as
+  floats.
+- **DOI suffix** (R9): no whitespace and no control character, checked by
+  hand (Python's and Rust's `\S` differ on U+001C–U+001F).
+- **New refusals** (R10): a done step with a failure; year 0000; second 60.
+- **Machine-side meaning** (R14): a paired run's step `outcome` indexes the
+  appraisal's confirmed outcomes, an unpaired run's its own outcomes step
+  (range-checked when that step is done).
+- **Quote roles are text** (R15), not a closed enum; the remaining closed
+  enums are shape, and a new value bumps `format_version`.
+- **Unknown field names are quoted as JSON** in messages (R16), never
+  truncated.
+- **Repeated machine answers and steps are refused** (R18).
+- **Rust API** (R12, R20): a private path-carrying reader and a
+  serde-derived writer (no public `from_json` / `to_json`);
+  `AppraisalFileError` has `path`, `reason` and `message`; `Lost` is
+  `Default`. Rust's `serde_json` has `float_roundtrip` on.
+- **The contract suite** runs with `cargo test --test
+  appraisal_file_contract` (a name filter skips it).
+- **Left as known limits:** DOI lower-casing follows each runtime's Unicode
+  tables (Unicode 16 case mappings differ); a run's `appraisal` and an
+  appraisal's `paired_runs` are not cross-checked; no multi-fault refusals
+  pin the cross-field order (the manual's *Check order* does).

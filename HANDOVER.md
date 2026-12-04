@@ -119,9 +119,13 @@ PRISMA, the hand-off, the paper library) are in
    separate senior reviewer app (Python, through bmlib); no import into
    StudyAnalyzer. Several reviewers may share one install, each blind on
    their own. Three PRs: **4a**, bmlib's file format (plan
-   `2026-12-05-evidence-tab-4a-appraisal-file.md`, written, not started;
-   in a bmlib worktree); then 4b, reviewers, consent and per-reviewer
-   blinding, and 4c, export, each planned once 4a's types are merged.
+   `2026-12-05-evidence-tab-4a-appraisal-file.md`, built: **bmlib PR
+   #827**, `feat/appraisal-file`, worktree `~/src/bmlib-appraisal-file`;
+   merge it, then re-pin); then 4b, reviewers, consent and per-reviewer
+   blinding, and 4c, export, each planned once 4a is in our pin. The plan's
+   *Changed while building* lists what moved (quote roles are text, a
+   paired run's step outcome indexes the appraisal's outcomes, JSON read as
+   serde reads it).
 2. **The appraisal's hand check** (owed, below). Phase 4 must also check
    marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
