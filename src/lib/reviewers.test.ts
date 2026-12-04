@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Reviewer, ReviewersView } from "./api";
-import { EXPERTISE_LEVELS, canSwitch, currentReviewer, expertiseLabel } from "./reviewers";
+import { EXPERTISE_LEVELS, appraisingNow, canSwitch, currentReviewer, expertiseLabel } from "./reviewers";
 
 /** A reviewer named `name`, with id `id`. */
 const person = (id: number, name: string): Reviewer => ({ id, name, expertise: "student", created_at: "t" });
@@ -37,5 +37,15 @@ describe("canSwitch", () => {
   test("needs more than one reviewer", () => {
     expect(canSwitch(viewOf([person(1, "Ann")], 1))).toBe(false);
     expect(canSwitch(viewOf([person(1, "Ann"), person(2, "Bo")], 1))).toBe(true);
+  });
+});
+
+describe("appraisingNow", () => {
+  test("is the current reviewer once the launch's choice is made", () => {
+    const a = person(1, "Ann");
+    const b = person(2, "Bo");
+    expect(appraisingNow(viewOf([a, b], 1), a)).toBe(true);
+    expect(appraisingNow({ ...viewOf([a, b], 1), ask: true }, a)).toBe(false);
+    expect(appraisingNow(viewOf([a, b], 1), b)).toBe(false);
   });
 });

@@ -39,6 +39,15 @@ export function currentReviewer(v: ReviewersView): Reviewer | null {
   return v.reviewers.find((r) => r.id === v.current) ?? null;
 }
 
+/**
+ * Whether row `reviewer` shows *appraising now*: they are current and this launch's choice is made. While
+ * the tab asks (`ask`), the reviewer who appraised last is still current but must confirm, so their row
+ * offers *Choose* like everyone else's.
+ */
+export function appraisingNow(view: ReviewersView, reviewer: Reviewer): boolean {
+  return reviewer.id === view.current && !view.ask;
+}
+
 /** Whether there is anyone to switch to: more than one reviewer. */
 export function canSwitch(v: ReviewersView): boolean {
   return v.reviewers.length > 1;

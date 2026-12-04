@@ -179,6 +179,24 @@ mod tests {
         assert_eq!(appraising(&s, &mut db).unwrap(), v.reviewers[1].id);
     }
 
+    /// At launch with two reviewers the one who appraised last is current but
+    /// asked; choosing them confirms the launch without changing who is current.
+    #[test]
+    fn the_current_reviewer_can_choose_themselves() {
+        let (s, _) = temp_state();
+        add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
+        add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
+        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        let v = reviewers_with(&s).unwrap();
+        let current = v.current.unwrap();
+        assert!(v.ask);
+        let mut db = s.connect().unwrap();
+        assert!(appraising(&s, &mut db).is_err());
+        let v = choose_reviewer_with(&s, current).unwrap();
+        assert_eq!((v.current, v.ask), (Some(current), false));
+        assert_eq!(appraising(&s, &mut db).unwrap(), current);
+    }
+
     /// Adding with `choose` makes the new reviewer current.
     #[test]
     fn adding_with_choose_switches() {

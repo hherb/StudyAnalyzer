@@ -1,13 +1,15 @@
 <script lang="ts">
   /**
    * The reviewers of this install: a row each (name, expertise, *appraising
-   * now* or *Choose*), and below them a form to add one. In the Evidence tab
-   * (`edit` false) a choice, or an add, makes that reviewer the one
-   * appraising; in Settings (`edit` true) each row's name and expertise can
-   * be changed and saved, and an add only adds. Every command returns the
-   * new view, passed to `onchange`; a refused one (a blank, too long or taken
-   * name; the machine still assessing) comes back as the error, shown by
-   * the host, and nothing the reader typed is shortened or dropped.
+   * now* or *Choose*; while the tab asks, the current reviewer is offered
+   * *Choose* too, to confirm themselves), and below them a form to add one.
+   * In the Evidence tab (`edit` false) a choice, or an add, makes that
+   * reviewer the one appraising; in Settings (`edit` true) each row's name
+   * and expertise can be changed and saved, and an add only adds. Every
+   * command returns the new view, passed to `onchange`; a refused one (a
+   * blank, too long or taken name; the machine still assessing) comes back as
+   * the error, shown by the host, and nothing the reader typed is shortened
+   * or dropped.
    * `view`: the reviewers as Rust reads them.
    * `edit`: whether each row can be edited and saved.
    * `busy`: the host's other work, which disables every button.
@@ -16,7 +18,7 @@
    * `oncancel`: when given (the tab's *Switch*), a *Cancel* button that closes the prompt.
    */
   import * as api from "../lib/api";
-  import { EXPERTISE_LEVELS, REVIEWER_LABELS, expertiseLabel } from "../lib/reviewers";
+  import { EXPERTISE_LEVELS, REVIEWER_LABELS, appraisingNow, expertiseLabel } from "../lib/reviewers";
 
   let {
     view,
@@ -117,7 +119,7 @@
           <span class="name">{r.name}</span>
           <span class="muted">{expertiseLabel(r.expertise)}</span>
         {/if}
-        {#if r.id === view.current}
+        {#if appraisingNow(view, r)}
           <span class="muted">{REVIEWER_LABELS.current}</span>
         {:else}
           <button

@@ -102,6 +102,13 @@
   let reviewers = $state<api.ReviewersView | null>(null);
   /** Whether the reviewer prompt is shown by *Switch* although a reviewer is chosen. */
   let choosing = $state(false);
+  /**
+   * Whether the Evidence tab waits for a reviewer: none read yet, the launch's
+   * choice not made, or *Switch* pressed. Then the prompt shows instead of the
+   * tab, and the paper pane shows no mark, outlines nothing and takes no
+   * selection, so the next person sees nothing of the previous reviewer's.
+   */
+  let reviewerPending = $derived(reviewers === null || reviewers.ask || choosing);
   /** Whether a model is chosen in Settings (read when the PICO, PRISMA or evidence tab first opens). */
   let modelChosen = $state(true);
   /** The model chosen in Settings, read with `modelChosen`; null for none. */
@@ -361,9 +368,18 @@
     openAppraisal();
   }
 
-  /** Whether the tab is idle: no run, load, write or set aside, so the reviewer may change. */
+  /**
+   * Whether the tab is idle: no run, load, write or set aside, so the reviewer
+   * may change. A note flushed when *Switch* unmounts the tab is a write, so
+   * it is stored for its own reviewer before anyone can be chosen.
+   */
   let evidenceIdle = $derived(
-    !evidence.running && !evidence.working && !appraisal.running && !appraisal.working && !appraisal.settingAside,
+    !evidence.running &&
+      !evidence.working &&
+      !appraisal.running &&
+      !appraisal.working &&
+      !appraisal.writing &&
+      !appraisal.settingAside,
   );
 
   /**
@@ -548,7 +564,7 @@
       <section class="chat-side" aria-label="Evidence weight">
         {#if reviewers === null}
           <!-- loading, or the reviewers could not be read (reported): nothing of the tab shows -->
-        {:else if reviewers.ask || choosing}
+        {:else if reviewerPending}
           <h3>{reviewers.reviewers.length === 0 ? REVIEWER_LABELS.first : REVIEWER_LABELS.who}</h3>
           <Reviewers
             view={reviewers}
@@ -614,17 +630,26 @@
       </section>
       <section class="paper-side" aria-label="Paper">
         <!-- Before the choice is made the paper shows no mark: an unshown run's citations tell where the machine looked. -->
+        <!-- Nor while a reviewer is chosen: the marks are the previous reviewer's. -->
         <PaperPane
           view={(evidenceMode === "appraisal" ? appraisal.text : evidence.text) ?? view}
-          marks={evidenceMode === "appraisal"
-            ? appraisal.view
-              ? appraisalMarks(appraisal.view, appraisal.current)
-              : []
-            : evidenceMode === "machine" && evidence.shown
-              ? evidenceMarks(evidence.shown, evidence.current)
-              : []}
-          outlined={evidenceMode === "appraisal" && appraisal.view ? readerMarks(appraisal.view, appraisal.current) : []}
-          onSelect={evidenceMode === "appraisal" && appraisal.marking && appraisal.view && versionEditable(appraisal.view)
+          marks={reviewerPending
+            ? []
+            : evidenceMode === "appraisal"
+              ? appraisal.view
+                ? appraisalMarks(appraisal.view, appraisal.current)
+                : []
+              : evidenceMode === "machine" && evidence.shown
+                ? evidenceMarks(evidence.shown, evidence.current)
+                : []}
+          outlined={!reviewerPending && evidenceMode === "appraisal" && appraisal.view
+            ? readerMarks(appraisal.view, appraisal.current)
+            : []}
+          onSelect={!reviewerPending &&
+          evidenceMode === "appraisal" &&
+          appraisal.marking &&
+          appraisal.view &&
+          versionEditable(appraisal.view)
             ? (span) => {
                 appraisal.mark(span);
                 pane = "chat";

@@ -2363,8 +2363,10 @@ pub(crate) mod tests {
     }
 
     /// The rows that exist when migration 18 runs have no reviewer; the
-    /// first reviewer added takes them, a later one does not. The run's
-    /// `first_shown_at` is copied into a mark and its column is gone.
+    /// first reviewer added takes them, a later one does not. Each run's
+    /// `first_shown_at` (one unpaired with a step, one paired with a revealed
+    /// appraisal) is copied into a mark and its column is gone; the steps stay
+    /// and no foreign key is left dangling.
     #[test]
     fn todays_rows_go_to_the_first_reviewer() {
         let mut c = bmlib::db::open_memory().unwrap();
@@ -2394,6 +2396,22 @@ pub(crate) mod tests {
             )
             .unwrap();
         }
+        // At 17 the core's functions already expect 18's columns, so these are SQL valid at 17: a step
+        // on the shown run, and a revealed (set aside) appraisal whose paired run was shown.
+        let at_17 = [
+            "INSERT INTO evidence_steps (run_id, position, kind, status)
+             SELECT id, 0, 'design', 'done' FROM evidence_runs",
+            "INSERT INTO evidence_appraisals (paper_id, canonical_id, blind, revealed_at, set_aside_at)
+             SELECT paper_id, canonical_id, 0, datetime('now'), datetime('now') FROM evidence_runs",
+            "INSERT INTO evidence_runs (paper_id, canonical_id, model, design_prompt_version,
+               outcome_prompt_version, rob2_prompt_version, algorithm_version, ladder_version,
+               ladder_settings_json, status, first_shown_at, appraisal_id)
+             SELECT paper_id, canonical_id, 'm', 1, 1, 1, 'a', 'l', '{}', 'complete',
+               '2026-11-26 10:00:00', id FROM evidence_appraisals WHERE revealed_at IS NOT NULL",
+        ];
+        for sql in at_17 {
+            execute(&mut c, sql, &[]).unwrap();
+        }
         bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
         let count = |c: &mut Connection, sql: &str| {
             fetch_one(c, sql, &[])
@@ -2411,16 +2429,31 @@ pub(crate) mod tests {
         let column = "SELECT 1 AS one FROM pragma_table_info('evidence_runs')
                       WHERE name = 'first_shown_at'";
         assert!(fetch_one(&mut c, column, &[]).unwrap().is_none());
-        assert_eq!(count(&mut c, unowned), 3);
+        assert_eq!(count(&mut c, unowned), 5);
         assert_eq!(count(&mut c, started), 0);
+        let steps = "SELECT count(*) AS n FROM evidence_steps";
+        assert_eq!(count(&mut c, steps), 1);
+        let paired = |who: &str| {
+            format!(
+                "SELECT count(*) AS n FROM evidence_shown_marks m JOIN evidence_runs r ON r.id = m.run_id
+                 JOIN evidence_appraisals a ON a.id = r.appraisal_id
+                 WHERE m.first_shown_at = '2026-11-26 10:00:00' AND a.revealed_at IS NOT NULL
+                   AND m.reviewer_id {who} AND a.reviewer_id {who}"
+            )
+        };
+        assert_eq!(count(&mut c, &paired("IS NULL")), 1);
+        assert!(fetch_all(&mut c, "PRAGMA foreign_key_check", &[])
+            .unwrap()
+            .is_empty());
         let ada = crate::reviewers::add_reviewer(&mut c, "Ada", "trainee").unwrap();
         let hers = format!(
             "SELECT (SELECT count(*) FROM evidence_shown_marks WHERE reviewer_id = {ada})
             + (SELECT count(*) FROM evidence_appraisals WHERE reviewer_id = {ada}) AS n"
         );
-        assert_eq!(count(&mut c, &hers), 3);
+        assert_eq!(count(&mut c, &hers), 5);
+        assert_eq!(count(&mut c, &paired(&format!("= {ada}"))), 1);
         crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
-        assert_eq!(count(&mut c, &hers), 3);
+        assert_eq!(count(&mut c, &hers), 5);
     }
 
     /// An unpaired run shown while a blind appraisal is open and not yet
