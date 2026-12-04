@@ -648,6 +648,7 @@ fn evidence() -> (
         Rob2Step, StudyDesign, DESIGN_PROMPT_VERSION, OUTCOME_PROMPT_VERSION,
     };
     let mut db = open_memory_store().unwrap();
+    let me = crate::commands::tests::reviewer(&mut db);
     let p = create_paper(&mut db, &Default::default(), Some("Trial 😀")).unwrap();
     let source = NewSource {
         kind: SourceKind::PlainText,
@@ -897,19 +898,20 @@ fn evidence() -> (
     .unwrap();
     bmlib::db::execute(
         &mut db,
-        "UPDATE evidence_runs SET first_shown_at = '2026-11-25 09:05:00' WHERE id = ?",
-        &[bmlib::db::Value::from(run)],
+        "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+         VALUES (?, ?, '2026-11-25 09:05:00')",
+        &[bmlib::db::Value::from(run), bmlib::db::Value::from(me)],
     )
     .unwrap();
     // The reader's appraisal, not blind (a run was shown), so the tab's view
     // names it; its paired run is hidden until the save, so the views of the
     // runs above are unchanged.
-    let aid = start_appraisal(&mut db, &p).unwrap();
+    let aid = start_appraisal(&mut db, &p, me).unwrap();
     let views = (
-        evidence_view(&mut db, &p).unwrap(),
-        evidence_run_view(&mut db, run).unwrap(),
-        evidence_run_view(&mut db, not_covered).unwrap(),
-        evidence_run_view(&mut db, no_outcome).unwrap(),
+        evidence_view(&mut db, &p, me).unwrap(),
+        evidence_run_view(&mut db, run, me).unwrap(),
+        evidence_run_view(&mut db, not_covered, me).unwrap(),
+        evidence_run_view(&mut db, no_outcome, me).unwrap(),
     );
     let paired = create_evidence_run(&mut db, &p, cid, "anthropic:claude", Some(aid)).unwrap();
     // Every time is pinned before a view is taken.

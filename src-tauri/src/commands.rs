@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -30,6 +30,7 @@ use studyanalyzer_core::prisma_store;
 use studyanalyzer_core::prisma_view::{self, PrismaRunView, PrismaView};
 use studyanalyzer_core::prompt::{reply_tokens, running_window};
 use studyanalyzer_core::retrieval::build_service;
+use studyanalyzer_core::reviewers;
 use studyanalyzer_core::store::{self, PaperId, PaperSummary, StoreError};
 use studyanalyzer_core::view::{
     self, ConversationView, InterrogatorView, PaperView, PicoRunView, PicoView,
@@ -65,6 +66,18 @@ where
 pub(crate) fn known_paper(db: &mut dyn bmlib::db::Db, id: &str) -> Result<PaperId, CommandError> {
     store::paper_by_id(db, id)?
         .ok_or_else(|| CommandError::from(OpenError::UnknownPaper(id.to_string())))
+}
+
+/// The reviewer appraising now (`reviewers::appraising` with the launch's
+/// flag, [`AppState::reviewer_confirmed`]): their id, or `invalid_input`
+/// with `CHOOSE_REVIEWER_FIRST` when no reviewer is current, or when there
+/// are several and none was chosen this launch.
+pub(crate) fn appraising(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<i64, CommandError> {
+    let confirmed = s.reviewer_confirmed.load(Ordering::SeqCst);
+    reviewers::appraising(db, confirmed).map_err(|e| {
+        log::info!("the Evidence weight tab needs a reviewer: {e}");
+        CommandError::from(e)
+    })
 }
 
 /// Reads a file the user chose (or a hand-off file): refuses a folder,
@@ -1517,6 +1530,15 @@ pub(crate) mod tests {
     pub(crate) fn temp_state() -> (AppState, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("sa-state-{}", uuid::Uuid::new_v4()));
         (AppState::for_tests(dir.clone()), dir)
+    }
+
+    /// The first reviewer's id, adding Ada (a trainee) when there is none:
+    /// with one reviewer, the gate (`appraising`) passes without the flag.
+    pub(crate) fn reviewer(db: &mut dyn bmlib::db::Db) -> i64 {
+        match reviewers::reviewers(db).unwrap().first() {
+            Some(r) => r.id,
+            None => reviewers::add_reviewer(db, "Ada", "trainee").unwrap(),
+        }
     }
 
     /// A grant nobody made is refused as the user's input, through the real

@@ -2,9 +2,11 @@
 //! PRISMA's in `commands.rs` and built from its helpers; kept apart because
 //! that file is already long.
 //!
-//! Serving a run records when the tab first showed it with a RoB 2 result
-//! (`evidence_store::mark_shown`), which phase 3 reads to know whether an
-//! appraisal saved later was blind.
+//! Every command first takes the reviewer appraising now
+//! (`commands::appraising`), and reads and marks for them alone. Serving a
+//! run records when the tab first showed it to that reviewer with a RoB 2
+//! result (`evidence_store::mark_shown`), which phase 3 reads to know whether
+//! an appraisal they saved later was blind.
 
 use std::sync::atomic::AtomicBool;
 
@@ -20,8 +22,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::{
-    blocking, event_sink, known_paper, not_found_is_input, run_room, stop_slot, stored_view,
-    with_claim,
+    appraising, blocking, event_sink, known_paper, not_found_is_input, run_room, stop_slot,
+    stored_view, with_claim,
 };
 use crate::error::{CommandError, ErrorKind};
 use crate::state::AppState;
@@ -36,22 +38,24 @@ const EVIDENCE_RUN_NOT_STORED: &str = "That evidence weight run is not stored.";
 /// What the stop log and the stored-view error name the run as.
 const WHAT: &str = "evidence weight";
 
-/// `view` as served: a run with a RoB 2 result not yet marked shown is marked
-/// now (only while empty, so the first time is kept), and read again so it
-/// carries the time stored.
+/// `view`, read for `reviewer`, as served to them: a run with a RoB 2 result
+/// not yet marked shown to them is marked now (only once, so the first time
+/// is kept), and read again so it carries the time stored.
 fn served(
     db: &mut dyn bmlib::db::Db,
     view: EvidenceRunView,
+    reviewer: i64,
 ) -> Result<EvidenceRunView, StoreError> {
     if !view.has_rob2_result || view.first_shown_at.is_some() {
         return Ok(view);
     }
-    evidence_store::mark_shown(db, view.id)?;
-    evidence_view::evidence_run_view(db, view.id)
+    evidence_store::mark_shown(db, view.id, reviewer)?;
+    evidence_view::evidence_run_view(db, view.id, reviewer)
 }
 
 /// Whether the tab opens on the machine's runs, so its current run is on
-/// screen (design 2026-11-26, §3): a run was shown and no appraisal is open.
+/// screen (design 2026-11-26, §3): a run was shown to the reviewer and no
+/// appraisal of theirs is open.
 /// Otherwise it offers the choice or opens the appraisal, and showing the run
 /// is left to the reader (*Show the machine's verdict* serves it through
 /// [`evidence_run`]).
@@ -59,31 +63,34 @@ fn shows_runs(view: &EvidenceView) -> bool {
     view.any_shown && !matches!(&view.appraisal, Some(a) if !a.set_aside)
 }
 
-/// The tab of `paper` with its current run served ([`served`]); with
-/// `opening`, only when the tab opens on the runs ([`shows_runs`]), so a run
-/// beside the choice is never recorded as shown. A run the reader started is
-/// on screen, so its view is always served.
+/// The tab of `paper` as `reviewer` sees it, with its current run served to
+/// them ([`served`]); with `opening`, only when the tab opens on the runs
+/// ([`shows_runs`]), so a run beside the choice is never recorded as shown.
+/// A run the reviewer started is on screen, so its view is always served.
 fn paper_view(
     db: &mut dyn bmlib::db::Db,
     paper: &PaperId,
     opening: bool,
+    reviewer: i64,
 ) -> Result<EvidenceView, StoreError> {
-    let mut view = evidence_view::evidence_view(db, paper)?;
+    let mut view = evidence_view::evidence_view(db, paper, reviewer)?;
     if opening && !shows_runs(&view) {
         return Ok(view);
     }
     if let Some(run) = view.current.take() {
-        view.current = Some(served(db, run)?);
+        view.current = Some(served(db, run, reviewer)?);
     }
     Ok(view)
 }
 
-/// What the Evidence weight tab of paper `paper_id` opens with;
-/// `not_full_text` for a paper with no text.
+/// What the Evidence weight tab of paper `paper_id` opens with for the
+/// reviewer appraising now; `invalid_input` while no reviewer is chosen
+/// ([`appraising`]), `not_full_text` for a paper with no text.
 fn evidence_with(s: &AppState, paper_id: &str) -> Result<EvidenceView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = appraising(s, &mut db)?;
     let paper = known_paper(&mut db, paper_id)?;
-    paper_view(&mut db, &paper, true).map_err(|e| match e {
+    paper_view(&mut db, &paper, true, reviewer).map_err(|e| match e {
         StoreError::NotFound(_) => {
             CommandError::new(ErrorKind::NotFullText, NO_FULL_TEXT_YET.into())
         }
@@ -91,10 +98,11 @@ fn evidence_with(s: &AppState, paper_id: &str) -> Result<EvidenceView, CommandEr
     })
 }
 
-/// What the Evidence weight tab opens with (never runs anything);
+/// What the Evidence weight tab opens with for the reviewer appraising now
+/// (never runs anything); `invalid_input` while no reviewer is chosen,
 /// `not_full_text` for a paper with no text. A current run with a RoB 2
-/// result is recorded as shown only when the tab opens on the runs: not
-/// beside the choice, nor an open appraisal.
+/// result is recorded as shown to the reviewer only when the tab opens on
+/// the runs: not beside the choice, nor an open appraisal.
 #[tauri::command]
 pub async fn evidence<R: Runtime>(
     app: AppHandle<R>,
@@ -103,17 +111,19 @@ pub async fn evidence<R: Runtime>(
     blocking(app, move |s| evidence_with(s, &paper_id)).await
 }
 
-/// The stored evidence run `run_id`, served ([`served`]), or `invalid_input`
-/// when there is none.
+/// The stored evidence run `run_id`, served to the reviewer appraising now
+/// ([`served`]), or `invalid_input` when there is none or it is hidden from
+/// them.
 fn evidence_run_with(s: &AppState, run_id: i64) -> Result<EvidenceRunView, CommandError> {
     let mut db = s.connect()?;
-    evidence_view::evidence_run_view(&mut db, run_id)
-        .and_then(|view| served(&mut db, view))
+    let reviewer = appraising(s, &mut db)?;
+    evidence_view::evidence_run_view(&mut db, run_id, reviewer)
+        .and_then(|view| served(&mut db, view, reviewer))
         .map_err(|e| not_found_is_input(e, EVIDENCE_RUN_NOT_STORED))
 }
 
 /// One stored evidence run (an earlier one, from the tab's list), recorded as
-/// shown when it has a RoB 2 result.
+/// shown to the reviewer appraising now when it has a RoB 2 result.
 #[tauri::command]
 pub async fn evidence_run<R: Runtime>(
     app: AppHandle<R>,
@@ -126,24 +136,26 @@ pub async fn evidence_run<R: Runtime>(
 /// run (`continue_run` `None`) takes the model chosen in Settings, checked as
 /// an ask is (none is `needs_model`, then a paper without full text is
 /// refused); Continue takes run `continue_run`'s own model and text, so
-/// neither check applies. A run that is not the paper's is `invalid_input`.
+/// neither check applies. A run that is not in `reviewer`'s list of the
+/// paper's runs (`evidence_store::runs`) is `invalid_input`.
 fn evidence_model(
     db: &mut dyn bmlib::db::Db,
     paper: &PaperId,
     continue_run: Option<i64>,
+    reviewer: i64,
 ) -> Result<String, CommandError> {
     let Some(run_id) = continue_run else {
         // Never a chat error, so no provider to name.
         return interrogate::ready_to_ask(db, paper).map_err(|e| CommandError::from_ask(e, ""));
     };
-    match evidence_store::runs(db, paper)?
+    match evidence_store::runs(db, paper, reviewer)?
         .into_iter()
         .find(|r| r.id == run_id)
     {
         Some(r) => Ok(r.model),
         None => {
             log::warn!(
-                "evidence run {run_id} is not one of paper {}'s",
+                "evidence run {run_id} is not one of paper {}'s listed for reviewer {reviewer}",
                 paper.as_str()
             );
             Err(CommandError::invalid_input(EVIDENCE_RUN_NOT_STORED))
@@ -151,13 +163,15 @@ fn evidence_model(
     }
 }
 
-/// Assesses the evidence weight of paper `paper_id` and returns the tab's
-/// view (its current run served): a new run with the chosen model, or the
-/// rest of run `continue_run` with its own ([`evidence_model`]). The model
-/// (and, for a new run, the paper's text) and the provider's key are checked
-/// before the provider is reached. Steps and condensations report to
-/// `on_event`. A run that stops or fails still has its current run served
-/// before its error returns, since the tab shows what it finished.
+/// Assesses the evidence weight of paper `paper_id` for the reviewer
+/// appraising now, taken once at the start ([`appraising`]), and returns the
+/// tab's view (its current run served to them): a new run with the chosen
+/// model, or the rest of run `continue_run` with its own
+/// ([`evidence_model`]). The model (and, for a new run, the paper's text)
+/// and the provider's key are checked before the provider is reached. Steps
+/// and condensations report to `on_event`. A run that stops or fails still
+/// has its current run served before its error returns, since the tab shows
+/// what it finished.
 fn run_evidence_with(
     s: &AppState,
     paper_id: &str,
@@ -166,8 +180,9 @@ fn run_evidence_with(
     on_event: &Channel<EvidenceEvent>,
 ) -> Result<EvidenceView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = appraising(s, &mut db)?;
     let paper = known_paper(&mut db, paper_id)?;
-    let model = evidence_model(&mut db, &paper, continue_run)?;
+    let model = evidence_model(&mut db, &paper, continue_run, reviewer)?;
     let (provider, client) = llm_settings::llm_client(&model, s.secrets.as_ref())?;
     // bmlib would report a missing key as a failed request, after the paper was read.
     if let Some(env_var) = llm_settings::missing_key(&provider, &client) {
@@ -194,7 +209,7 @@ fn run_evidence_with(
     if let Err(e) = ran {
         // The tab shows what a stopped or failed run finished, so it is
         // recorded as shown too, or a later appraisal would count as blind.
-        if let Err(view) = paper_view(&mut db, &paper, false) {
+        if let Err(view) = paper_view(&mut db, &paper, false, reviewer) {
             log::error!(
                 "paper {}: the run that ended could not be recorded as shown: {view}",
                 paper.as_str()
@@ -202,7 +217,7 @@ fn run_evidence_with(
         }
         return Err(CommandError::from_evidence(e, &provider));
     }
-    stored_view(WHAT, paper_view(&mut db, &paper, false))
+    stored_view(WHAT, paper_view(&mut db, &paper, false, reviewer))
 }
 
 /// Assesses the paper's evidence weight: with `continue_run` `None`, a new
@@ -242,7 +257,7 @@ pub fn stop_evidence<R: Runtime>(app: AppHandle<R>) -> Result<bool, CommandError
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::commands::tests::{mock_app, temp_state};
+    use crate::commands::tests::{mock_app, reviewer, temp_state};
     use crate::state::Release;
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::quality::{
@@ -371,11 +386,12 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let p = store::create_paper(&mut db, &Default::default(), None).unwrap();
         let events = Channel::new(|_| Ok(()));
         let flag = AtomicBool::new(false);
         let e = run_evidence_with(&s, p.as_str(), None, &flag, &events).unwrap_err();
-        let runs = evidence_store::runs(&mut db, &p).unwrap();
+        let runs = evidence_store::runs(&mut db, &p, me).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(e.kind, ErrorKind::NeedsModel);
         assert!(runs.is_empty());
@@ -390,6 +406,7 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let (p, run) = paper_with_evidence_run(&mut db, "anthropic:m");
         let shown = |s: &AppState| evidence_with(s, p.as_str()).unwrap().current.unwrap();
         assert_eq!(evidence_run_with(&s, run).unwrap().first_shown_at, None);
@@ -397,7 +414,7 @@ pub(crate) mod tests {
         let first = evidence_run_with(&s, run).unwrap().first_shown_at;
         assert!(first.is_some());
         // A later serving neither changes nor clears it.
-        assert!(!evidence_store::mark_shown(&mut db, run).unwrap());
+        assert!(!evidence_store::mark_shown(&mut db, run, me).unwrap());
         assert_eq!(shown(&s).first_shown_at, first);
         assert_eq!(evidence_run_with(&s, run).unwrap().first_shown_at, first);
         // Once a run of the paper was shown, the tab's view marks its current run.
@@ -422,19 +439,15 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let (p, run) = paper_with_evidence_run(&mut db, "anthropic:m");
         save_d1(&mut db, run);
-        let stored = |db: &mut dyn bmlib::db::Db| {
-            evidence_store::run(db, run)
-                .unwrap()
-                .unwrap()
-                .first_shown_at
-        };
+        let stored = |db: &mut dyn bmlib::db::Db| evidence_store::shown_at(db, run, me).unwrap();
         let view = evidence_with(&s, p.as_str()).unwrap();
         assert!(!view.any_shown);
         assert!(view.current.unwrap().has_rob2_result);
         assert_eq!(stored(&mut db), None);
-        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p).unwrap();
+        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p, me).unwrap();
         let blind = studyanalyzer_core::appraisal_rows::appraisal(&mut db, a)
             .unwrap()
             .unwrap()
@@ -448,23 +461,31 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A run the reader started that stops (or fails) after a RoB 2 result
-    /// was stored is still recorded as shown, since the tab shows what it
-    /// finished: so an appraisal started after it is not blind.
+    /// A run the reviewer goes on with that stops (or fails) still has the
+    /// tab's current run served, since the tab shows what is there: a RoB 2
+    /// result on it is recorded as shown, so an appraisal started after it
+    /// is not blind. (A run with a RoB 2 result the reviewer was not shown
+    /// is not in their list, so it is not the one continued here.)
     #[test]
     fn a_stopped_run_is_recorded_as_shown() {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let (p, run) = paper_with_evidence_run(&mut db, "ollama:m");
-        save_d1(&mut db, run);
+        let cid = evidence_store::run(&mut db, run)
+            .unwrap()
+            .unwrap()
+            .canonical_id;
+        let current = proposed_run(&mut db, &p, cid, "ollama:m");
+        save_d1(&mut db, current);
         crate::state::lock(&s.limits).insert("ollama:m".into(), Default::default());
         let events = Channel::new(|_| Ok(()));
         let stopped = AtomicBool::new(true);
         let e = run_evidence_with(&s, p.as_str(), Some(run), &stopped, &events).unwrap_err();
         assert_eq!(e.kind, ErrorKind::Cancelled);
         assert!(evidence_with(&s, p.as_str()).unwrap().any_shown);
-        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p).unwrap();
+        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p, me).unwrap();
         let blind = studyanalyzer_core::appraisal_rows::appraisal(&mut db, a)
             .unwrap()
             .unwrap()
@@ -481,8 +502,9 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let (p, _) = paper_with_evidence_run(&mut db, "anthropic:m");
-        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p).unwrap();
+        let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p, me).unwrap();
         bmlib::db::execute(
             &mut db,
             "UPDATE evidence_appraisals SET design = 'renamed_design'",
@@ -509,20 +531,81 @@ pub(crate) mod tests {
         assert_eq!((v.appraisal, v.appraisal_error), (None, None));
     }
 
+    /// The tab serves nothing until a reviewer is appraising: with none, and
+    /// with two and none chosen this launch, it is refused in the prompt's
+    /// words; once one is chosen, it opens.
+    #[test]
+    fn the_tab_needs_a_reviewer() {
+        use studyanalyzer_core::config::CHOOSE_REVIEWER_FIRST;
+        use studyanalyzer_core::reviewers::add_reviewer;
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let (p, _) = paper_with_evidence_run(&mut db, "anthropic:m");
+        let refused = |s: &AppState| {
+            let e = evidence_with(s, p.as_str()).unwrap_err();
+            assert_eq!(
+                (e.kind, e.message.as_str()),
+                (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
+            );
+        };
+        refused(&s);
+        add_reviewer(&mut db, "Ada", "trainee").unwrap();
+        add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        refused(&s);
+        s.reviewer_confirmed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let view = evidence_with(&s, p.as_str());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(view.unwrap().current.is_some());
+    }
+
+    /// Beside a run another reviewer was shown, the tab opens on the choice
+    /// for this one: nothing is marked for them and nothing says a run was
+    /// shown; *Show the machine's verdict* then marks it for them alone.
+    #[test]
+    fn opening_beside_another_reviewers_mark_offers_the_choice() {
+        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let a = reviewer(&mut db);
+        let (p, run) = paper_with_evidence_run(&mut db, "anthropic:m");
+        save_d1(&mut db, run);
+        let theirs = evidence_run_with(&s, run).unwrap().first_shown_at;
+        assert!(theirs.is_some());
+        let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        choose_reviewer(&mut db, b).unwrap();
+        s.reviewer_confirmed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let view = evidence_with(&s, p.as_str()).unwrap();
+        assert!(!view.any_shown);
+        assert_eq!(evidence_store::shown_at(&mut db, run, b).unwrap(), None);
+        let served = evidence_run_with(&s, run).unwrap();
+        assert!(served.first_shown_at.is_some());
+        assert!(evidence_store::shown_at(&mut db, run, b).unwrap().is_some());
+        assert_eq!(evidence_store::shown_at(&mut db, run, a).unwrap(), theirs);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// Continue runs on the run's own model, even with another chosen; a run
     /// that is not the paper's, or not stored, is `invalid_input`.
     #[test]
     fn continue_uses_the_runs_model() {
         let mut db = store::open_memory_store().unwrap();
+        let me = reviewer(&mut db);
         let (p, run) = paper_with_evidence_run(&mut db, "anthropic:run-model");
         llm_settings::set_model(&mut db, "ollama:chosen").unwrap();
         assert_eq!(
-            evidence_model(&mut db, &p, Some(run)).unwrap(),
+            evidence_model(&mut db, &p, Some(run), me).unwrap(),
             "anthropic:run-model"
         );
-        assert_eq!(evidence_model(&mut db, &p, None).unwrap(), "ollama:chosen");
+        assert_eq!(
+            evidence_model(&mut db, &p, None, me).unwrap(),
+            "ollama:chosen"
+        );
         let other = store::create_paper(&mut db, &Default::default(), None).unwrap();
-        let e = evidence_model(&mut db, &other, Some(run)).unwrap_err();
+        let e = evidence_model(&mut db, &other, Some(run), me).unwrap_err();
         assert_eq!(
             (e.kind, e.message.as_str()),
             (ErrorKind::InvalidInput, EVIDENCE_RUN_NOT_STORED)
@@ -565,6 +648,7 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        reviewer(&mut db);
         let p = store::create_paper(&mut db, &Default::default(), None).unwrap();
         let e = evidence_with(&s, p.as_str()).unwrap_err();
         assert_eq!(

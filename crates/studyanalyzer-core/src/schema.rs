@@ -297,8 +297,9 @@ const SCHEMA_V17: [&str; 10] = [
 /// when it started; one reviewer may have one open appraisal per paper. A
 /// run's first showing is kept per reviewer in `evidence_shown_marks`; the
 /// rows that exist now have no reviewer until the first one is added
-/// (`reviewers::add_reviewer`).
-const SCHEMA_V18: [&str; 7] = [
+/// (`reviewers::add_reviewer`), and `evidence_runs.first_shown_at`, copied
+/// into those marks, goes.
+const SCHEMA_V18: [&str; 8] = [
     "CREATE TABLE reviewers (id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, expertise TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -315,6 +316,7 @@ const SCHEMA_V18: [&str; 7] = [
   UNIQUE (run_id, reviewer_id))",
     "INSERT INTO evidence_shown_marks (run_id, first_shown_at)
   SELECT id, first_shown_at FROM evidence_runs WHERE first_shown_at IS NOT NULL",
+    "ALTER TABLE evidence_runs DROP COLUMN first_shown_at",
 ];
 
 /// Migration 11 (see [`SCHEMA_V11_BEFORE`]): every stored source's SHA-256

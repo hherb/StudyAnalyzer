@@ -180,14 +180,17 @@ pub fn reviewers(db: &mut dyn Db) -> Result<Vec<Reviewer>, StoreError> {
 }
 
 /// The current reviewer's id when the setting names a stored reviewer;
-/// otherwise `None`, with a warning if the setting held anything.
+/// otherwise `None`, with a warning if the setting held anything. A failure
+/// to read the database is returned, never taken for "no such reviewer".
 pub fn current_reviewer(db: &mut dyn Db) -> Result<Option<i64>, StoreError> {
     let Some(value) = get_setting(db, CURRENT_REVIEWER_KEY)? else {
         return Ok(None);
     };
     if let Ok(id) = value.parse::<i64>() {
-        if exists(db, id).is_ok() {
-            return Ok(Some(id));
+        match exists(db, id) {
+            Ok(()) => return Ok(Some(id)),
+            Err(StoreError::NotFound(_)) => {}
+            Err(e) => return Err(e),
         }
     }
     log::warn!("the current reviewer setting {value:?} names no stored reviewer");
@@ -234,7 +237,6 @@ pub(crate) mod tests {
 
     use crate::store::{open_memory_store, set_setting};
 
-    #[allow(dead_code)] // the evidence tests of the next tasks use it
     /// The first reviewer's id, adding Ada (a trainee) when there is none.
     pub(crate) fn me(c: &mut Connection) -> i64 {
         match reviewers(c).unwrap().first() {
@@ -263,16 +265,22 @@ pub(crate) mod tests {
     #[test]
     fn a_name_is_checked() {
         let mut c = open_memory_store().unwrap();
-        for (name, expertise) in [
-            ("", "trainee"),
-            ("   ", "trainee"),
-            (&"a".repeat(81), "trainee"),
-            ("Ada", "guru"),
+        let blank = "A reviewer needs a name.";
+        let long = "A reviewer's name can be at most 80 characters.";
+        for (name, expertise, wording) in [
+            ("", "trainee", Some(blank)),
+            ("   ", "trainee", Some(blank)),
+            (&"a".repeat(81), "trainee", Some(long)),
+            ("Ada", "guru", None),
         ] {
-            assert!(matches!(
-                add_reviewer(&mut c, name, expertise),
-                Err(StoreError::Invalid(_))
-            ));
+            match add_reviewer(&mut c, name, expertise) {
+                Err(StoreError::Invalid(m)) => {
+                    if let Some(w) = wording {
+                        assert_eq!(m, w);
+                    }
+                }
+                other => panic!("{other:?}"),
+            }
         }
         assert!(reviewers(&mut c).unwrap().is_empty());
         add_reviewer(&mut c, &"a".repeat(80), "student").unwrap();

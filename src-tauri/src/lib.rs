@@ -14,6 +14,7 @@ mod handoff;
 mod state;
 
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 
 use bmlib::secrets::KeyBundle;
@@ -109,6 +110,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         prisma_stop: StopSlot::default(),
         evidence_stop: StopSlot::default(),
         evidence_appraisal: Mutex::new(None),
+        reviewer_confirmed: AtomicBool::new(false),
         download_stop: StopSlot::default(),
         secrets: Box::new(KeyBundle::keyring(KEYCHAIN_SERVICE)),
         limits: Mutex::new(HashMap::new()),

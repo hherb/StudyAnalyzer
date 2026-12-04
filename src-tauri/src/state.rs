@@ -52,6 +52,10 @@ pub struct AppState {
     /// that appraisal aside is refused, and any other appraisal says its run
     /// waits.
     pub evidence_appraisal: Mutex<Option<i64>>,
+    /// Whether a reviewer was chosen this launch (false at launch), so an
+    /// install with several reviewers asks who is appraising before the
+    /// Evidence weight tab serves anything (`reviewers::appraising`).
+    pub reviewer_confirmed: AtomicBool,
     /// The running search-model download, so `cancel_download` can stop it.
     pub download_stop: StopSlot,
     /// Where the API keys are kept (the OS keychain in the app).
@@ -336,6 +340,7 @@ impl AppState {
             prisma_stop: StopSlot::default(),
             evidence_stop: StopSlot::default(),
             evidence_appraisal: Mutex::new(None),
+            reviewer_confirmed: AtomicBool::new(false),
             download_stop: StopSlot::default(),
             secrets: Box::new(studyanalyzer_core::llm_settings::MemorySecrets::default()),
             limits: Mutex::new(HashMap::new()),

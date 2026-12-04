@@ -11,7 +11,9 @@
 //! then waits, with no kind, until the appraisal's confirmation plans it
 //! (`plan_paired`). A re-paired run (`create_repaired_run`) has neither step
 //! and starts assessed. Its RoB 2 steps assess the confirmed outcomes, and it
-//! is hidden ([`is_hidden`]) until the appraisal is revealed.
+//! is hidden ([`is_hidden`]) until the appraisal is revealed, and from every
+//! other reviewer always ([`is_hidden_from`]). What a run showed is marked
+//! per reviewer ([`mark_shown`]).
 //!
 //! This module keeps the runs and their steps; the steps' results are rows
 //! of their own ([`crate::evidence_rows`]).
@@ -170,8 +172,6 @@ pub struct StoredEvidenceRun {
     pub model: String,
     /// When it was started (UTC, `YYYY-MM-DD HH:MM:SS`).
     pub created_at: String,
-    /// When the tab first showed it with a RoB 2 result ([`mark_shown`]).
-    pub first_shown_at: Option<String>,
     /// Where it stands.
     pub status: RunStatus,
     /// What it found, once the design (or the outcomes) said.
@@ -1006,41 +1006,65 @@ pub fn finish_run(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
     Ok(true)
 }
 
-/// Sets run `run_id`'s `first_shown_at` to now, only while it is empty and a
-/// domain step is done (a RoB 2 result is on show), and returns whether it
-/// did. Never changed afterwards: phase 3 reads it to know an appraisal
-/// saved later was not blind. An unpaired run shown this way also clears
-/// `blind` on the paper's open appraisal not yet revealed: its reader has now
-/// seen a machine verdict before saving (design 2026-11-26, §2).
-pub fn mark_shown(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
+/// Marks run `run_id` as first shown to reviewer `reviewer` now, only when
+/// they have no mark on it yet and a domain step is done (a RoB 2 result is
+/// on show), and returns whether it did. A mark is never changed afterwards:
+/// phase 3 reads it to know an appraisal saved later was not blind. An
+/// unpaired run marked this way also clears `blind` on that reviewer's open
+/// appraisal of the paper not yet revealed, and on no one else's: its
+/// reviewer has now seen a machine verdict before saving (design 2026-11-26,
+/// §2). Any run id is marked; whether the run may be shown to the reviewer
+/// is the caller's check ([`is_hidden_from`]).
+pub fn mark_shown(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, StoreError> {
     // First, so a failure between the two errs towards "not blind".
     execute(
         db,
         "UPDATE evidence_appraisals SET blind = 0
-         WHERE blind = 1 AND set_aside_at IS NULL AND revealed_at IS NULL
+         WHERE blind = 1 AND set_aside_at IS NULL AND revealed_at IS NULL AND reviewer_id = ?
            AND paper_id = (SELECT paper_id FROM evidence_runs r
-                           WHERE r.id = ? AND r.appraisal_id IS NULL AND r.first_shown_at IS NULL
+                           WHERE r.id = ? AND r.appraisal_id IS NULL
+                             AND NOT EXISTS (SELECT 1 FROM evidence_shown_marks m
+                                             WHERE m.run_id = r.id AND m.reviewer_id = ?)
                              AND EXISTS (SELECT 1 FROM evidence_steps
                                          WHERE run_id = r.id AND kind = ? AND status = ?))",
         &[
+            Value::from(reviewer),
             Value::from(run_id),
+            Value::from(reviewer),
             Value::from(STEP_DOMAIN),
             Value::from(StepStatus::Done.as_str()),
         ],
     )?;
     let n = execute(
         db,
-        "UPDATE evidence_runs SET first_shown_at = datetime('now')
-         WHERE id = ? AND first_shown_at IS NULL
+        "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+         SELECT r.id, ?, datetime('now') FROM evidence_runs r
+         WHERE r.id = ?
+           AND NOT EXISTS (SELECT 1 FROM evidence_shown_marks m
+                           WHERE m.run_id = r.id AND m.reviewer_id = ?)
            AND EXISTS (SELECT 1 FROM evidence_steps
-                       WHERE run_id = evidence_runs.id AND kind = ? AND status = ?)",
+                       WHERE run_id = r.id AND kind = ? AND status = ?)",
         &[
+            Value::from(reviewer),
             Value::from(run_id),
+            Value::from(reviewer),
             Value::from(STEP_DOMAIN),
             Value::from(StepStatus::Done.as_str()),
         ],
     )?;
     Ok(n > 0)
+}
+
+/// When run `run_id` was first shown to reviewer `reviewer` with a RoB 2
+/// result ([`mark_shown`]), or `None` if it was not.
+pub fn shown_at(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<Option<String>, StoreError> {
+    fetch_one(
+        db,
+        "SELECT first_shown_at FROM evidence_shown_marks WHERE run_id = ? AND reviewer_id = ?",
+        &[Value::from(run_id), Value::from(reviewer)],
+    )?
+    .map(|r| Ok(r.get_str("first_shown_at")?.to_string()))
+    .transpose()
 }
 
 /// Marks run `run_id` as stopped because its stored outcomes leave no room
@@ -1171,8 +1195,8 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredEvidenceRun>, St
     let Some(r) = fetch_one(
         db,
         &format!(
-            "SELECT paper_id, canonical_id, model, status, kind, created_at, first_shown_at,
-                    too_long, appraisal_id, {VERSION_COLUMNS}
+            "SELECT paper_id, canonical_id, model, status, kind, created_at, too_long,
+                    appraisal_id, {VERSION_COLUMNS}
              FROM evidence_runs WHERE id = ?"
         ),
         &[Value::from(run_id)],
@@ -1216,7 +1240,6 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredEvidenceRun>, St
         canonical_id,
         model: r.get_str("model")?.to_string(),
         created_at: r.get_str("created_at")?.to_string(),
-        first_shown_at: optional(&r, "first_shown_at", text_of).map_err(bad)?,
         status,
         kind,
         earlier_rules: versions != RunVersions::current(),
@@ -1264,20 +1287,63 @@ pub fn is_hidden(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
     Ok(r.get_i64("shown")? == 0)
 }
 
+/// The SQL condition, on a row of `evidence_runs`, that the run may be served
+/// to a reviewer: unpaired, or paired with that reviewer's appraisal already
+/// revealed. Its one parameter is the reviewer's id.
+const SERVABLE: &str = "(evidence_runs.appraisal_id IS NULL OR EXISTS (
+    SELECT 1 FROM evidence_appraisals a
+    WHERE a.id = evidence_runs.appraisal_id AND a.revealed_at IS NOT NULL
+      AND a.reviewer_id = ?))";
+
+/// The SQL condition, on a row of `evidence_runs`, that the run is in a
+/// reviewer's list: paired with that reviewer's appraisal already revealed,
+/// or unpaired and either shown to that reviewer ([`mark_shown`]) or holding
+/// no RoB 2 judgement (no done domain step), as a *not covered* or
+/// early-failed run, which can never get a mark. Its parameters are the
+/// reviewer's id twice, then [`STEP_DOMAIN`] and the done status.
+const LISTED: &str = "(EXISTS (
+    SELECT 1 FROM evidence_appraisals a
+    WHERE a.id = evidence_runs.appraisal_id AND a.revealed_at IS NOT NULL
+      AND a.reviewer_id = ?)
+  OR (evidence_runs.appraisal_id IS NULL
+      AND (EXISTS (SELECT 1 FROM evidence_shown_marks m
+                   WHERE m.run_id = evidence_runs.id AND m.reviewer_id = ?)
+           OR NOT EXISTS (SELECT 1 FROM evidence_steps s
+                          WHERE s.run_id = evidence_runs.id AND s.kind = ? AND s.status = ?))))";
+
+/// Whether run `run_id` is hidden from reviewer `reviewer`: paired with an
+/// appraisal not yet revealed, or with another reviewer's, so nothing it
+/// judged about RoB 2 may be shown to them. No such run is
+/// [`StoreError::NotFound`].
+pub fn is_hidden_from(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, StoreError> {
+    let r = fetch_one(
+        db,
+        &format!("SELECT {SERVABLE} AS shown FROM evidence_runs WHERE id = ?"),
+        &[Value::from(reviewer), Value::from(run_id)],
+    )?
+    .ok_or_else(|| StoreError::NotFound(format!("evidence run {run_id}")))?;
+    Ok(r.get_i64("shown")? == 0)
+}
+
 /// The newest run on canonical text `canonical_id` of `paper`, complete or
-/// not, hidden runs ([`is_hidden`]) left out.
+/// not, runs hidden from reviewer `reviewer` ([`is_hidden_from`]) left out.
 pub fn latest_run(
     db: &mut dyn Db,
     paper: &PaperId,
     canonical_id: i64,
+    reviewer: i64,
 ) -> Result<Option<i64>, StoreError> {
     let row = fetch_one(
         db,
         &format!(
             "SELECT max(id) AS id FROM evidence_runs
-             WHERE paper_id = ? AND canonical_id = ? AND {NOT_HIDDEN}"
+             WHERE paper_id = ? AND canonical_id = ? AND {SERVABLE}"
         ),
-        &[Value::from(paper.as_str()), Value::from(canonical_id)],
+        &[
+            Value::from(paper.as_str()),
+            Value::from(canonical_id),
+            Value::from(reviewer),
+        ],
     )?;
     Ok(match row {
         Some(r) => r.get("id")?.as_i64(),
@@ -1285,14 +1351,16 @@ pub fn latest_run(
     })
 }
 
-/// Whether any run of `paper` was shown with a RoB 2 result
-/// (`first_shown_at`, [`mark_shown`]): an appraisal started then is not blind.
-pub fn any_shown(db: &mut dyn Db, paper: &PaperId) -> Result<bool, StoreError> {
+/// Whether reviewer `reviewer` was shown any run of `paper` with a RoB 2
+/// result ([`mark_shown`]), paired or not: an appraisal they start then is
+/// not blind. A reveal marks the paired run, so the reviewer's next
+/// appraisal of the paper is not blind either.
+pub fn any_shown(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<bool, StoreError> {
     Ok(fetch_one(
         db,
-        "SELECT 1 AS one FROM evidence_runs
-         WHERE paper_id = ? AND first_shown_at IS NOT NULL LIMIT 1",
-        &[Value::from(paper.as_str())],
+        "SELECT 1 AS one FROM evidence_shown_marks m JOIN evidence_runs r ON r.id = m.run_id
+         WHERE r.paper_id = ? AND m.reviewer_id = ? LIMIT 1",
+        &[Value::from(paper.as_str()), Value::from(reviewer)],
     )?
     .is_some())
 }
@@ -1311,15 +1379,28 @@ pub fn latest_paired_run(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i6
     })
 }
 
-/// Every run on `paper`, newest first, hidden runs ([`is_hidden`]) left out.
-pub fn runs(db: &mut dyn Db, paper: &PaperId) -> Result<Vec<EvidenceRunSummary>, StoreError> {
+/// Every run on `paper` in reviewer `reviewer`'s list, newest first: those
+/// paired with their own revealed appraisal, and the unpaired ones either
+/// shown to them ([`mark_shown`]) or holding no RoB 2 judgement (no done
+/// domain step).
+pub fn runs(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: i64,
+) -> Result<Vec<EvidenceRunSummary>, StoreError> {
     let rows = fetch_all(
         db,
         &format!(
             "SELECT id, canonical_id, model, created_at, status FROM evidence_runs
-             WHERE paper_id = ? AND {NOT_HIDDEN} ORDER BY id DESC"
+             WHERE paper_id = ? AND {LISTED} ORDER BY id DESC"
         ),
-        &[Value::from(paper.as_str())],
+        &[
+            Value::from(paper.as_str()),
+            Value::from(reviewer),
+            Value::from(reviewer),
+            Value::from(STEP_DOMAIN),
+            Value::from(StepStatus::Done.as_str()),
+        ],
     )?;
     rows.iter()
         .map(|r| {
@@ -1356,6 +1437,8 @@ pub(crate) mod tests {
     use super::*;
     use crate::evidence_rows::{stored_domain, stored_outcome_result};
     use crate::pico_store::tests::{cite, count, paper_with_text};
+    use crate::reviewers::add_reviewer;
+    use crate::reviewers::tests::me;
     use crate::store::open_memory_store;
     use bmlib::citations::PassageContradiction;
     use bmlib::quality::rob2_agent::d5_assessment;
@@ -2074,25 +2157,122 @@ pub(crate) mod tests {
         assert_eq!(stored(&mut c, run_id).status, RunStatus::Complete);
     }
 
-    /// `first_shown_at` is set the first time a run with a done domain is
-    /// shown, never before and never again.
+    /// A reviewer's mark is set the first time a run with a done domain is
+    /// shown to them, never before and never again.
     #[test]
     fn first_shown_is_set_once_and_only_after_a_domain() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let run_id = create_run(&mut c, &p, cid, "m", None).unwrap();
-        assert!(!mark_shown(&mut c, run_id).unwrap());
+        assert!(!mark_shown(&mut c, run_id, me).unwrap());
         let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
         save_pending(&mut c, &p, cid, run_id, &rob2);
-        assert!(!mark_shown(&mut c, run_id).unwrap(), "design and outcomes");
-        assert_eq!(stored(&mut c, run_id).first_shown_at, None);
+        assert!(
+            !mark_shown(&mut c, run_id, me).unwrap(),
+            "design and outcomes"
+        );
+        assert_eq!(shown_at(&mut c, run_id, me).unwrap(), None);
         let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
         save_step(&mut c, &p, cid, &d1);
-        assert!(mark_shown(&mut c, run_id).unwrap());
-        let first = stored(&mut c, run_id).first_shown_at;
+        assert!(mark_shown(&mut c, run_id, me).unwrap());
+        let first = shown_at(&mut c, run_id, me).unwrap();
         assert!(first.is_some());
-        assert!(!mark_shown(&mut c, run_id).unwrap());
-        assert_eq!(stored(&mut c, run_id).first_shown_at, first);
+        assert!(!mark_shown(&mut c, run_id, me).unwrap());
+        assert_eq!(shown_at(&mut c, run_id, me).unwrap(), first);
+    }
+
+    /// The first reviewer (`me`) and Ben, a second one.
+    fn two_reviewers(c: &mut Connection) -> (i64, i64) {
+        let a = me(c);
+        (a, add_reviewer(c, "Ben", "trainee").unwrap())
+    }
+
+    /// A mark is one reviewer's: it is set for them alone, set once and
+    /// kept, and another reviewer can be marked on the same run.
+    #[test]
+    fn a_mark_is_one_reviewers() {
+        let mut c = open_memory_store().unwrap();
+        let (a, b) = two_reviewers(&mut c);
+        let (p, cid, run_id) = assessed_run(&mut c);
+        let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d1);
+        assert!(mark_shown(&mut c, run_id, a).unwrap());
+        let first = shown_at(&mut c, run_id, a).unwrap();
+        assert!(first.is_some());
+        assert!(any_shown(&mut c, &p, a).unwrap());
+        assert_eq!(shown_at(&mut c, run_id, b).unwrap(), None);
+        assert!(!any_shown(&mut c, &p, b).unwrap());
+        assert!(!mark_shown(&mut c, run_id, a).unwrap());
+        assert_eq!(shown_at(&mut c, run_id, a).unwrap(), first);
+        assert!(mark_shown(&mut c, run_id, b).unwrap());
+        assert!(shown_at(&mut c, run_id, b).unwrap().is_some());
+        assert!(any_shown(&mut c, &p, b).unwrap());
+    }
+
+    /// Showing an unpaired run to one reviewer clears `blind` on their open
+    /// appraisal only: another reviewer's stays blind.
+    #[test]
+    fn showing_a_run_unblinds_only_that_reviewers_appraisal() {
+        let mut c = open_memory_store().unwrap();
+        let (a, b) = two_reviewers(&mut c);
+        let (p, cid, run_id) = assessed_run(&mut c);
+        let theirs = crate::appraisal_store::start_appraisal(&mut c, &p, a).unwrap();
+        let mine = crate::appraisal_store::start_appraisal(&mut c, &p, b).unwrap();
+        let blind = |c: &mut Connection, id: i64| {
+            fetch_one(
+                c,
+                "SELECT blind FROM evidence_appraisals WHERE id = ?",
+                &[Value::from(id)],
+            )
+            .unwrap()
+            .unwrap()
+            .get_i64("blind")
+            .unwrap()
+        };
+        let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d1);
+        assert!(mark_shown(&mut c, run_id, b).unwrap());
+        assert_eq!(blind(&mut c, mine), 0);
+        assert_eq!(blind(&mut c, theirs), 1, "another reviewer's stays blind");
+    }
+
+    /// What one reviewer was shown, and their revealed paired run, stay out
+    /// of another's list; a run with no RoB 2 judgement is everyone's. The
+    /// newest unpaired run is servable to anyone, listed or not; a paired
+    /// run is hidden from every reviewer but its appraisal's.
+    #[test]
+    fn what_another_reviewer_was_shown_is_not_listed() {
+        let mut c = open_memory_store().unwrap();
+        let (a, b) = two_reviewers(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let fresh = create_run(&mut c, &p, cid, "m", None).unwrap();
+        let design = pending_steps(&mut c, fresh).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &design);
+        let shown = create_run(&mut c, &p, cid, "m", None).unwrap();
+        let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
+        save_pending(&mut c, &p, cid, shown, &rob2);
+        let d1 = pending_steps(&mut c, shown).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d1);
+        assert!(mark_shown(&mut c, shown, a).unwrap());
+        let aid = crate::appraisal_store::start_appraisal(&mut c, &p, a).unwrap();
+        let paired = create_run(&mut c, &p, cid, "m", Some(aid)).unwrap();
+        save_pending(&mut c, &p, cid, paired, &[]);
+        crate::appraisal_store::reveal_now(&mut c, aid).unwrap();
+        let ids = |c: &mut Connection, r: i64| -> Vec<i64> {
+            runs(c, &p, r).unwrap().into_iter().map(|x| x.id).collect()
+        };
+        assert_eq!(ids(&mut c, a), [paired, shown, fresh]);
+        assert_eq!(ids(&mut c, b), [fresh]);
+        assert_eq!(latest_run(&mut c, &p, cid, a).unwrap(), Some(paired));
+        assert_eq!(latest_run(&mut c, &p, cid, b).unwrap(), Some(shown));
+        assert!(is_hidden_from(&mut c, paired, b).unwrap());
+        assert!(!is_hidden_from(&mut c, paired, a).unwrap());
+        assert!(!is_hidden_from(&mut c, shown, b).unwrap());
+        assert!(matches!(
+            is_hidden_from(&mut c, paired + 1, a),
+            Err(StoreError::NotFound(_))
+        ));
     }
 
     /// A database at version 16 gains the appraisal tables and
@@ -2125,10 +2305,11 @@ pub(crate) mod tests {
             .get_i64("id")
             .unwrap();
         bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(run_id));
-        assert!(any_shown(&mut c, &p).unwrap());
-        assert_eq!(runs(&mut c, &p).unwrap().len(), 1);
-        let a = crate::appraisal_store::start_appraisal(&mut c, &p).unwrap();
+        let me = me(&mut c);
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), Some(run_id));
+        assert!(any_shown(&mut c, &p, me).unwrap());
+        assert_eq!(runs(&mut c, &p, me).unwrap().len(), 1);
+        let a = crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
         let row = fetch_one(
             &mut c,
             "SELECT blind FROM evidence_appraisals WHERE id = ?",
@@ -2140,7 +2321,8 @@ pub(crate) mod tests {
     }
 
     /// The rows that exist when migration 18 runs have no reviewer; the
-    /// first reviewer added takes them, a later one does not.
+    /// first reviewer added takes them, a later one does not. The run's
+    /// `first_shown_at` is copied into a mark and its column is gone.
     #[test]
     fn todays_rows_go_to_the_first_reviewer() {
         let mut c = bmlib::db::open_memory().unwrap();
@@ -2184,6 +2366,7 @@ pub(crate) mod tests {
         let started =
             "SELECT count(*) AS n FROM evidence_appraisals WHERE expertise_at_start IS NOT NULL";
         assert_eq!(count(&mut c, marks), 1);
+        assert!(execute(&mut c, "SELECT first_shown_at FROM evidence_runs", &[]).is_err());
         assert_eq!(count(&mut c, unowned), 3);
         assert_eq!(count(&mut c, started), 0);
         let ada = crate::reviewers::add_reviewer(&mut c, "Ada", "trainee").unwrap();
@@ -2202,9 +2385,10 @@ pub(crate) mod tests {
     #[test]
     fn showing_an_unpaired_run_unblinds_the_open_appraisal() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let run_id = create_run(&mut c, &p, cid, "m", None).unwrap();
-        let a = crate::appraisal_store::start_appraisal(&mut c, &p).unwrap();
+        let a = crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
         let blind = |c: &mut dyn Db| {
             fetch_one(
                 c,
@@ -2217,13 +2401,13 @@ pub(crate) mod tests {
             .unwrap()
         };
         assert_eq!(blind(&mut c), 1);
-        assert!(!mark_shown(&mut c, run_id).unwrap());
+        assert!(!mark_shown(&mut c, run_id, me).unwrap());
         assert_eq!(blind(&mut c), 1, "nothing on show yet");
         let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
         save_pending(&mut c, &p, cid, run_id, &rob2);
         let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
         save_step(&mut c, &p, cid, &d1);
-        assert!(mark_shown(&mut c, run_id).unwrap());
+        assert!(mark_shown(&mut c, run_id, me).unwrap());
         assert_eq!(blind(&mut c), 0);
     }
 
@@ -2250,12 +2434,13 @@ pub(crate) mod tests {
     #[test]
     fn runs_are_listed_and_earlier_rules_flagged() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), None);
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), None);
         let first = create_run(&mut c, &p, cid, "m", None).unwrap();
         let second = create_run(&mut c, &p, cid, "n", None).unwrap();
-        assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(second));
-        let listed: Vec<(i64, String)> = runs(&mut c, &p)
+        assert_eq!(latest_run(&mut c, &p, cid, me).unwrap(), Some(second));
+        let listed: Vec<(i64, String)> = runs(&mut c, &p, me)
             .unwrap()
             .into_iter()
             .map(|r| (r.id, r.model))

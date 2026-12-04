@@ -30,7 +30,7 @@ use crate::appraisal_rows::{
     appraisal, design_covered, AppraisalState, ConfirmedOutcome, ReaderAnswer, ReaderOverall,
     StoredAppraisal, StoredVersion,
 };
-use crate::appraisal_store::rater_record;
+use crate::appraisal_store::{rater_record, reviewer_of};
 use crate::evidence::{step_label, EvidenceEvent, HIDDEN_STEP_LABEL};
 use crate::evidence_rows::{self, stored_design, stored_outcomes, wire};
 use crate::evidence_store::{
@@ -406,11 +406,12 @@ pub fn progress(db: &mut dyn Db, appraisal_id: i64) -> Result<AppraisalEvent, St
     Ok(AppraisalEvent::Progress { done, total })
 }
 
-/// The summary of `paper`'s newest appraisal, if it has one, read from its
-/// `evidence_appraisals` row alone: its state follows from the row's
-/// confirmation, save and design (`design_covered`), with no version read,
-/// so a damaged version never breaks the tab that opens on it (the
-/// `appraisal` command reports that damage, and it can still be set aside).
+/// The summary of reviewer `reviewer`'s newest appraisal of `paper`, if they
+/// have one, read from its `evidence_appraisals` row alone: its state
+/// follows from the row's confirmation, save and design (`design_covered`),
+/// with no version read, so a damaged version never breaks the tab that
+/// opens on it (the `appraisal` command reports that damage, and it can
+/// still be set aside). Another reviewer's appraisal is never read.
 ///
 /// # Errors
 ///
@@ -419,14 +420,17 @@ pub fn progress(db: &mut dyn Db, appraisal_id: i64) -> Result<AppraisalEvent, St
 pub fn appraisal_summary(
     db: &mut dyn Db,
     paper: &PaperId,
+    reviewer: i64,
 ) -> Result<Option<AppraisalSummary>, StoreError> {
-    // A paper has at most one open appraisal, and a new one starts only once
-    // the last is set aside, so the newest is the open one when there is one.
+    // A reviewer has at most one open appraisal of a paper, and a new one
+    // starts only once the last is set aside, so the newest is the open one
+    // when there is one.
     let Some(r) = fetch_one(
         db,
         "SELECT id, blind, confirmed_at, saved_at, set_aside_at, design, rct_layout
-         FROM evidence_appraisals WHERE paper_id = ? ORDER BY id DESC LIMIT 1",
-        &[Value::from(paper.as_str())],
+         FROM evidence_appraisals WHERE paper_id = ? AND reviewer_id = ?
+         ORDER BY id DESC LIMIT 1",
+        &[Value::from(paper.as_str()), Value::from(reviewer)],
     )?
     else {
         return Ok(None);
@@ -452,12 +456,12 @@ pub fn appraisal_summary(
     }))
 }
 
-/// The paper's newest appraisal as the tab opens on it: its summary
-/// ([`appraisal_summary`]), or, when its row cannot be read (as
-/// [`StoreError::Corrupt`] or a [`DbError::Column`]), that row held apart
-/// as a [`DamagedAppraisal`] and logged, so the tab still opens and offers
-/// to set it aside. A damaged row already set aside is neither: nothing is
-/// open.
+/// Reviewer `reviewer`'s newest appraisal of the paper as the tab opens on
+/// it: its summary ([`appraisal_summary`]), or, when its row cannot be read
+/// (as [`StoreError::Corrupt`] or a [`DbError::Column`]), that row held
+/// apart as a [`DamagedAppraisal`] and logged, so the tab still opens and
+/// offers to set it aside. A damaged row already set aside is neither:
+/// nothing is open.
 ///
 /// # Errors
 ///
@@ -465,8 +469,9 @@ pub fn appraisal_summary(
 pub fn opening_appraisal(
     db: &mut dyn Db,
     paper: &PaperId,
+    reviewer: i64,
 ) -> Result<(Option<AppraisalSummary>, Option<DamagedAppraisal>), StoreError> {
-    let why = match appraisal_summary(db, paper) {
+    let why = match appraisal_summary(db, paper, reviewer) {
         Ok(summary) => return Ok((summary, None)),
         Err(StoreError::Corrupt(why)) => why,
         // SQLite does not enforce column types, so a mistyped value is damage too.
@@ -477,8 +482,8 @@ pub fn opening_appraisal(
     let r = fetch_one(
         db,
         "SELECT id, set_aside_at IS NOT NULL AS aside FROM evidence_appraisals
-         WHERE paper_id = ? ORDER BY id DESC LIMIT 1",
-        &[Value::from(paper.as_str())],
+         WHERE paper_id = ? AND reviewer_id = ? ORDER BY id DESC LIMIT 1",
+        &[Value::from(paper.as_str()), Value::from(reviewer)],
     )?
     .ok_or_else(|| StoreError::Corrupt(why.clone()))?;
     let id = r.get_i64("id")?;
@@ -495,13 +500,16 @@ pub fn opening_appraisal(
 /// Appraisal `appraisal_id` as the pane shows it, read in one transaction:
 /// version `version` (`None`: the editable version if there is one, else the
 /// first record), its paired run, and `running_elsewhere` (another evidence
-/// run holds the slot, as the command knows) passed through.
+/// run holds the slot, as the command knows) passed through. Once revealed,
+/// the run is read for the appraisal's own reviewer, with their first-shown
+/// mark.
 ///
 /// # Errors
 ///
 /// [`StoreError::NotFound`] when there is no such appraisal;
-/// [`StoreError::Invalid`] when it has no version `version`; a damaged row
-/// as [`StoreError::Corrupt`]; any other store failure as [`StoreError`].
+/// [`StoreError::Invalid`] when it has no version `version`; a damaged row,
+/// or a revealed appraisal with no reviewer, as [`StoreError::Corrupt`]; any
+/// other store failure as [`StoreError`].
 pub fn appraisal_view(
     db: &mut dyn Db,
     appraisal_id: i64,
@@ -528,7 +536,13 @@ fn read_view(
     let run = run_id.map(|id| existing_run(db, id)).transpose()?;
     // Before the reveal nothing the machine judged is even read.
     let shown = match (revealed, run_id) {
-        (true, Some(id)) => Some(read_run_view(db, id)?),
+        (true, Some(id)) => {
+            // The appraisal's own reviewer: the command lets only them in.
+            let reviewer = reviewer_of(db, appraisal_id)?.ok_or_else(|| {
+                StoreError::Corrupt(format!("appraisal {appraisal_id} has no reviewer"))
+            })?;
+            Some(read_run_view(db, id, reviewer)?)
+        }
         _ => None,
     };
     let machine_departures = match (&shown, &run) {
@@ -1061,6 +1075,7 @@ mod tests {
     use crate::evidence_view::tests::add_text;
     use crate::identifiers::Identifiers;
     use crate::pico_store::tests::paper_with_text;
+    use crate::reviewers::tests::me;
     use crate::store::{canonical_by_id, create_paper, open_memory_store};
     use crate::view::span_from_utf16;
     use bmlib::fulltext::canonical::TextSpan;
@@ -1075,7 +1090,8 @@ mod tests {
     /// A new appraisal of `p` (text `cid`) with its paired run's proposals
     /// stored and `n` outcomes confirmed; returns the appraisal and the run.
     fn confirmed(c: &mut Connection, p: &PaperId, cid: i64, n: usize) -> (i64, i64) {
-        let aid = start_appraisal(c, p).unwrap();
+        let me = me(c);
+        let aid = start_appraisal(c, p, me).unwrap();
         let run = create_run(c, p, cid, "m", Some(aid)).unwrap();
         save_pending(c, p, cid, run, &[]);
         confirm(c, aid, &input(n)).unwrap();
@@ -1148,8 +1164,9 @@ mod tests {
     #[test]
     fn progress_events_carry_counts_only() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
-        let aid = start_appraisal(&mut c, &p).unwrap();
+        let aid = start_appraisal(&mut c, &p, me).unwrap();
         let counts = |c: &mut Connection| match progress(c, aid).unwrap() {
             AppraisalEvent::Progress { done, total } => (done, total),
         };
@@ -1405,11 +1422,12 @@ mod tests {
     #[test]
     fn the_evidence_view_names_the_newest_appraisal() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, _) = paper_with_text(&mut c);
-        let v = crate::evidence_view::evidence_view(&mut c, &p).unwrap();
+        let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
         assert_eq!((v.appraisal, v.any_shown), (None, false));
-        let aid = start_appraisal(&mut c, &p).unwrap();
-        let summary = |c: &mut Connection| appraisal_summary(c, &p).unwrap().unwrap();
+        let aid = start_appraisal(&mut c, &p, me).unwrap();
+        let summary = |c: &mut Connection| appraisal_summary(c, &p, me).unwrap().unwrap();
         let want = AppraisalSummary {
             id: aid,
             state: AppraisalState::Confirming,
@@ -1417,7 +1435,7 @@ mod tests {
             set_aside: false,
         };
         assert_eq!(summary(&mut c), want);
-        let v = crate::evidence_view::evidence_view(&mut c, &p).unwrap();
+        let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.appraisal, Some(want));
         crate::appraisal_store::set_aside(&mut c, aid).unwrap();
         assert!(summary(&mut c).set_aside);
@@ -1429,6 +1447,7 @@ mod tests {
     #[test]
     fn a_damaged_version_leaves_the_tab_open() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let (aid, _) = confirmed(&mut c, &p, cid, 1);
         bmlib::db::execute(
@@ -1441,14 +1460,19 @@ mod tests {
             appraisal_view(&mut c, aid, None, false),
             Err(StoreError::Corrupt(_))
         ));
-        let v = crate::evidence_view::evidence_view(&mut c, &p).unwrap();
+        let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
         let summary = v.appraisal.unwrap();
         assert_eq!(
             (summary.id, summary.state),
             (aid, AppraisalState::Answering)
         );
         crate::appraisal_store::set_aside(&mut c, aid).unwrap();
-        assert!(appraisal_summary(&mut c, &p).unwrap().unwrap().set_aside);
+        assert!(
+            appraisal_summary(&mut c, &p, me)
+                .unwrap()
+                .unwrap()
+                .set_aside
+        );
     }
 
     /// A damaged appraisal row (a design bmlib no longer knows, or a value
@@ -1461,16 +1485,17 @@ mod tests {
             "UPDATE evidence_appraisals SET confirmed_at = x'00'",
         ] {
             let mut c = open_memory_store().unwrap();
+            let me = me(&mut c);
             let (p, cid) = paper_with_text(&mut c);
             let (aid, _) = confirmed(&mut c, &p, cid, 1);
             bmlib::db::execute(&mut c, damage, &[]).unwrap();
-            let v = crate::evidence_view::evidence_view(&mut c, &p).unwrap();
+            let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
             assert_eq!(v.appraisal, None, "{damage}");
             let held = v.appraisal_error.unwrap();
             assert_eq!(held.id, aid, "{damage}");
             assert!(!held.error.is_empty(), "{damage}");
             crate::appraisal_store::set_aside(&mut c, aid).unwrap();
-            let v = crate::evidence_view::evidence_view(&mut c, &p).unwrap();
+            let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
             assert_eq!((v.appraisal, v.appraisal_error), (None, None), "{damage}");
         }
     }
