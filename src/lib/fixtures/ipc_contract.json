@@ -3991,6 +3991,11 @@
     }
   ],
   "commands": {
+    "add_reviewer": {
+      "choose": "boolean",
+      "expertise": "string",
+      "name": "string"
+    },
     "appraisal": {
       "appraisalId": "number",
       "version": "number"
@@ -4012,6 +4017,9 @@
     "cancel_lookup": {},
     "choose_library": {
       "bring": "boolean"
+    },
+    "choose_reviewer": {
+      "reviewerId": "number"
     },
     "clear_context_tokens": {},
     "clear_library": {
@@ -4120,6 +4128,7 @@
     "reveal_appraisal": {
       "appraisalId": "number"
     },
+    "reviewers": {},
     "run_appraisal": {
       "again": "boolean",
       "appraisalId": "number",
@@ -4169,7 +4178,12 @@
     "stop_answer": {},
     "stop_evidence": {},
     "stop_pico": {},
-    "stop_prisma": {}
+    "stop_prisma": {},
+    "update_reviewer": {
+      "expertise": "string",
+      "name": "string",
+      "reviewerId": "number"
+    }
   },
   "conversation_view": {
     "canonical_id": 1,
@@ -10151,6 +10165,7 @@
     ]
   },
   "returns": {
+    "add_reviewer": "ReviewersView",
     "appraisal": "AppraisalView",
     "ask": "ConversationView",
     "attach_file": "OpenOutcome",
@@ -10158,6 +10173,7 @@
     "cancel_download": "boolean",
     "cancel_lookup": "boolean",
     "choose_library": "Changed | null",
+    "choose_reviewer": "ReviewersView",
     "clear_context_tokens": "void",
     "clear_library": "Changed",
     "close_revision": "AppraisalView",
@@ -10200,6 +10216,7 @@
     "remove_library_paper": "void",
     "reopen_paper": "OpenOutcome",
     "reveal_appraisal": "AppraisalView",
+    "reviewers": "ReviewersView",
     "run_appraisal": "AppraisalView",
     "run_evidence": "EvidenceView",
     "run_pico": "PicoView",
@@ -10215,7 +10232,26 @@
     "stop_answer": "boolean",
     "stop_evidence": "boolean",
     "stop_pico": "boolean",
-    "stop_prisma": "boolean"
+    "stop_prisma": "boolean",
+    "update_reviewer": "ReviewersView"
+  },
+  "reviewers_view": {
+    "ask": false,
+    "current": 2,
+    "reviewers": [
+      {
+        "created_at": "2026-12-05 09:00:00",
+        "expertise": "trainee",
+        "id": 1,
+        "name": "Ada"
+      },
+      {
+        "created_at": "2026-12-05 09:00:00",
+        "expertise": "specialist",
+        "id": 2,
+        "name": "Bo"
+      }
+    ]
   },
   "span_texts": [
     "Trial 😀",

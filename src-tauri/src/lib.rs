@@ -11,6 +11,7 @@ mod error;
 mod evidence_commands;
 mod grants;
 mod handoff;
+mod reviewer_commands;
 mod state;
 
 use std::collections::HashMap;
@@ -220,6 +221,10 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         evidence_commands::evidence_run,
         evidence_commands::run_evidence,
         evidence_commands::stop_evidence,
+        reviewer_commands::reviewers,
+        reviewer_commands::add_reviewer,
+        reviewer_commands::choose_reviewer,
+        reviewer_commands::update_reviewer,
         appraisal_commands::appraisal,
         appraisal_commands::start_appraisal,
         appraisal_commands::confirm_appraisal,

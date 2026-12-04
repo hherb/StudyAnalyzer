@@ -746,6 +746,24 @@ export interface EvidenceRunSummary {
   /** `incomplete` or `complete`. */
   status: (typeof RUN_STATUSES)[number];
 }
+/** One reviewer of this install, as the Evidence weight tab names who is appraising. */
+export interface Reviewer {
+  id: number;
+  /** The name as typed, trimmed. */
+  name: string;
+  /** The declared expertise. */
+  expertise: string;
+  /** When the reviewer was added (stored text, UTC). */
+  created_at: string;
+}
+/** The reviewers, who appraises now, and whether to ask the reader to choose. */
+export interface ReviewersView {
+  reviewers: Reviewer[];
+  /** The id of the reviewer appraising now, if any. */
+  current: number | null;
+  /** Whether the reader must choose who is appraising before the tab opens. */
+  ask: boolean;
+}
 /** Everything the Evidence weight tab opens with. */
 export interface EvidenceView {
   /** The paper's latest text, the one a run goes to. */
@@ -1312,6 +1330,16 @@ export const runEvidence = (paperId: string, continueRun: number | null, onEvent
  * `runEvidence` then rejects with `cancelled`. Resolves to whether a run was going (see `stopWhilePending`).
  */
 export const stopEvidence = () => invoke<boolean>("stop_evidence");
+/** The reviewers of this install, who is current, and whether to ask who is appraising. */
+export const reviewers = () => invoke<ReviewersView>("reviewers");
+/** Adds a reviewer; `choose` makes them the one appraising (the first ever always is). Refused while an evidence run goes if that would change who is. */
+export const addReviewer = (name: string, expertise: string, choose: boolean) =>
+  invoke<ReviewersView>("add_reviewer", { name, expertise, choose });
+/** Makes a stored reviewer the one appraising now; refused while an evidence run goes unless they already are. */
+export const chooseReviewer = (reviewerId: number) => invoke<ReviewersView>("choose_reviewer", { reviewerId });
+/** Renames a stored reviewer and sets their declared expertise. */
+export const updateReviewer = (reviewerId: number, name: string, expertise: string) =>
+  invoke<ReviewersView>("update_reviewer", { reviewerId, name, expertise });
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });
