@@ -95,8 +95,9 @@ while building* / *As built*.
 - **The reader's appraisal is merged** (PR #172, 2026-11-26; plan
   `2026-11-26-evidence-tab-3-appraisal.md`, with its *Changed while
   building*; calls in `docs/DECISIONS.md`).
-- **#170 and #171 are fixed** (PR #173, merged 2026-12-02), with the re-pin to bmlib #821's merge (the RoB 2 fixture
-  unchanged). `cargo doc -D warnings` is now a gate and a CI step. Compare
+- **#170 and #171 are fixed** (PR #173, merged 2026-12-02), with the
+  re-pin to bmlib #821's merge (the RoB 2 fixture unchanged). `cargo doc
+  -D warnings` is now a gate and a CI step. Compare
   keeps a stored answer to a question the rules dropped (`known: false`),
   the reader's or the machine's on a paired run under earlier rules.
   `AppraisalEdit<S>` is generic over its mark's span, and only the webview's
@@ -121,13 +122,13 @@ PRISMA, the hand-off, the paper library) are in
    their own. Three PRs: **4a**, bmlib's file format (plan
    `2026-12-05-evidence-tab-4a-appraisal-file.md`, built: **bmlib PR
    #827**, `feat/appraisal-file`, worktree `~/src/bmlib-appraisal-file`;
-   merge it, then re-pin); then 4b, reviewers, consent and per-reviewer
-   blinding, and 4c, export, each planned once 4a is in our pin. The plan's
+   merge it); then 4b, reviewers, consent and per-reviewer blinding, and
+   4c, export on the re-pinned bmlib, each planned once 4a merges. The plan's
    *Changed while building* lists what moved (quote roles are text, a
    paired run's step outcome indexes the appraisal's outcomes, JSON read as
    serde reads it).
-2. **The appraisal's hand check** (owed, below). Phase 4 must also check
-   marking a sentence by touch on a phone: it likely catches only the first
+2. **The appraisal's hand check** (owed, below). The main design's phase 4
+   (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
 3. **Phase 3 step 3, MedicalFactChecker (macOS), merged** in
    bmlibrarian_lite: 3a–3d as lite PRs #787, #793, #804 and #805 (the

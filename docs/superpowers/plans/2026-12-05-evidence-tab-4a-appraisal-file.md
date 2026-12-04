@@ -502,7 +502,8 @@ format section above differ, the manual holds. What moved:
 - **Top-level order** (R5): `format`, then `format_version`, are checked
   before unknown fields, so a newer file always says to update bmlib.
 - **A Step's outcome faults** (R4) give only the combination message; the
-  `outcome` messages are ReaderDomain's.
+  `outcome` messages are ReaderDomain's, except an unpaired run's index
+  check (R14).
 - **JSON is read as serde_json reads it** (R7): integers only within
   u64 / i64, `-0` and others are floats, a non-finite number, a lone
   surrogate or nesting 128 deep is `file: is not JSON`; the last duplicate
@@ -524,7 +525,19 @@ format section above differ, the manual holds. What moved:
 - **Rust API** (R12, R20): a private path-carrying reader and a
   serde-derived writer (no public `from_json` / `to_json`);
   `AppraisalFileError` has `path`, `reason` and `message`; `Lost` is
-  `Default`. Rust's `serde_json` has `float_roundtrip` on.
+  `Default`. Rust's `serde_json` has `float_roundtrip` on, which Cargo's
+  feature unification turns on across StudyAnalyzer's workspace once 4c
+  re-pins. Rust also exports `MAX_WHOLE_NUMBER`, `MIN_SIMILARITY`,
+  `MAX_SIMILARITY` and `MIN_CONSENT_VERSION`.
+- **Python's error** is `AppraisalFileError(path, reason)`; `str(error)`
+  is `<path>: <reason>`. `bmlib.quality` re-exports the reader, the writer
+  and the types, not `FORMAT` / `FORMAT_VERSION` (import them from
+  `bmlib.quality.appraisal_file`).
+- **Two more message rows**: `consent.version` below 1 is `is not a known
+  version`; a ReaderOverall `outcome` past `outcomes` is `is not an index
+  into outcomes`.
+- **The fixture** holds 3 cases, 98 refusals and 10 raw refusals (Step 2
+  expected 3 N 3).
 - **The contract suite** runs with `cargo test --test
   appraisal_file_contract` (a name filter skips it).
 - **Left as known limits:** DOI lower-casing follows each runtime's Unicode

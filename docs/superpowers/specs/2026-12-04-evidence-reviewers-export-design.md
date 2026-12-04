@@ -1,7 +1,7 @@
 # Reviewers and the appraisal file in the Evidence weight tab: design
 
-_2026-12-04. Status: approved by the maintainer 2026-12-05. Phase 4 of the Evidence weight
-tab, as the [tab design](2026-11-24-evidence-weight-tab-design.md) (§1,
+_2026-12-04. Status: approved by the maintainer 2026-12-05. Phase 4 of the
+Evidence weight tab, as the [tab design](2026-11-24-evidence-weight-tab-design.md) (§1,
 cited as TAB) numbers the phases. It builds EW §6 and §8 of
 [the evidence-weight design](2026-11-09-evidence-weight-design.md) (cited
 as EW) on [the reader's appraisal](2026-11-26-evidence-appraisal-design.md)
@@ -117,8 +117,11 @@ Today `evidence_runs.first_shown_at` records that a run's verdict was
 shown, on the install. It becomes a table of **shown marks**: run,
 reviewer, first shown at. Every place that sets `first_shown_at` today
 (`evidence_store::mark_shown`, the reveal in `appraisal_store`) sets the
-current reviewer's mark instead. The column stays, as the earliest mark,
-so phase 2's reads keep their meaning.
+current reviewer's mark instead. Every read that decides blindness or
+entry (`evidence_store::any_shown` and its callers: the blind-at-start
+check in `appraisal_store`, `evidence_view`) reads this reviewer's marks.
+Whatever stands for `first_shown_at` afterwards (§10) records only the
+earliest mark on the install and decides nothing for a reviewer.
 
 ### 4.2 Entering the tab
 
@@ -206,15 +209,18 @@ outline (the builder fixes the field names):
   expertise at start, the confirmed design and outcomes (each linked to
   the machine's proposal it came from, if any, with its result), the
   UUIDs of **every** run paired with it (APP §4's re-pairing keeps earlier
-  ones) with the one compare used marked, and every version: number, kind (*first record* or
-  *after reveal*), algorithm and ladder versions, times, and per domain
+  ones) with the one compare used marked, and every version: number, kind
+  (*first record* or *after reveal*), algorithm and ladder versions,
+  times, and per domain
   and outcome: each answer, its marked sentence (text and code-point span
   into the canonical text, EW §8), the sources tick, the derived verdict,
   the override and the note; per outcome the escalation answer, overall
   verdicts and the ladder.
 - `machine_runs`: each with a UUID, the paper as above, model, prompt and
   algorithm versions, status (complete, stopped, failed, waiting, too
-  long; *not assessed is its own state*, EW §2), whether the text was
+  long; *not assessed is its own state*, EW §2; as built in 4a, stopped,
+  failed and waiting are read from each step's state, and the manual
+  holds), whether the text was
   condensed, the design and outcome proposals with their quotes, each
   domain's answers with quotes (text and span) and reasoning, the D5
   facts, the verdicts, the ladder and the number, and, for a run paired
@@ -325,7 +331,7 @@ How to build it (decided: A, maintainer, 2026-12-04):
    stored appraisal and run round-trip through the exported file and
    bmlib's reader).
 4. **Docs:** HANDOVER, ROADMAP, `docs/DECISIONS.md`, and a line in TAB §1,
-   EW §11 and APP §11 pointing here.
+   EW §11 and APP §2 pointing here.
 
 Each has its own plan in `docs/superpowers/plans/`.
 
