@@ -474,6 +474,9 @@ the reader's blinded appraisal, compare and conformance follow as phase 3
 2. **The tab:** steps 1 to 4, approach B, blinding, compare, conformance,
    storage, re-runs.
 3. **Reviewers, export and import** (bmlib piece 6 and the app side).
+   Designed in `2026-12-04-evidence-reviewers-export-design.md`, which
+   drops import into the app (a separate senior reviewer app reads the
+   files).
 4. **Later:** the agreement view; ROBINS-I and the other tools; registry
    checks; a study-type classifier trained on the collected labels.
 

@@ -21,7 +21,8 @@ verdict quickly.** So the phases become:
 3. **The reader's appraisal** (EW §5.1 to §5.5, unchanged): confirming
    steps 1 and 2, the blinded answers, the reveal, compare, conformance.
    Designed in `2026-11-26-evidence-appraisal-design.md`.
-4. Reviewers, export and import (EW's phase 3).
+4. Reviewers, export and import (EW's phase 3). Designed in
+   `2026-12-04-evidence-reviewers-export-design.md` (no import).
 5. Later (EW's phase 4).
 
 The calibration purpose of EW §1 stays. The tab keeps the data it needs

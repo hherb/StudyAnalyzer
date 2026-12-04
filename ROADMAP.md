@@ -113,9 +113,12 @@ Phase 3, the reader's own blinded appraisal, compare and conformance (EW
 §5; `2026-11-26-evidence-appraisal-design.md`, plan
 `2026-11-26-evidence-tab-3-appraisal.md`), is merged as PR #172, on bmlib
 #821's `allowed_answers` (in our pin); its follow-ups #170 and #171 are
-fixed. Planned: (4) reviewers, export and import (marking a
-sentence by touch, which likely catches only the first word, needs a
-device check in phase 4); (5) later: the agreement view,
+fixed. Phase 4, reviewers and the appraisal file (no import into
+StudyAnalyzer; a separate senior reviewer app reads the files), is designed
+in `2026-12-04-evidence-reviewers-export-design.md`: 4a bmlib's format, 4b
+reviewers and per-reviewer blinding, 4c export. Marking a sentence by touch
+(which likely catches only the first word) needs a device check in the
+main design's phase 4. Then (5) later: the agreement view,
 ROBINS-I and other tools, registry checks, and a study-type classifier
 trained on the collected labels.
 

@@ -1,8 +1,9 @@
 # HANDOVER
 
-_Last updated: 2026-12-02 (this session: re-pinned bmlib to #821's merge,
-fixed #170 and #171 on `fix/repin-821-doc-and-appraisal-followups`.
-Earlier sessions are in git history)._
+_Last updated: 2026-12-05 (this session: designed and planned the
+Evidence tab's phase 4, reviewers and the appraisal file, on
+`docs/evidence-reviewers-export-design`. Earlier sessions are in git
+history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -94,8 +95,7 @@ while building* / *As built*.
 - **The reader's appraisal is merged** (PR #172, 2026-11-26; plan
   `2026-11-26-evidence-tab-3-appraisal.md`, with its *Changed while
   building*; calls in `docs/DECISIONS.md`).
-- **#170 and #171 are fixed** on `fix/repin-821-doc-and-appraisal-followups`
-  (PR #173), with the re-pin to bmlib #821's merge (the RoB 2 fixture
+- **#170 and #171 are fixed** (PR #173, merged 2026-12-02), with the re-pin to bmlib #821's merge (the RoB 2 fixture
   unchanged). `cargo doc -D warnings` is now a gate and a CI step. Compare
   keeps a stored answer to a question the rules dropped (`known: false`),
   the reader's or the machine's on a paired run under earlier rules.
@@ -113,7 +113,15 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **Merge PR #173** (#170, #171).
+1. **Evidence tab phase 4: reviewers and the appraisal file** (design
+   `2026-12-04-evidence-reviewers-export-design.md`, approved 2026-12-05).
+   Reviewers send their appraisals to the maintainer as a file, read by a
+   separate senior reviewer app (Python, through bmlib); no import into
+   StudyAnalyzer. Several reviewers may share one install, each blind on
+   their own. Three PRs: **4a**, bmlib's file format (plan
+   `2026-12-05-evidence-tab-4a-appraisal-file.md`, written, not started;
+   in a bmlib worktree); then 4b, reviewers, consent and per-reviewer
+   blinding, and 4c, export, each planned once 4a's types are merged.
 2. **The appraisal's hand check** (owed, below). Phase 4 must also check
    marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
