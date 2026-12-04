@@ -536,11 +536,13 @@ format section above differ, the manual holds. What moved:
 - **Two more message rows**: `consent.version` below 1 is `is not a known
   version`; a ReaderOverall `outcome` past `outcomes` is `is not an index
   into outcomes`.
-- **The fixture** holds 3 cases, 98 refusals and 10 raw refusals (Step 2
-  expected 3 N 3).
+- **The fixture** holds 3 cases, 107 refusals and 12 raw refusals after the
+  finalcheck review (Step 2 expected 3 N 3).
+- **DOI case is ASCII only** (finalcheck review): a DOI is refused for an
+  A–Z capital, never for a capital elsewhere, since case mapping follows
+  each runtime's Unicode tables (U+A7CB split Python 3.13 from Rust 1.98).
 - **The contract suite** runs with `cargo test --test
   appraisal_file_contract` (a name filter skips it).
-- **Left as known limits:** DOI lower-casing follows each runtime's Unicode
-  tables (Unicode 16 case mappings differ); a run's `appraisal` and an
-  appraisal's `paired_runs` are not cross-checked; no multi-fault refusals
-  pin the cross-field order (the manual's *Check order* does).
+- **Left as known limits:** a run's `appraisal` and an appraisal's
+  `paired_runs` are not cross-checked; no multi-fault refusals pin the
+  cross-field order (the manual's *Check order* does).
