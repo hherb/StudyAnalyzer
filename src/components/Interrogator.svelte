@@ -369,22 +369,16 @@
   /**
    * A reviewer was chosen: nothing of the previous reviewer's appraisal or
    * runs stays, so the choice flags and the appraisal are cleared and the
-   * tab's view is loaded (first open) or read again.
+   * tab's view is loaded afresh, as on a first open.
    */
   async function reviewerChosen(v: api.ReviewersView) {
-    const first = evidence.view === null;
     reviewers = v;
     choosing = false;
     machineChosen = false;
     machineRuns = false;
     appraisal.reset();
-    if (v.ask) return;
-    if (first) {
-      await openEvidenceView();
-    } else {
-      await reloadEvidence();
-      openAppraisal();
-    }
+    evidence.reset();
+    if (!v.ask) await openEvidenceView();
   }
 
   /** Reads the Evidence tab's opening view again, its current run shown. */

@@ -102,6 +102,22 @@ export class RunTab<
     this.current = null;
   }
 
+  /**
+   * Forgets the view and the run shown (`view`, `shown`, `text`, `current`,
+   * `notice`, `progress` become null), and drops a run still being fetched
+   * when it arrives. It leaves `attempted`, `running`, `stopping` and
+   * `working` alone: it is only called when idle, after the reviewer changed.
+   */
+  reset(): void {
+    this.showCount++;
+    this.view = null;
+    this.shown = null;
+    this.text = null;
+    this.current = null;
+    this.notice = null;
+    this.progress = null;
+  }
+
   /** Runs a load, marking the tab busy and reporting any failure as `where`. */
   async load(where: string, fn: () => Promise<void>): Promise<void> {
     this.working = true;
