@@ -479,4 +479,41 @@ reviewer's.
 
 ## Changed while building
 
-(Filled in as the plan is built.)
+- **The *listed* rule** (Task 2's review). As planned, an unpaired run
+  with a domain step done was listed only for a reviewer with a mark on
+  that run, so a run nobody was marked on (an upgraded database's run
+  never displayed, on an older text) could not be reached again, and A's
+  older shown runs stayed hidden from B for ever. Now such a run is listed
+  once the reviewer has a mark on **any** run of the paper: they are no
+  longer blind on it, so nothing is unblinded. `LISTED` in
+  `evidence_store.rs`; test
+  `once_shown_a_reviewer_lists_the_papers_unpaired_runs`.
+- **Migration 18 in two steps.** Task 1 left `first_shown_at` in place and
+  Task 2 appended the drop with the readers' move, so no interim code read
+  marks with no reviewer.
+- **A switch resets the run state too** (Task 4). The plan reset only the
+  appraisal and reloaded the view, which left the previous reviewer's run
+  (and its highlights) on screen until the reload landed, and for good if
+  it failed. `RunTab.reset()` was added; after a choice the host resets
+  both and takes the first-open path.
+- **`appraisal_rows.rs` did not change.** `appraisal_store::reviewer_of`
+  reads the one column, which also works for a damaged appraisal; 4c adds
+  a field when the export needs it.
+- **`owned` runs the gate first**, so with no reviewer chosen an appraisal
+  command answers *Choose who is appraising first.*, not *not stored*.
+- **Continue needs a listed run.** `run_evidence` with a run to continue
+  checks it against the reviewer's listed runs; the tab offers Continue
+  only on a run it has served, which marks it.
+- **Labels.** `REVIEWER_LABELS` gained `cancel` and `heading` (Settings).
+- **The final review's fixes.** The reviewer who appraised last had no
+  *Choose* at the launch prompt (`appraisingNow`); the paper kept the
+  previous reviewer's marks while the prompt showed (now bare); a switch
+  was possible while an appraisal write was queued (`AppraisalTab.writing`
+  is part of idle, and `reset()` has a generation guard like `RunTab`'s).
+- **`AppraisalTab.reset()` keeps the step 1–2 draft.** The plan cleared
+  it. It is keyed by its appraisal's id, so only its own reviewer sees it,
+  and a switch and back loses nothing typed.
+- **The blind guard per reviewer is tested in Rust** (`evidence_store`,
+  `evidence_view` and the command tests), not in vitest as design §9 has
+  it: the webview never holds another reviewer's rows to guard.
+- **Task 5** was written by the controller, not a subagent.

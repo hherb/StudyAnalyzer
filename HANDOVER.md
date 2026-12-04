@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-05 (this session: designed and planned the
-Evidence tab's phase 4, reviewers and the appraisal file, on
-`docs/evidence-reviewers-export-design`. Earlier sessions are in git
+_Last updated: 2026-12-05 (this session: planned and built the Evidence
+tab's phase 4b, reviewers and per-reviewer blinding, on
+`feat/evidence-reviewers`, PR #175. Earlier sessions are in git
 history)._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -103,8 +103,19 @@ while building* / *As built*.
   `AppraisalEdit<S>` is generic over its mark's span, and only the webview's
   `Utf16Span` form reads from JSON. `ipc_requests.json` pins the requests the
   webview builds, and Rust decodes them. The read-back damage branches are
-  tested. Tests at head: core 781 passed and 1 ignored, src-tauri 95,
-  vitest 274.
+  tested.
+- **Evidence tab phase 4b, reviewers and per-reviewer blinding, is built**
+  (PR #175, open; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
+  its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
+  weight reviewers*). Migration 18 adds `reviewers` and
+  `evidence_shown_marks`, puts a reviewer on each appraisal and drops
+  `evidence_runs.first_shown_at`; `reviewers.rs` is the store and the gate;
+  every read that decides blindness, entry or listing takes the reviewer;
+  `src-tauri/src/reviewer_commands.rs` has the four commands; the tab asks
+  *Who is appraising?* (`Reviewers.svelte`), and Settings has *Reviewers*.
+  It does not need 4a and keeps the pin. Consent is left to 4c, with the
+  export (migration 18 has its columns). Tests at head: core 796 passed and
+  1 ignored, src-tauri 104, vitest 282.
 
 ## Calls later work builds on
 
@@ -121,12 +132,16 @@ PRISMA, the hand-off, the paper library) are in
    StudyAnalyzer. Several reviewers may share one install, each blind on
    their own. Three PRs: **4a**, bmlib's file format (plan
    `2026-12-05-evidence-tab-4a-appraisal-file.md`, built: **bmlib PR
-   #827**, `feat/appraisal-file`, worktree `~/src/bmlib-appraisal-file`;
-   merge it); then 4b, reviewers, consent and per-reviewer blinding, and
-   4c, export on the re-pinned bmlib, each planned once 4a merges. The plan's
-   *Changed while building* lists what moved (quote roles are text, a
-   paired run's step outcome indexes the appraisal's outcomes, JSON read as
-   serde reads it).
+   #827**, `feat/appraisal-file`, worktree `~/src/bmlib-appraisal-file`,
+   green and finalchecked; **the maintainer merges it**); **4b**,
+   reviewers and per-reviewer blinding (built, PR #175: run `/finalcheck`,
+   then merge); then **4c**, consent and export on the re-pinned bmlib,
+   planned once 4a and 4b are merged. 4c brings: the re-pin, a UUID on
+   appraisals and runs, the consent text, its store, prompt and Settings
+   controls, the export record, the mapping onto bmlib's types, the save
+   dialog. Plan 4a's *Changed while building* lists what moved in the
+   format (quote roles are text, a paired run's step outcome indexes the
+   appraisal's outcomes, JSON read as serde reads it).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
@@ -152,6 +167,34 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Owed by the maintainer
 
+- **Sign off two calls of 4b against the design's letter** (DECISIONS,
+  *Evidence weight reviewers*): *Switch* waits for a run (design §3 lets
+  the run go on), and a reviewer lists a paper's unpaired runs once any
+  run of that paper was shown to them (design §4.3 says only those shown
+  to them).
+- **Hand check of reviewers** (no agent has a window), with `pnpm tauri
+  dev`, on a database that already holds an appraisal and a shown run:
+  - [ ] the Evidence tab first asks for a name and expertise; then the
+    earlier appraisal and shown runs are that reviewer's (not blind where
+    a run had been shown);
+  - [ ] the line above the tab reads *Appraising: ‹name›*, with no
+    *Switch* while there is one reviewer;
+  - [ ] add a second reviewer in Settings → *Reviewers*; relaunch: the
+    tab asks *Who is appraising?* before it shows anything, once, and
+    the reviewer who appraised last can *Choose* themselves;
+  - [ ] as B, a paper A was shown offers the choice, lists none of A's
+    shown runs, and *Appraise it yourself first* is blind; B's appraisal
+    opens beside A's, and A's never shows for B;
+  - [ ] after *Show the machine's verdict* as B, the paper's earlier
+    unpaired runs are listed, A's paired run never;
+  - [ ] *Switch* is disabled while a run goes or a note is being stored;
+    while the prompt shows the paper has no highlight and no sentence
+    can be marked; after a switch nothing of the other reviewer's stays
+    on screen, and a switch back finds a step 1–2 draft as it was typed;
+  - [ ] a rename and an expertise change in Settings show in the tab;
+    a taken name (another case), a blank one and one of 81 characters
+    are refused in words;
+  - [ ] at phone width the prompt and the line fit.
 - **Hand check of the reader's appraisal** (nobody ran `pnpm tauri dev` with
   a cloud model), on an open-access parallel RCT:
   - [ ] first open offers the choice; *Appraise it yourself first* shows the
