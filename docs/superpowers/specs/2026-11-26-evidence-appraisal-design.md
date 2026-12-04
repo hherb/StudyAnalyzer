@@ -53,7 +53,8 @@ first open of a paper now asks the reader which they want (§3).
 **Non-goals (this phase)**
 
 - Reviewers (names, pseudonymous IDs, expertise, consent), export and
-  import. They are phase 4 (TAB §1; EW §6, §8). This phase has one local
+  import. They are phase 4 (TAB §1; EW §6, §8), designed in
+  `2026-12-04-evidence-reviewers-export-design.md`. This phase has one local
   reader with no name.
 - The agreement measures (EW §7). The data they need is stored; computing
   them comes later.
