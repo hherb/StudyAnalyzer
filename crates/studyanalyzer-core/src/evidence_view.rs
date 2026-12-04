@@ -305,7 +305,8 @@ pub struct EvidenceRunView {
 pub struct EvidenceView {
     /// The paper's latest canonical text, the one a run goes to.
     pub canonical_id: i64,
-    /// The newest run on that text, if there is one and it can be read.
+    /// The newest run on that text the reviewer may be served
+    /// ([`latest_run`]), if there is one and it can be read.
     pub current: Option<EvidenceRunView>,
     /// Why the newest run on that text cannot be read (a row it refuses, as
     /// [`StoreError::Corrupt`]'s message, or a value of the wrong type, as

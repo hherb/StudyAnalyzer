@@ -2,8 +2,9 @@
 //! PRISMA's in `commands.rs` and built from its helpers; kept apart because
 //! that file is already long.
 //!
-//! Every command first takes the reviewer appraising now
-//! (`commands::appraising`), and reads and marks for them alone. Serving a
+//! `evidence`, `evidence_run` and `run_evidence` first take the reviewer
+//! appraising now (`commands::appraising`), and read and mark for them
+//! alone; `stop_evidence` reads nothing of a paper and takes none. Serving a
 //! run records when the tab first showed it to that reviewer with a RoB 2
 //! result (`evidence_store::mark_shown`), which phase 3 reads to know whether
 //! an appraisal they saved later was blind.
@@ -464,8 +465,9 @@ pub(crate) mod tests {
     /// A run the reviewer goes on with that stops (or fails) still has the
     /// tab's current run served, since the tab shows what is there: a RoB 2
     /// result on it is recorded as shown, so an appraisal started after it
-    /// is not blind. (A run with a RoB 2 result the reviewer was not shown
-    /// is not in their list, so it is not the one continued here.)
+    /// is not blind. (While no run of the paper was shown to the reviewer, a
+    /// run with a RoB 2 result is not in their list, so it is not the one
+    /// continued here.)
     #[test]
     fn a_stopped_run_is_recorded_as_shown() {
         let (s, dir) = temp_state();

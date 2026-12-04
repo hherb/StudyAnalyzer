@@ -1296,10 +1296,14 @@ const SERVABLE: &str = "(evidence_runs.appraisal_id IS NULL OR EXISTS (
       AND a.reviewer_id = ?))";
 
 /// The SQL condition, on a row of `evidence_runs`, that the run is in a
-/// reviewer's list: paired with that reviewer's appraisal already revealed,
-/// or unpaired and either shown to that reviewer ([`mark_shown`]) or holding
-/// no RoB 2 judgement (no done domain step), as a *not covered* or
-/// early-failed run, which can never get a mark. Its parameters are the
+/// reviewer's list: paired with that reviewer's appraisal already revealed;
+/// or unpaired, and either the reviewer has a mark on any run of the same
+/// paper ([`mark_shown`]) or the run holds no RoB 2 judgement (no done
+/// domain step: a *not covered* or early-failed run, which can never get a
+/// mark). Once any verdict of the paper was shown to a reviewer they are
+/// never blind on it again ([`any_shown`]), so listing its other unpaired
+/// runs unblinds nothing; a reviewer with no mark on the paper gets the
+/// choice first and lists none with a judgement. Its parameters are the
 /// reviewer's id twice, then [`STEP_DOMAIN`] and the done status.
 const LISTED: &str = "(EXISTS (
     SELECT 1 FROM evidence_appraisals a
@@ -1307,7 +1311,8 @@ const LISTED: &str = "(EXISTS (
       AND a.reviewer_id = ?)
   OR (evidence_runs.appraisal_id IS NULL
       AND (EXISTS (SELECT 1 FROM evidence_shown_marks m
-                   WHERE m.run_id = evidence_runs.id AND m.reviewer_id = ?)
+                   JOIN evidence_runs o ON o.id = m.run_id
+                   WHERE o.paper_id = evidence_runs.paper_id AND m.reviewer_id = ?)
            OR NOT EXISTS (SELECT 1 FROM evidence_steps s
                           WHERE s.run_id = evidence_runs.id AND s.kind = ? AND s.status = ?))))";
 
@@ -1380,9 +1385,9 @@ pub fn latest_paired_run(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i6
 }
 
 /// Every run on `paper` in reviewer `reviewer`'s list, newest first: those
-/// paired with their own revealed appraisal, and the unpaired ones either
-/// shown to them ([`mark_shown`]) or holding no RoB 2 judgement (no done
-/// domain step).
+/// paired with their own revealed appraisal, every unpaired one once any run
+/// of the paper was shown to them ([`any_shown`]), and before that only the
+/// unpaired ones holding no RoB 2 judgement (no done domain step).
 pub fn runs(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -2237,6 +2242,41 @@ pub(crate) mod tests {
         assert_eq!(blind(&mut c, theirs), 1, "another reviewer's stays blind");
     }
 
+    /// A paper with three runs: `fresh` (its design alone done), `shown`
+    /// (unpaired, D1 done, marked for `a`) and `paired` (paired with `a`'s
+    /// revealed appraisal). Returns `(a, b)`, the paper, its text and the
+    /// runs `[fresh, shown, paired]`.
+    fn shown_and_paired(c: &mut Connection) -> ((i64, i64), PaperId, i64, [i64; 3]) {
+        let (a, b) = two_reviewers(c);
+        let (p, cid) = paper_with_text(c);
+        let fresh = create_run(c, &p, cid, "m", None).unwrap();
+        let design = pending_steps(c, fresh).unwrap().remove(0);
+        save_step(c, &p, cid, &design);
+        let shown = d1_done(c, &p, cid);
+        assert!(mark_shown(c, shown, a).unwrap());
+        let aid = crate::appraisal_store::start_appraisal(c, &p, a).unwrap();
+        let paired = create_run(c, &p, cid, "m", Some(aid)).unwrap();
+        save_pending(c, &p, cid, paired, &[]);
+        crate::appraisal_store::reveal_now(c, aid).unwrap();
+        ((a, b), p, cid, [fresh, shown, paired])
+    }
+
+    /// A new unpaired run of `p` on `cid` with its design, outcomes and D1
+    /// done: a RoB 2 result on show.
+    fn d1_done(c: &mut Connection, p: &PaperId, cid: i64) -> i64 {
+        let run = create_run(c, p, cid, "m", None).unwrap();
+        let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
+        save_pending(c, p, cid, run, &rob2);
+        let d1 = pending_steps(c, run).unwrap().remove(0);
+        save_step(c, p, cid, &d1);
+        run
+    }
+
+    /// The ids of the runs of `p` in reviewer `r`'s list.
+    fn listed(c: &mut Connection, p: &PaperId, r: i64) -> Vec<i64> {
+        runs(c, p, r).unwrap().into_iter().map(|x| x.id).collect()
+    }
+
     /// What one reviewer was shown, and their revealed paired run, stay out
     /// of another's list; a run with no RoB 2 judgement is everyone's. The
     /// newest unpaired run is servable to anyone, listed or not; a paired
@@ -2244,26 +2284,9 @@ pub(crate) mod tests {
     #[test]
     fn what_another_reviewer_was_shown_is_not_listed() {
         let mut c = open_memory_store().unwrap();
-        let (a, b) = two_reviewers(&mut c);
-        let (p, cid) = paper_with_text(&mut c);
-        let fresh = create_run(&mut c, &p, cid, "m", None).unwrap();
-        let design = pending_steps(&mut c, fresh).unwrap().remove(0);
-        save_step(&mut c, &p, cid, &design);
-        let shown = create_run(&mut c, &p, cid, "m", None).unwrap();
-        let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
-        save_pending(&mut c, &p, cid, shown, &rob2);
-        let d1 = pending_steps(&mut c, shown).unwrap().remove(0);
-        save_step(&mut c, &p, cid, &d1);
-        assert!(mark_shown(&mut c, shown, a).unwrap());
-        let aid = crate::appraisal_store::start_appraisal(&mut c, &p, a).unwrap();
-        let paired = create_run(&mut c, &p, cid, "m", Some(aid)).unwrap();
-        save_pending(&mut c, &p, cid, paired, &[]);
-        crate::appraisal_store::reveal_now(&mut c, aid).unwrap();
-        let ids = |c: &mut Connection, r: i64| -> Vec<i64> {
-            runs(c, &p, r).unwrap().into_iter().map(|x| x.id).collect()
-        };
-        assert_eq!(ids(&mut c, a), [paired, shown, fresh]);
-        assert_eq!(ids(&mut c, b), [fresh]);
+        let ((a, b), p, cid, [fresh, shown, paired]) = shown_and_paired(&mut c);
+        assert_eq!(listed(&mut c, &p, a), [paired, shown, fresh]);
+        assert_eq!(listed(&mut c, &p, b), [fresh]);
         assert_eq!(latest_run(&mut c, &p, cid, a).unwrap(), Some(paired));
         assert_eq!(latest_run(&mut c, &p, cid, b).unwrap(), Some(shown));
         assert!(is_hidden_from(&mut c, paired, b).unwrap());
@@ -2273,6 +2296,25 @@ pub(crate) mod tests {
             is_hidden_from(&mut c, paired + 1, a),
             Err(StoreError::NotFound(_))
         ));
+    }
+
+    /// Once a run of the paper was shown to a reviewer, its other unpaired
+    /// runs are in their list too, another reviewer's revealed paired run
+    /// never; a mark on another paper's run lists nothing of this one.
+    #[test]
+    fn once_shown_a_reviewer_lists_the_papers_unpaired_runs() {
+        let mut c = open_memory_store().unwrap();
+        let ((_, b), p, cid, [fresh, shown, paired]) = shown_and_paired(&mut c);
+        let (q, qid) = crate::pico_store::tests::paper_with_pmid(&mut c, "2");
+        let elsewhere = d1_done(&mut c, &q, qid);
+        assert!(mark_shown(&mut c, elsewhere, b).unwrap());
+        assert_eq!(listed(&mut c, &p, b), [fresh]);
+        let mine = d1_done(&mut c, &p, cid);
+        assert!(mark_shown(&mut c, mine, b).unwrap());
+        assert_eq!(listed(&mut c, &p, b), [mine, shown, fresh]);
+        assert!(!listed(&mut c, &p, b).contains(&paired));
+        // Each run's own mark is still its own.
+        assert_eq!(shown_at(&mut c, shown, b).unwrap(), None);
     }
 
     /// A database at version 16 gains the appraisal tables and
@@ -2366,7 +2408,9 @@ pub(crate) mod tests {
         let started =
             "SELECT count(*) AS n FROM evidence_appraisals WHERE expertise_at_start IS NOT NULL";
         assert_eq!(count(&mut c, marks), 1);
-        assert!(execute(&mut c, "SELECT first_shown_at FROM evidence_runs", &[]).is_err());
+        let column = "SELECT 1 AS one FROM pragma_table_info('evidence_runs')
+                      WHERE name = 'first_shown_at'";
+        assert!(fetch_one(&mut c, column, &[]).unwrap().is_none());
         assert_eq!(count(&mut c, unowned), 3);
         assert_eq!(count(&mut c, started), 0);
         let ada = crate::reviewers::add_reviewer(&mut c, "Ada", "trainee").unwrap();
