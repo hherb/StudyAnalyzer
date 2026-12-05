@@ -706,7 +706,7 @@ export interface EvidenceRunView {
   model: string;
   /** When it was started (stored text, UTC). */
   created_at: string;
-  /** When the tab first showed it with a RoB 2 result. */
+  /** When the tab first showed it with a RoB 2 result to the reviewer appraising now. */
   first_shown_at: string | null;
   /** `incomplete` or `complete`. */
   status: (typeof RUN_STATUSES)[number];
@@ -748,6 +748,7 @@ export interface EvidenceRunSummary {
 }
 /** One reviewer of this install, as the Evidence weight tab names who is appraising. */
 export interface Reviewer {
+  /** The reviewer's id. */
   id: number;
   /** The name as typed, trimmed. */
   name: string;
@@ -756,10 +757,11 @@ export interface Reviewer {
   /** When the reviewer was added (stored text, UTC). */
   created_at: string;
 }
-/** The reviewers, who appraises now, and whether to ask the reader to choose. */
+/** The reviewers, who is current, and whether to ask the reader to choose. */
 export interface ReviewersView {
+  /** Every reviewer, oldest first. */
   reviewers: Reviewer[];
-  /** The id of the reviewer appraising now, if any. */
+  /** The current reviewer's id (appraising once this launch's choice is made), if the setting names one. */
   current: number | null;
   /** Whether the reader must choose who is appraising before the tab opens. */
   ask: boolean;
@@ -768,17 +770,17 @@ export interface ReviewersView {
 export interface EvidenceView {
   /** The paper's latest text, the one a run goes to. */
   canonical_id: number;
-  /** The newest run on that text, if there is one and it can be read. */
+  /** The newest run on that text the reviewer may be served, if there is one and it can be read. */
   current: EvidenceRunView | null;
   /** Why the newest run on that text cannot be read (`current` is then null); the run stays stored. */
   current_error: string | null;
-  /** Every other run, newest first. */
+  /** Every other run in the reviewer's list, newest first. */
   earlier: EvidenceRunSummary[];
-  /** The paper's newest appraisal by the reader (open, or set aside when none is open). */
+  /** The reviewer's newest appraisal of the paper (open, or set aside when none is open). */
   appraisal: AppraisalSummary | null;
-  /** The paper's open appraisal whose row cannot be read (`appraisal` is then null): it can still be set aside. */
+  /** The reviewer's open appraisal of the paper whose row cannot be read (`appraisal` is then null): it can still be set aside. */
   appraisal_error: DamagedAppraisal | null;
-  /** Whether any run of the paper was shown with a RoB 2 result: then no blind appraisal is offered. */
+  /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
 }
 /** What arrives while an evidence weight run works. */
@@ -804,7 +806,7 @@ export interface AppraisalSummary {
   /** Whether it was set aside. */
   set_aside: boolean;
 }
-/** The paper's newest appraisal when its row cannot be read (a design bmlib no longer knows, a mistyped value). */
+/** The reviewer's newest appraisal of the paper when its row cannot be read (a design bmlib no longer knows, a mistyped value). */
 export interface DamagedAppraisal {
   /** The appraisal's id, so it can still be set aside. */
   id: number;

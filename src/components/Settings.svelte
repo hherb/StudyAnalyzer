@@ -4,14 +4,15 @@
    * from the provider's listing or typed — and the context window it is
    * given), each provider's API key (kept in the OS keychain; only whether
    * one is there is ever shown), the shared paper library
-   * (`LibrarySetting`, which reads and stores its own setting), the contact
+   * (`LibrarySetting`, which reads and stores its own setting), the
+   * reviewers of this install (`Reviewers`, read here on mount), the contact
    * email for the full-text sources, and the debugging switch. The model
    * part reads and stores its settings itself and passes every failure to
    * `onerror`, already logged.
    * `email`: the stored contact email; `onsave` stores a new one.
    * `keepMismatched`: the stored debugging setting, `null` while unknown (the
    *   switch is then disabled); `onkeepmismatched` stores a new value.
-   * `onerror`: shows a failure of the model or library settings.
+   * `onerror`: shows a failure of the model, library or reviewer settings.
    * `onback`: leaves Settings.
    */
   import { onMount } from "svelte";

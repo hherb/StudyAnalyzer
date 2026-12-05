@@ -734,9 +734,9 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Every row appraisal `id` has, its paired runs and every shown mark,
-    /// as text, to tell whether anything was written.
-    fn rows_of(db: &mut dyn bmlib::db::Db, id: i64) -> String {
+    /// Every row appraisal `id` has and its paired runs, as text, to tell
+    /// whether anything of it was written.
+    fn own_rows(db: &mut dyn bmlib::db::Db, id: i64) -> String {
         let of_versions = "(SELECT id FROM evidence_appraisal_versions WHERE appraisal_id = ?)";
         [
             "SELECT * FROM evidence_appraisals WHERE id = ?".to_string(),
@@ -746,7 +746,6 @@ mod tests {
             format!("SELECT * FROM evidence_appraisal_domains WHERE version_id IN {of_versions}"),
             format!("SELECT * FROM evidence_appraisal_overalls WHERE version_id IN {of_versions}"),
             "SELECT * FROM evidence_runs WHERE appraisal_id = ?".into(),
-            "SELECT * FROM evidence_shown_marks WHERE ? IS NOT NULL".into(),
         ]
         .iter()
         .map(|sql| {
@@ -757,6 +756,104 @@ mod tests {
         })
         .collect::<Vec<_>>()
         .join("\n")
+    }
+
+    /// [`own_rows`] of appraisal `id` and every shown mark, as text, to tell
+    /// whether anything was written.
+    fn rows_of(db: &mut dyn bmlib::db::Db, id: i64) -> String {
+        let marks = bmlib::db::fetch_all(db, "SELECT * FROM evidence_shown_marks", &[]).unwrap();
+        format!("{}\n{marks:?}", own_rows(db, id))
+    }
+
+    /// With two reviewers and none chosen this launch, every command that
+    /// starts or names an appraisal is refused with `CHOOSE_REVIEWER_FIRST`
+    /// (the gate comes before the ownership check), and nothing is written.
+    #[test]
+    fn an_appraisal_needs_a_reviewer() {
+        use studyanalyzer_core::config::CHOOSE_REVIEWER_FIRST;
+        use studyanalyzer_core::reviewers::add_reviewer;
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        reviewer(&mut db);
+        let p = paper(&mut db);
+        let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        s.reviewer_confirmed
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        let before = rows_of(&mut db, id);
+        let count = |db: &mut dyn bmlib::db::Db| {
+            bmlib::db::fetch_all(db, "SELECT id FROM evidence_appraisals", &[])
+                .unwrap()
+                .len()
+        };
+        let events = Channel::new(|_| Ok(()));
+        let flag = AtomicBool::new(false);
+        for e in [
+            start_appraisal_with(&s, p.as_str()).unwrap_err(),
+            appraisal_with(&s, id, None).unwrap_err(),
+            set_aside_with(&s, id).unwrap_err(),
+            run_appraisal_with(&s, id, false, &flag, &events).unwrap_err(),
+            after(&s, id, |db| appraisal_store::set_aside(db, id)).unwrap_err(),
+        ] {
+            assert_eq!(
+                (e.kind, e.message.as_str()),
+                (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
+            );
+        }
+        let after_rows = rows_of(&mut db, id);
+        let appraisals = count(&mut db);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((after_rows, appraisals), (before, 1));
+    }
+
+    /// Two reviewers appraise one paper. What A confirms, answers and
+    /// reveals leaves B's blind appraisal as it was; and to B the tab names
+    /// B's own appraisal and none of A's paired run, whose own view is
+    /// refused as not stored and gets no mark of B's.
+    #[test]
+    fn one_reviewers_reveal_is_theirs_alone() {
+        use crate::evidence_commands::{evidence, evidence_run};
+        use bmlib::quality::Answer;
+        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let a = reviewer(&mut db);
+        let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        s.reviewer_confirmed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let p = paper(&mut db);
+        choose_reviewer(&mut db, b).unwrap();
+        let theirs = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        let before = own_rows(&mut db, theirs);
+        choose_reviewer(&mut db, a).unwrap();
+        let mine = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        let run = confirmed_with_d1(&mut db, &p, mine);
+        let (_app, h) = mock_app(s);
+        let answer = AppraisalEdit::Answer {
+            domain: Domain::D1,
+            outcome: None,
+            question_id: "1.1".into(),
+            answer: Some(Answer::Y),
+        };
+        tauri::async_runtime::block_on(edit_appraisal(h.clone(), mine, answer)).unwrap();
+        let view = tauri::async_runtime::block_on(reveal_appraisal(h.clone(), mine)).unwrap();
+        assert!(view.machine.revealed.is_some());
+        assert!(evidence_store::shown_at(&mut db, run, a).unwrap().is_some());
+        assert_eq!(own_rows(&mut db, theirs), before);
+        assert!(!evidence_store::any_shown(&mut db, &p, b).unwrap());
+
+        choose_reviewer(&mut db, b).unwrap();
+        let tab = tauri::async_runtime::block_on(evidence(h.clone(), p.as_str().into())).unwrap();
+        assert_eq!(tab.appraisal.map(|x| x.id), Some(theirs));
+        assert!(!tab.any_shown);
+        assert!(tab.current.is_none() && tab.earlier.is_empty());
+        let e = tauri::async_runtime::block_on(evidence_run(h.clone(), run)).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
+        assert_eq!(evidence_store::shown_at(&mut db, run, b).unwrap(), None);
+        assert_eq!(own_rows(&mut db, theirs), before);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Another reviewer's appraisal is refused as not stored by every

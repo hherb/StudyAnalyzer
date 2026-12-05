@@ -57,9 +57,9 @@ pub struct AppraisalSummary {
     pub set_aside: bool,
 }
 
-/// The paper's newest appraisal when its row cannot be read (a design or
-/// layout bmlib no longer knows, after a re-pin, or a value of the wrong
-/// type): its id, so it can still be set aside, and why.
+/// The reviewer's newest appraisal of the paper when its row cannot be read
+/// (a design or layout bmlib no longer knows, after a re-pin, or a value of
+/// the wrong type): its id, so it can still be set aside, and why.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DamagedAppraisal {
     /// The appraisal's id.
@@ -508,8 +508,8 @@ pub fn opening_appraisal(
 ///
 /// [`StoreError::NotFound`] when there is no such appraisal;
 /// [`StoreError::Invalid`] when it has no version `version`; a damaged row,
-/// or a revealed appraisal with no reviewer, as [`StoreError::Corrupt`]; any
-/// other store failure as [`StoreError`].
+/// or a revealed appraisal with a paired run and no reviewer, as
+/// [`StoreError::Corrupt`]; any other store failure as [`StoreError`].
 pub fn appraisal_view(
     db: &mut dyn Db,
     appraisal_id: i64,
@@ -1417,8 +1417,9 @@ mod tests {
         assert_eq!(span_from_utf16(&offsets, past), None);
     }
 
-    /// The tab's opening view names the paper's newest appraisal and whether
-    /// a run was shown: none, then the open one, then the set-aside one.
+    /// The tab's opening view names the reviewer's newest appraisal and
+    /// whether a run was shown: none, then the open one, then the set-aside
+    /// one.
     #[test]
     fn the_evidence_view_names_the_newest_appraisal() {
         let mut c = open_memory_store().unwrap();

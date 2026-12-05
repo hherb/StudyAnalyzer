@@ -514,6 +514,20 @@ reviewer's.
   it. It is keyed by its appraisal's id, so only its own reviewer sees it,
   and a switch and back loses nothing typed.
 - **The blind guard per reviewer is tested in Rust** (`evidence_store`,
-  `evidence_view` and the command tests), not in vitest as design §9 has
-  it: the webview never holds another reviewer's rows to guard.
-- **Task 5** was written by the controller, not a subagent.
+  `evidence_view` and the command tests), not in vitest as design §9 has it:
+  the webview never holds another reviewer's rows to guard. It does hold an
+  unpaired run the reviewer was never shown (the opening view's `current`),
+  so the mode that keeps it off the screen is now `shownMode`, with vitest
+  tests (#176).
+- **The `/finalcheck` review's fixes.** `add_reviewer_with` chose and
+  confirmed a new reviewer whenever the setting named none, a damaged
+  setting included, and added and chose in two commits on two connections:
+  now `add_chosen_reviewer` does both in one transaction, and only the first
+  ever or a chosen add is confirmed. A switch Rust stored but could not
+  answer left the previous reviewer's tab on screen behind *Cancel* or a tab
+  change: the tab now reads who is appraising on every open and on *Cancel*,
+  and resets when it changed. `is_hidden` is `pub(crate)`; a mistyped
+  `reviewer_id` is `Corrupt`; `EXPERTISE_LEVELS` is in the contract fixture.
+  Tests added: the gate on every evidence and appraisal command, a read as B
+  after A's reveal, A's writes against B's rows, an update's expertise.
+  Deferred: #176 and #177.

@@ -99,6 +99,11 @@ export class AppraisalTab {
     this.marking = null;
   }
 
+  /** Whether nothing runs, loads, is written or is set aside, so the host may change the reviewer (`reset`). */
+  get idle(): boolean {
+    return !this.running && !this.working && !this.writing && !this.settingAside;
+  }
+
   /** Whether a write, a set aside or a load is queued or under way. */
   get writing(): boolean {
     return this.pending > 0;

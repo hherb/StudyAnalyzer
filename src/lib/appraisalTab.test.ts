@@ -162,9 +162,18 @@ describe("reset", () => {
     expect(t.writing).toBe(true);
     await new Promise((r) => setTimeout(r, 5));
     expect(t.writing).toBe(true);
+    // A queued write is not idle: the reviewer may not change until it is stored.
+    expect(t.idle).toBe(false);
     release();
     await note;
     expect(t.writing).toBe(false);
+    expect(t.idle).toBe(true);
+    for (const flag of ["running", "working", "settingAside"] as const) {
+      t[flag] = true;
+      expect(t.idle).toBe(false);
+      t[flag] = false;
+    }
+    expect(t.idle).toBe(true);
   });
 });
 

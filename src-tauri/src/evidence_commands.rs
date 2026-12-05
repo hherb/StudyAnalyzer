@@ -533,9 +533,10 @@ pub(crate) mod tests {
         assert_eq!((v.appraisal, v.appraisal_error), (None, None));
     }
 
-    /// The tab serves nothing until a reviewer is appraising: with none, and
-    /// with two and none chosen this launch, it is refused in the prompt's
-    /// words; once one is chosen, it opens.
+    /// Nothing is served, marked or run until a reviewer is appraising: with
+    /// none, and with two and none chosen this launch, the view, a run's own
+    /// view and a run are each refused with `CHOOSE_REVIEWER_FIRST`, and no
+    /// mark is written; once one is chosen, the tab opens.
     #[test]
     fn the_tab_needs_a_reviewer() {
         use studyanalyzer_core::config::CHOOSE_REVIEWER_FIRST;
@@ -543,18 +544,31 @@ pub(crate) mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
-        let (p, _) = paper_with_evidence_run(&mut db, "anthropic:m");
+        let (p, run) = paper_with_evidence_run(&mut db, "anthropic:m");
+        save_d1(&mut db, run);
+        let events = Channel::new(|_| Ok(()));
         let refused = |s: &AppState| {
-            let e = evidence_with(s, p.as_str()).unwrap_err();
-            assert_eq!(
-                (e.kind, e.message.as_str()),
-                (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
-            );
+            let flag = AtomicBool::new(false);
+            for e in [
+                evidence_with(s, p.as_str()).unwrap_err(),
+                evidence_run_with(s, run).unwrap_err(),
+                run_evidence_with(s, p.as_str(), None, &flag, &events).unwrap_err(),
+                run_evidence_with(s, p.as_str(), Some(run), &flag, &events).unwrap_err(),
+            ] {
+                assert_eq!(
+                    (e.kind, e.message.as_str()),
+                    (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
+                );
+            }
         };
         refused(&s);
         add_reviewer(&mut db, "Ada", "trainee").unwrap();
         add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        s.reviewer_confirmed
+            .store(false, std::sync::atomic::Ordering::SeqCst);
         refused(&s);
+        let marks = bmlib::db::fetch_all(&mut db, "SELECT * FROM evidence_shown_marks", &[]);
+        assert!(marks.unwrap().is_empty());
         s.reviewer_confirmed
             .store(true, std::sync::atomic::Ordering::SeqCst);
         let view = evidence_with(&s, p.as_str());

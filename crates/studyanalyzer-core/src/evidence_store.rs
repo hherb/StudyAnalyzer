@@ -11,7 +11,7 @@
 //! then waits, with no kind, until the appraisal's confirmation plans it
 //! (`plan_paired`). A re-paired run (`create_repaired_run`) has neither step
 //! and starts assessed. Its RoB 2 steps assess the confirmed outcomes, and it
-//! is hidden ([`is_hidden`]) until the appraisal is revealed, and from every
+//! is hidden (`is_hidden`) until the appraisal is revealed, and from every
 //! other reviewer always ([`is_hidden_from`]). What a run showed is marked
 //! per reviewer ([`mark_shown`]).
 //!
@@ -1013,8 +1013,8 @@ pub fn finish_run(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
 /// unpaired run marked this way also clears `blind` on that reviewer's open
 /// appraisal of the paper not yet revealed, and on no one else's: its
 /// reviewer has now seen a machine verdict before saving (design 2026-11-26,
-/// §2). Any run id is marked; whether the run may be shown to the reviewer
-/// is the caller's check ([`is_hidden_from`]).
+/// §2). A paired or hidden run is marked too; whether the run may be shown
+/// to the reviewer is the caller's check ([`is_hidden_from`]).
 pub fn mark_shown(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, StoreError> {
     // First, so a failure between the two errs towards "not blind".
     execute(
@@ -1276,8 +1276,10 @@ const NOT_HIDDEN: &str = "(evidence_runs.appraisal_id IS NULL OR EXISTS (
 
 /// Whether run `run_id` is hidden: paired with an appraisal not yet revealed
 /// (set aside or not), so nothing it judged about RoB 2 may be shown. No such
-/// run is [`StoreError::NotFound`].
-pub fn is_hidden(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
+/// run is [`StoreError::NotFound`]. This asks for no reviewer, so it is the
+/// driver's question only: what a reviewer may be served is
+/// [`is_hidden_from`].
+pub(crate) fn is_hidden(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
     let r = fetch_one(
         db,
         &format!("SELECT {NOT_HIDDEN} AS shown FROM evidence_runs WHERE id = ?"),
@@ -1298,9 +1300,10 @@ const SERVABLE: &str = "(evidence_runs.appraisal_id IS NULL OR EXISTS (
 /// The SQL condition, on a row of `evidence_runs`, that the run is in a
 /// reviewer's list: paired with that reviewer's appraisal already revealed;
 /// or unpaired, and either the reviewer has a mark on any run of the same
-/// paper ([`mark_shown`]) or the run holds no RoB 2 judgement (no done
+/// paper ([`mark_shown`]) or the run holds no RoB 2 judgement yet (no done
 /// domain step: a *not covered* or early-failed run, which can never get a
-/// mark). Once any verdict of the paper was shown to a reviewer they are
+/// mark, or one still before its first domain). Once any verdict of the
+/// paper was shown to a reviewer they are
 /// never blind on it again ([`any_shown`]), so listing its other unpaired
 /// runs unblinds nothing; a reviewer with no mark on the paper gets the
 /// choice first and lists none with a judgement. Its parameters are the
@@ -1358,8 +1361,10 @@ pub fn latest_run(
 
 /// Whether reviewer `reviewer` was shown any run of `paper` with a RoB 2
 /// result ([`mark_shown`]), paired or not: an appraisal they start then is
-/// not blind. A reveal marks the paired run, so the reviewer's next
-/// appraisal of the paper is not blind either.
+/// not blind. A reveal writes no mark itself; the appraisal commands mark
+/// the paired run when they serve the revealed view, once it has a RoB 2
+/// result, so the reviewer's next appraisal of the paper is not blind
+/// either.
 pub fn any_shown(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<bool, StoreError> {
     Ok(fetch_one(
         db,
@@ -2320,7 +2325,8 @@ pub(crate) mod tests {
     /// A database at version 16 gains the appraisal tables and
     /// `evidence_runs.appraisal_id`: a run stored before migration 17 reads
     /// back unpaired (listed, latest, its shown time kept), and an appraisal
-    /// started on the upgraded database is not blind.
+    /// started on the upgraded database is not blind (through migration 18,
+    /// the first reviewer taking the mark).
     #[test]
     fn migration_17_on_a_v16_database() {
         let mut c = bmlib::db::open_memory().unwrap();

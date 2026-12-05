@@ -1,4 +1,4 @@
-// Who is appraising (design 2026-12-05, plan 4b): the labels of the reviewer prompt and the few pure
+// Who is appraising (design 2026-12-04, plan 4b): the labels of the reviewer prompt and the few pure
 // helpers over a `ReviewersView`. Rust decides everything about blinding per reviewer; this only names them.
 import type { Reviewer, ReviewersView } from "./api";
 
@@ -10,7 +10,7 @@ export const EXPERTISE_LABELS: Record<string, string> = {
   methodologist: "Methodologist (systematic reviews)",
 };
 
-/** The expertise slugs in the order they are offered. */
+/** The expertise slugs in the order they are offered: Rust's `EXPERTISE_LEVELS`, pinned by the contract test. */
 export const EXPERTISE_LEVELS: string[] = Object.keys(EXPERTISE_LABELS);
 
 /** The words of the reviewer prompt, the tab's line and the Settings section. */
@@ -34,7 +34,7 @@ export function expertiseLabel(slug: string): string {
   return EXPERTISE_LABELS[slug] ?? slug;
 }
 
-/** The reviewer appraising now, or null when none is chosen (or the choice names no row). */
+/** The current reviewer (appraising once this launch's choice is made), or null when the setting names none. */
 export function currentReviewer(v: ReviewersView): Reviewer | null {
   return v.reviewers.find((r) => r.id === v.current) ?? null;
 }

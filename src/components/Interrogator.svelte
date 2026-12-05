@@ -14,10 +14,11 @@
    * here; a stopped or failed run is reloaded, since it keeps the parts it
    * finished. *Evidence*: the evidence weight beside the paper
    * (*Evidence | Paper* on phones), with PRISMA's lifecycle and its own run
-   * state here. The Evidence tab first offers the choice between the reader's
-   * own appraisal and the machine's verdict on a paper never shown, and opens
-   * on an open appraisal; the appraisal's state lives here too. For a paper
-   * with a PDF (its text's source, or one kept beside its JATS), an
+   * state here. The Evidence tab first asks who is appraising (`Reviewers`)
+   * when Rust says to; then it offers the choice between the reviewer's own
+   * appraisal and the machine's verdict on a paper never shown to them, and
+   * opens on their open appraisal; the appraisal's state lives here too. For
+   * a paper with a PDF (its text's source, or one kept beside its JATS), an
    * *Original* tab shows that PDF.
    * `view`: the paper's latest text. One that neither passed the full-text check
    *   nor was confirmed shows the earlier conversations but takes no question.
@@ -39,7 +40,7 @@
   import { onMount } from "svelte";
   import * as api from "../lib/api";
   import { applyEvent, paperMarks, type LiveAnswer } from "../lib/chat";
-  import { appraisalMarks, machineChoice, readerMarks, summaryOf, tabMode, versionEditable } from "../lib/appraisal";
+  import { appraisalMarks, machineChoice, readerMarks, shownMode, summaryOf, versionEditable } from "../lib/appraisal";
   import Reviewers from "./Reviewers.svelte";
   import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
@@ -100,8 +101,10 @@
 
   /** The reviewers, read each time the Evidence tab opens; null until then. */
   let reviewers = $state<api.ReviewersView | null>(null);
-  /** Whether the reviewer prompt is shown by *Switch* although a reviewer is chosen. */
+  /** Whether the reviewer prompt is shown by *Switch* (or a failed read of who is appraising) although a reviewer is chosen. */
   let choosing = $state(false);
+  /** The reviewer the tab's runs and appraisal were read for; null before any were. */
+  let readFor: number | null = null;
   /**
    * Whether the Evidence tab waits for a reviewer: none read yet, the launch's
    * choice not made, or *Switch* pressed. Then the prompt shows instead of the
@@ -169,13 +172,12 @@
   });
   /** Whether *Machine runs* is picked beside a revealed appraisal (*Your appraisal | Machine runs*). */
   let machineRuns = $state(false);
-  /** Which side of the Evidence tab shows (`tabMode`, the choice made, the switch); null while its view loads. */
-  let evidenceMode = $derived.by(() => {
-    if (evidence.view === null) return null;
-    const mode = tabMode(evidence.view);
-    if (mode === "appraisal" && machineRuns && appraisal.view?.revealed_at) return "machine";
-    return mode === "choice" && machineChosen ? "machine" : mode;
-  });
+  /** Which side of the Evidence tab shows (`shownMode`: the choice made, the switch); null while its view loads. */
+  let evidenceMode = $derived(
+    evidence.view === null
+      ? null
+      : shownMode(evidence.view, machineChosen, machineRuns, !!appraisal.view?.revealed_at),
+  );
 
   let latest = $derived(iv?.canonical_id ?? view.canonical_id);
   let paper = $derived(otherText ?? view);
@@ -340,26 +342,39 @@
   }
 
   /**
-   * Opens the Evidence tab, as `openPrisma`, but never runs while the choice is
-   * offered or beside an open appraisal (`shouldAutoRun`); an open appraisal
-   * is opened, and its paired run continues if it has to.
+   * Opens the Evidence tab: reads who is appraising first and stops at the
+   * reviewer prompt when Rust asks for a choice; otherwise opens the tab's
+   * view (`openEvidenceView`). The prompt's *Cancel* comes here too, so the
+   * tab never returns on a reviewer Rust no longer serves.
    */
   async function openEvidence() {
     tab = "evidence";
-    // Who is appraising comes first: Rust refuses every evidence command until one is chosen.
+    // Who is appraising comes first: Rust refuses every evidence and appraisal command but `stop_evidence` until one is chosen.
+    let v: api.ReviewersView;
     try {
-      reviewers = await api.reviewers();
+      v = await api.reviewers();
     } catch (e) {
       report("reviewers", e);
+      // Who Rust serves is unknown, so what was read stays behind the prompt; its *Cancel* reads again.
+      choosing = reviewers !== null;
       return;
     }
+    // A switch Rust stored but could not answer: what the tab holds was read for someone else.
+    if (readFor !== null && v.current !== readFor) return reviewerChosen(v);
+    reviewers = v;
     choosing = false;
-    if (reviewers.ask) return;
+    if (v.ask) return;
     await openEvidenceView();
   }
 
-  /** The Evidence tab's first open, once a reviewer is chosen. */
+  /**
+   * The Evidence tab's first open, once a reviewer is chosen: as `openPrisma`,
+   * but never runs while the choice is offered or beside an open appraisal
+   * (`shouldAutoRun`); an open appraisal is opened, and its paired run
+   * continues if it has to.
+   */
   async function openEvidenceView() {
+    readFor = reviewers?.current ?? null;
     await evidence.open(
       readModel,
       (v, attempted) => askable && evidenceAutoRun(v, attempted, modelChosen, machineChosen),
@@ -373,14 +388,7 @@
    * may change. A note flushed when *Switch* unmounts the tab is a write, so
    * it is stored for its own reviewer before anyone can be chosen.
    */
-  let evidenceIdle = $derived(
-    !evidence.running &&
-      !evidence.working &&
-      !appraisal.running &&
-      !appraisal.working &&
-      !appraisal.writing &&
-      !appraisal.settingAside,
-  );
+  let evidenceIdle = $derived(evidence.idle && appraisal.idle);
 
   /**
    * A reviewer was chosen: nothing of the previous reviewer's appraisal or
@@ -392,6 +400,7 @@
     choosing = false;
     machineChosen = false;
     machineRuns = false;
+    readFor = null;
     appraisal.reset();
     evidence.reset();
     if (!v.ask) await openEvidenceView();
@@ -406,7 +415,7 @@
     });
   }
 
-  /** Opens the paper's open appraisal, if it has one. */
+  /** Opens the reviewer's open appraisal of the paper, if they have one. */
   function openAppraisal() {
     const a = evidence.view?.appraisal;
     if (a && !a.set_aside) appraisal.open(a.id);
@@ -563,7 +572,7 @@
     <div class="split">
       <section class="chat-side" aria-label="Evidence weight">
         {#if reviewers === null}
-          <!-- loading, or the reviewers could not be read (reported): nothing of the tab shows -->
+          <!-- loading, or the first read of the reviewers failed (reported): nothing of the tab shows -->
         {:else if reviewerPending}
           <h3>{reviewers.reviewers.length === 0 ? REVIEWER_LABELS.first : REVIEWER_LABELS.who}</h3>
           <Reviewers
@@ -572,7 +581,7 @@
             busy={!evidenceIdle}
             onchange={reviewerChosen}
             {onerror}
-            oncancel={reviewers.ask ? undefined : () => (choosing = false)}
+            oncancel={reviewers.ask ? undefined : openEvidence}
           />
         {:else}
           <p class="appraising">
@@ -630,7 +639,7 @@
       </section>
       <section class="paper-side" aria-label="Paper">
         <!-- Before the choice is made the paper shows no mark: an unshown run's citations tell where the machine looked. -->
-        <!-- Nor while a reviewer is chosen: the marks are the previous reviewer's. -->
+        <!-- Nor while the reviewer prompt shows (`reviewerPending`): the marks are the previous reviewer's. -->
         <PaperPane
           view={(evidenceMode === "appraisal" ? appraisal.text : evidence.text) ?? view}
           marks={reviewerPending

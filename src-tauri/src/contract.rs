@@ -12,7 +12,7 @@ use studyanalyzer_core::appraisal_store::{
 use studyanalyzer_core::appraisal_view::{
     appraisal_view, AppraisalEvent, AppraisalView, DamagedAppraisal,
 };
-use studyanalyzer_core::config::EMBEDDING_MODEL;
+use studyanalyzer_core::config::{EMBEDDING_MODEL, EXPERTISE_LEVELS};
 use studyanalyzer_core::conversations::{
     create_conversation, save_turn, ConversationSummary, Mode, NewQuote, NewTurn, TurnStatus,
 };
@@ -644,14 +644,14 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
 /// Outcome 0 is weighed: every domain answered, its D5 with a claimed fact, a
 /// failed and a made second look and an analysis check, its escalation asked.
 /// Outcome 1 has no result, a failed D3, its D4 and escalation pending. The
-/// view on them (the assessed run current, and the paper's appraisal named),
-/// and each run's own view. Then that appraisal through its states, its paired
-/// run hidden until the save: *confirming* (the proposals stored), *answering*
-/// (D1's 1.1 answered, marked, a source ticked and a note; the machine's D1
-/// done and outcome 1's D4 failed) and *saved* (every question answered, D1
-/// overridden to high; the machine done but for that D4 and outcome 1's
-/// overall, its outcome 0 overall stored as some concerns against its high
-/// domains, so a machine departure shows). Times are pinned.
+/// view on them (the assessed run current, and the reviewer's appraisal
+/// named), and each run's own view. Then that appraisal through its states,
+/// its paired run hidden until the save: *confirming* (the proposals stored),
+/// *answering* (D1's 1.1 answered, marked, a source ticked and a note; the
+/// machine's D1 done and outcome 1's D4 failed) and *saved* (every question
+/// answered, D1 overridden to high; the machine done but for that D4 and
+/// outcome 1's overall, its outcome 0 overall stored as some concerns against
+/// its high domains, so a machine departure shows). Times are pinned.
 fn evidence() -> (
     (
         EvidenceView,
@@ -1243,6 +1243,7 @@ fn contract() -> Value {
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "reviewers_view": reviewers_fixture(),
+        "expertise_levels": EXPERTISE_LEVELS,
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,

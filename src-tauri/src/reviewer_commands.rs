@@ -1,5 +1,5 @@
 //! The four commands that list, add, rename and choose the reviewers of this
-//! install (design 2026-12-05). Each returns the whole [`ReviewersView`] after
+//! install (design 2026-12-04). Each returns the whole [`ReviewersView`] after
 //! its write, so the webview never patches a copy.
 //!
 //! Choosing a reviewer (alone or while adding one) also sets
@@ -24,19 +24,32 @@ const SWITCH_WAITS: &str =
 /// What a request for a reviewer that is not stored is refused with.
 const REVIEWER_NOT_STORED: &str = "That reviewer is not stored.";
 
+/// What opens the error when a reviewer was added, chosen or changed but the
+/// list could not be read after it.
+const REVIEWERS_STORED_UNREAD: &str =
+    "The change to the reviewers was stored, but they could not be read again:";
+
 /// The reviewers as the webview sees them now, read with the launch's
 /// confirmation flag.
-fn view(s: &AppState) -> Result<ReviewersView, CommandError> {
-    let mut db = s.connect()?;
+fn view(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<ReviewersView, CommandError> {
     Ok(core::reviewers_view(
-        &mut db,
+        db,
         s.reviewer_confirmed.load(Ordering::SeqCst),
     )?)
 }
 
+/// [`view`] after a write that is stored, read on the write's own
+/// connection: a failure to read it says the write is stored, so the reader
+/// does not repeat it.
+fn stored(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<ReviewersView, CommandError> {
+    view(s, db)
+        .map_err(|e| CommandError::new(e.kind, format!("{REVIEWERS_STORED_UNREAD} {}", e.message)))
+}
+
 /// Refuses (`invalid_input`, [`SWITCH_WAITS`]) a change of the current
 /// reviewer to `to` while an evidence run goes. Choosing who is already
-/// current, or the first reviewer, changes nobody, so it passes.
+/// current, or the first reviewer, changes nobody, so it passes. `to` is
+/// `None` for a reviewer about to be added.
 fn switch_allowed(s: &AppState, current: Option<i64>, to: Option<i64>) -> Result<(), CommandError> {
     if s.evidence_stop.busy() && current.is_some() && current != to {
         log::info!("a change of reviewer was refused: an evidence run goes");
@@ -45,19 +58,9 @@ fn switch_allowed(s: &AppState, current: Option<i64>, to: Option<i64>) -> Result
     Ok(())
 }
 
-/// Makes `id` current and confirmed, refusing as [`switch_allowed`] does and
-/// when no such reviewer is stored.
-fn choose(s: &AppState, id: i64) -> Result<(), CommandError> {
-    let mut db = s.connect()?;
-    switch_allowed(s, core::current_reviewer(&mut db)?, Some(id))?;
-    core::choose_reviewer(&mut db, id).map_err(|e| not_found_is_input(e, REVIEWER_NOT_STORED))?;
-    s.reviewer_confirmed.store(true, Ordering::SeqCst);
-    Ok(())
-}
-
 /// The reviewers of this install.
 fn reviewers_with(s: &AppState) -> Result<ReviewersView, CommandError> {
-    view(s)
+    view(s, &mut s.connect()?)
 }
 
 /// The reviewers, who is current, and whether to ask who is appraising.
@@ -66,9 +69,11 @@ pub async fn reviewers<R: Runtime>(app: AppHandle<R>) -> Result<ReviewersView, C
     blocking(app, reviewers_with).await
 }
 
-/// Adds a reviewer; with `choose` (or as the first ever) they become current
-/// and confirmed. A change of current reviewer while an evidence run goes is
-/// refused before anything is added. What the store refuses is `invalid_input`.
+/// Adds a reviewer; with `choose_new`, or as the first ever, they become
+/// current (in the add's own transaction) and confirmed. Nobody else is
+/// chosen: with a setting that names no reviewer the tab goes on asking. A
+/// change of current reviewer while an evidence run goes is refused before
+/// anything is added. What the store refuses is `invalid_input`.
 fn add_reviewer_with(
     s: &AppState,
     name: &str,
@@ -76,16 +81,17 @@ fn add_reviewer_with(
     choose_new: bool,
 ) -> Result<ReviewersView, CommandError> {
     let mut db = s.connect()?;
-    let current = core::current_reviewer(&mut db)?;
-    if choose_new {
-        switch_allowed(s, current, None)?;
+    let id = if choose_new {
+        switch_allowed(s, core::current_reviewer(&mut db)?, None)?;
+        core::add_chosen_reviewer(&mut db, name, expertise)?
+    } else {
+        core::add_reviewer(&mut db, name, expertise)?
+    };
+    // What the store did, not a guess at it: the first ever is current too.
+    if core::current_reviewer(&mut db)? == Some(id) {
+        s.reviewer_confirmed.store(true, Ordering::SeqCst);
     }
-    let id = core::add_reviewer(&mut db, name, expertise)?;
-    drop(db);
-    if choose_new || current.is_none() {
-        choose(s, id)?;
-    }
-    view(s)
+    stored(s, &mut db)
 }
 
 /// Adds a reviewer with the name and declared expertise given; `choose` makes
@@ -103,10 +109,15 @@ pub async fn add_reviewer<R: Runtime>(
     .await
 }
 
-/// Makes reviewer `reviewer_id` the one appraising now.
+/// Makes reviewer `reviewer_id` the one appraising now, and confirmed;
+/// refused as [`switch_allowed`] does and when no such reviewer is stored.
 fn choose_reviewer_with(s: &AppState, reviewer_id: i64) -> Result<ReviewersView, CommandError> {
-    choose(s, reviewer_id)?;
-    view(s)
+    let mut db = s.connect()?;
+    switch_allowed(s, core::current_reviewer(&mut db)?, Some(reviewer_id))?;
+    core::choose_reviewer(&mut db, reviewer_id)
+        .map_err(|e| not_found_is_input(e, REVIEWER_NOT_STORED))?;
+    s.reviewer_confirmed.store(true, Ordering::SeqCst);
+    stored(s, &mut db)
 }
 
 /// Makes a stored reviewer the one appraising now; refused while an evidence
@@ -131,8 +142,7 @@ fn update_reviewer_with(
         StoreError::NotFound(_) => not_found_is_input(e, REVIEWER_NOT_STORED),
         e => e.into(),
     })?;
-    drop(db);
-    view(s)
+    stored(s, &mut db)
 }
 
 /// Renames a stored reviewer and sets their declared expertise.
@@ -156,12 +166,54 @@ mod tests {
     use crate::commands::tests::temp_state;
     use crate::error::ErrorKind;
 
-    /// With none stored the first reviewer is current whatever `choose` says.
+    /// With none stored the first reviewer is current and confirmed whatever
+    /// `choose` says, so a second one added without it does not ask.
     #[test]
     fn the_first_reviewer_is_chosen() {
         let (s, _) = temp_state();
         let v = add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
         assert_eq!((v.current, v.ask), (Some(v.reviewers[0].id), false));
+        assert!(s.reviewer_confirmed.load(Ordering::SeqCst));
+        let v = add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
+        assert_eq!((v.current, v.ask), (Some(v.reviewers[0].id), false));
+    }
+
+    /// With a setting that names no stored reviewer, an add without `choose`
+    /// chooses nobody: the tab asks, and the gate stays shut.
+    #[test]
+    fn an_add_never_replaces_a_damaged_setting() {
+        use studyanalyzer_core::config::CURRENT_REVIEWER_KEY;
+        use studyanalyzer_core::store::set_setting;
+        let (s, _) = temp_state();
+        add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
+        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        let mut db = s.connect().unwrap();
+        set_setting(&mut db, CURRENT_REVIEWER_KEY, "99").unwrap();
+        let v = add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
+        assert_eq!((v.current, v.ask), (None, true));
+        assert!(!s.reviewer_confirmed.load(Ordering::SeqCst));
+        assert!(appraising(&s, &mut db).is_err());
+    }
+
+    /// An update is returned in the view; a taken name is the user's input
+    /// and changes nothing.
+    #[test]
+    fn an_update_is_returned_in_the_view() {
+        let (s, _) = temp_state();
+        let v = add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
+        let ada = v.reviewers[0].id;
+        add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
+        let v = update_reviewer_with(&s, ada, "Ada L.", "specialist").unwrap();
+        assert_eq!(
+            (
+                v.reviewers[0].name.as_str(),
+                v.reviewers[0].expertise.as_str()
+            ),
+            ("Ada L.", "specialist")
+        );
+        let e = update_reviewer_with(&s, ada, "bo", "student").unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
+        assert_eq!(reviewers_with(&s).unwrap(), v);
     }
 
     /// Two reviewers ask until one is chosen this launch, then the gate opens.

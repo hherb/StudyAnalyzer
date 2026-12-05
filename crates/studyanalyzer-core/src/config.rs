@@ -435,7 +435,8 @@ pub const REVIEWER_NAME_MAX_CHARS: usize = 80;
 /// The settings key holding the id of the reviewer now appraising.
 pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
 
-/// What the reader is told when an appraisal needs a reviewer chosen first.
+/// What the reader is told when the Evidence weight tab needs a reviewer
+/// chosen first.
 pub const CHOOSE_REVIEWER_FIRST: &str = "Choose who is appraising first.";
 
 #[cfg(test)]

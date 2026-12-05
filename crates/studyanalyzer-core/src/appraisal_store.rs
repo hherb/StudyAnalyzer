@@ -469,7 +469,8 @@ pub fn open_appraisal(
 /// The reviewer appraisal `appraisal_id` belongs to, `None` for one made
 /// before there were reviewers and not yet given one. Only that column is
 /// read, so a damaged appraisal can still be checked and set aside. No such
-/// appraisal is [`StoreError::NotFound`].
+/// appraisal is [`StoreError::NotFound`]; a reviewer that is not a number is
+/// [`StoreError::Corrupt`], never taken for none.
 pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i64>, StoreError> {
     let r = fetch_one(
         db,
@@ -477,7 +478,13 @@ pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i64>, St
         &[Value::from(appraisal_id)],
     )?
     .ok_or_else(|| StoreError::NotFound(format!("appraisal {appraisal_id}")))?;
-    Ok(r.get("reviewer_id")?.as_i64())
+    match r.get("reviewer_id")? {
+        Value::Null => Ok(None),
+        Value::Int(id) => Ok(Some(*id)),
+        other => Err(StoreError::Corrupt(format!(
+            "appraisal {appraisal_id}: reviewer_id is {other:?}"
+        ))),
+    }
 }
 
 /// The reader's record in version `v`, as completeness and conformance read
@@ -1130,7 +1137,7 @@ pub(crate) mod tests {
     use crate::evidence_store::{create_run, pending_steps, EvidenceStep};
     use crate::pico_store::tests::{count, paper_with_pmid, paper_with_text};
     use crate::reviewers::tests::me;
-    use crate::reviewers::{add_reviewer, update_reviewer};
+    use crate::reviewers::{add_reviewer, reviewers, update_reviewer};
     use crate::store::open_memory_store;
     use crate::view::Utf16Span;
     use bmlib::db::{execute, fetch_one, Value};
@@ -1411,6 +1418,18 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(row.get_i64("reviewer_id").unwrap(), r);
         assert_eq!(row.get_str("expertise_at_start").unwrap(), "student");
+        // The update itself is stored, and the next appraisal starts with it.
+        assert_eq!(reviewers(&mut c).unwrap()[0].expertise, "specialist");
+        set_aside(&mut c, aid).unwrap();
+        let next = start_appraisal(&mut c, &p, r).unwrap();
+        let row = fetch_one(
+            &mut c,
+            "SELECT expertise_at_start FROM evidence_appraisals WHERE id = ?",
+            &[Value::from(next)],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(row.get_str("expertise_at_start").unwrap(), "specialist");
     }
 
     /// `reviewer_of` names the appraisal's reviewer; no such appraisal is
@@ -1425,6 +1444,18 @@ pub(crate) mod tests {
         assert!(matches!(
             super::reviewer_of(&mut c, 99),
             Err(StoreError::NotFound(_))
+        ));
+        // A reviewer that is not a number is damage, not "no reviewer".
+        execute(&mut c, "PRAGMA foreign_keys = OFF", &[]).unwrap();
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET reviewer_id = 'x' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        assert!(matches!(
+            super::reviewer_of(&mut c, aid),
+            Err(StoreError::Corrupt(_))
         ));
     }
 

@@ -6919,6 +6919,12 @@
       }
     ]
   },
+  "expertise_levels": [
+    "student",
+    "trainee",
+    "specialist",
+    "methodologist"
+  ],
   "files_dropped_event": "files-dropped",
   "granted_file": {
     "id": 1,

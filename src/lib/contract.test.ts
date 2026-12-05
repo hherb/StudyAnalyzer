@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
+import { EXPERTISE_LEVELS } from "./reviewers";
 import {
   APPRAISAL_STATES,
   ERROR_KINDS,
@@ -550,6 +551,11 @@ describe("the Rust↔TS contract", () => {
     const sources = fixture.llm_settings.providers.map((p) => p.key_source);
     expect(sources.filter((s) => s !== null).sort()).toEqual([...KEY_SOURCES].sort());
     expect(sources).toContain(null);
+  });
+
+  test("the expertise levels are Rust's, in its order", () => {
+    // Rust refuses any other expertise, and the menu offers no other.
+    expect(EXPERTISE_LEVELS).toEqual(fixture.expertise_levels);
   });
 
   test("the dropped-files and hand-off events are Rust's", () => {

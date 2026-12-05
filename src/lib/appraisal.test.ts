@@ -39,6 +39,7 @@ import {
   needsRun,
   outcomeDraft,
   runAgainOffered,
+  shownMode,
   summaryOf,
   tabMode,
   waitingForConfirmation,
@@ -167,6 +168,30 @@ describe("which mode the tab opens in", () => {
   test("an appraisal's summary, as the tab's view names it", () => {
     expect(summaryOf(answering)).toEqual({ id: 1, state: "answering", blind: false, set_aside: false });
     expect(summaryOf({ ...answering, set_aside_at: "t" }).set_aside).toBe(true);
+  });
+});
+
+describe("which side of the tab shows", () => {
+  const unshown = { ...(fixture.evidence_run_assessed as EvidenceRunView), first_shown_at: null };
+  const open = { id: 1, state: "answering" as const, blind: true, set_aside: false };
+
+  test("a run never shown stays behind the choice until the reader makes it", () => {
+    const view = tabView({ current: unshown });
+    expect(shownMode(view, false, false, false)).toBe("choice");
+    // Neither the other switch nor a reveal elsewhere makes the choice for them.
+    expect(shownMode(view, false, true, true)).toBe("choice");
+    expect(shownMode(view, true, false, false)).toBe("machine");
+  });
+
+  test("an appraisal not yet revealed shows no machine run, whatever the switches hold", () => {
+    const view = tabView({ appraisal: open, current: unshown });
+    expect(shownMode(view, true, true, false)).toBe("appraisal");
+    expect(shownMode(view, true, false, true)).toBe("appraisal");
+    expect(shownMode(view, false, true, true)).toBe("machine");
+  });
+
+  test("a paper already shown opens on the machine's runs", () => {
+    expect(shownMode(tabView({ any_shown: true }), false, false, false)).toBe("machine");
   });
 });
 

@@ -1,4 +1,4 @@
-//! Named reviewers (design 2026-12-05): who is appraising, with the
+//! Named reviewers (design 2026-12-04): who is appraising, with the
 //! expertise they declare. The first reviewer added takes the appraisals and
 //! first-shown marks made before there were reviewers, and becomes current.
 //! The current reviewer is the `current_reviewer` setting.
@@ -100,6 +100,23 @@ fn checked(
 /// appraisal and shown mark that has none, and becomes current, in the same
 /// transaction. A refused name or expertise is [`StoreError::Invalid`].
 pub fn add_reviewer(db: &mut dyn Db, name: &str, expertise: &str) -> Result<i64, StoreError> {
+    add(db, name, expertise, false)
+}
+
+/// As [`add_reviewer`], and the new reviewer becomes current whether or not
+/// they are the first, in the same transaction: an add that fails chooses
+/// nobody, and one that is stored is never left unchosen.
+pub fn add_chosen_reviewer(
+    db: &mut dyn Db,
+    name: &str,
+    expertise: &str,
+) -> Result<i64, StoreError> {
+    add(db, name, expertise, true)
+}
+
+/// [`add_reviewer`]'s write; with `choose` the new reviewer becomes current
+/// even when they are not the first.
+fn add(db: &mut dyn Db, name: &str, expertise: &str, choose: bool) -> Result<i64, StoreError> {
     transaction_with(db, |tx| {
         let (name, key) = checked(tx, None, name, expertise)?;
         let first = fetch_all(tx, "SELECT id FROM reviewers LIMIT 1", &[])?.is_empty();
@@ -122,9 +139,11 @@ pub fn add_reviewer(db: &mut dyn Db, name: &str, expertise: &str) -> Result<i64,
                     &[Value::from(id)],
                 )?;
             }
+        }
+        if first || choose {
             set_setting(tx, CURRENT_REVIEWER_KEY, &id.to_string())?;
         }
-        log::info!("reviewer {id} added (first: {first})");
+        log::info!("reviewer {id} added (first: {first}, chosen: {choose})");
         Ok(id)
     })
 }
@@ -319,6 +338,26 @@ pub(crate) mod tests {
         assert_eq!(current_reviewer(&mut c).unwrap(), Some(a));
         add_reviewer(&mut c, "Ben", "trainee").unwrap();
         assert_eq!(current_reviewer(&mut c).unwrap(), Some(a));
+    }
+
+    /// An add that chooses makes a later reviewer current; a refused one
+    /// chooses nobody.
+    #[test]
+    fn an_add_can_choose() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_chosen_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let b = add_chosen_reviewer(&mut c, "Ben", "trainee").unwrap();
+        assert_eq!(current_reviewer(&mut c).unwrap(), Some(b));
+        assert!(add_chosen_reviewer(&mut c, "ben", "trainee").is_err());
+        assert_eq!(current_reviewer(&mut c).unwrap(), Some(b));
+        assert_eq!(
+            reviewers(&mut c)
+                .unwrap()
+                .iter()
+                .map(|r| r.id)
+                .collect::<Vec<_>>(),
+            vec![a, b]
+        );
     }
 
     /// A setting that names no stored reviewer counts as none, so it asks.

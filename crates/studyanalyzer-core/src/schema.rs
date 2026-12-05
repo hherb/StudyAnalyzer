@@ -291,8 +291,9 @@ const SCHEMA_V17: [&str; 10] = [
 
 /// The DDL of migration 18: named reviewers, and what each was shown. A
 /// reviewer has a private `uuid` (never sent to the webview), a name kept as
-/// typed and `name_key`, its lower-cased trim, which must be unique. The
-/// consent columns stay empty until the reviewer agrees to share. An
+/// typed but trimmed, and `name_key`, its lower case, which must be unique.
+/// The consent columns (`consented_at`, `consent_version`, `name_in_export`)
+/// are for the export's consent (phase 4c); nothing writes them yet. An
 /// appraisal belongs to a reviewer and records the expertise they declared
 /// when it started; one reviewer may have one open appraisal per paper. A
 /// run's first showing is kept per reviewer in `evidence_shown_marks`; the

@@ -60,14 +60,15 @@ while building* / *As built*.
   a rename) and #146 (the re-pin past bmlib #799). Steps 3 (macOS) and 4
   (*Open in StudyAnalyzer*, lite PR #809) are merged in bmlibrarian_lite.
 - **The Evidence weight tab** (risk of bias and paper weight): the method is
-  `2026-11-09-evidence-weight-design.md` (brought onto main from the unmerged
-  branch `docs/evidence-weight-design`, which keeps the RoB 2 smoke test's
-  data; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND
-  and never committed). `2026-11-24-evidence-weight-tab-design.md` (approved
-  2026-11-25) puts the machine verdict first, unattended, with the reader's
-  blinded appraisal as a later phase; each run records `first_shown_at` so a
-  later appraisal knows it was not blind. Runs are kept in our own tables as
-  they were made, never re-judged when bmlib's rules change. Plan 1
+  `2026-11-09-evidence-weight-design.md` (brought onto main from the
+  unmerged branch `docs/evidence-weight-design`, which keeps the RoB 2 smoke
+  test's data; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
+  BY-NC-ND and never committed). `2026-11-24-evidence-weight-tab-design.md`
+  (approved 2026-11-25) puts the machine verdict first, unattended, with the
+  reader's blinded appraisal as a later phase; each run's first showing is
+  recorded (per reviewer since phase 4b, `evidence_shown_marks`) so a later
+  appraisal knows it was not blind. Runs are kept in our own tables as they
+  were made, never re-judged when bmlib's rules change. Plan 1
   (`2026-11-25-evidence-tab-1-bmlib-steps.md`) is merged as bmlib PR #815
   (`58148480`), with its *Changed while building*; #816's follow-up, bmlib
   PR #817, is merged as `6819565a`.
@@ -105,17 +106,20 @@ while building* / *As built*.
   webview builds, and Rust decodes them. The read-back damage branches are
   tested.
 - **Evidence tab phase 4b, reviewers and per-reviewer blinding, is built**
-  (PR #175, open; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
-  its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
-  weight reviewers*). Migration 18 adds `reviewers` and
-  `evidence_shown_marks`, puts a reviewer on each appraisal and drops
+  (PR #175, open; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with its
+  *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence weight
+  reviewers*). Migration 18 adds `reviewers` and `evidence_shown_marks`,
+  puts a reviewer on each appraisal and drops
   `evidence_runs.first_shown_at`; `reviewers.rs` is the store and the gate;
   every read that decides blindness, entry or listing takes the reviewer;
   `src-tauri/src/reviewer_commands.rs` has the four commands; the tab asks
   *Who is appraising?* (`Reviewers.svelte`), and Settings has *Reviewers*.
   It does not need 4a and keeps the pin. Consent is left to 4c, with the
-  export (migration 18 has its columns). Tests at head: core 796 passed and
-  1 ignored, src-tauri 104, vitest 282.
+  export (migration 18 has its columns). The `/finalcheck` review's fixes
+  are in (the plan's *Changed while building*); it left #176 (the opening
+  view still sends a run the reviewer was never shown; only the webview's
+  mode keeps it off the screen) and #177 (hardening, no live bug) open.
+  Tests at head: core 797 passed and 1 ignored, src-tauri 108, vitest 286.
 
 ## Calls later work builds on
 
@@ -168,10 +172,11 @@ PRISMA, the hand-off, the paper library) are in
 ## Owed by the maintainer
 
 - **Sign off two calls of 4b against the design's letter** (DECISIONS,
-  *Evidence weight reviewers*): *Switch* waits for a run (design §3 lets
-  the run go on), and a reviewer lists a paper's unpaired runs once any
-  run of that paper was shown to them (design §4.3 says only those shown
-  to them).
+  *Evidence weight reviewers*): *Switch* waits for a run (design §3 lets the
+  run go on), and a reviewer lists a paper's unpaired runs once any run of
+  that paper was shown to them (design §4.3 says only those shown to them).
+  Also decide #176: send only the id of a run the reviewer was never shown,
+  or record the webview's mode as the accepted guard.
 - **Hand check of reviewers** (no agent has a window), with `pnpm tauri
   dev`, on a database that already holds an appraisal and a shown run:
   - [ ] the Evidence tab first asks for a name and expertise; then the
@@ -194,6 +199,10 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] a rename and an expertise change in Settings show in the tab;
     a taken name (another case), a blank one and one of 81 characters
     are refused in words;
+  - [ ] *Cancel* at the *Switch* prompt returns to the same reviewer's
+    tab as it was; leaving the Evidence tab and coming back keeps it too;
+  - [ ] a reviewer added at the tab's prompt is the one appraising; one
+    added in Settings is not, and the tab still names the one before;
   - [ ] at phone width the prompt and the line fit.
 - **Hand check of the reader's appraisal** (nobody ran `pnpm tauri dev` with
   a cloud model), on an open-access parallel RCT:
