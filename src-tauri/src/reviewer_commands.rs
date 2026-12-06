@@ -6,25 +6,25 @@
 //! the webview never holds a path.
 //!
 //! Choosing a reviewer (alone or while adding one) also sets
-//! `reviewer_confirmed`, the "a reviewer was chosen this launch" flag the
-//! appraising gate reads. Who is appraising cannot change while the machine's
-//! evidence run goes, because that run was started for the one appraising.
+//! `confirmed_reviewer`, the reviewer chosen this launch, which the
+//! appraising gate compares with the current one. Who is appraising cannot
+//! change while the machine's evidence run goes, because that run was
+//! started for the one appraising.
 
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 
 use serde::Serialize;
 use studyanalyzer_core::appraisal_export::{build_export, record_export, Built};
 use studyanalyzer_core::config::{EXPORT_FILE_EXTENSION, EXPORT_FILE_PREFIX};
-use studyanalyzer_core::reviewers::{self as core, ReviewersView};
+use studyanalyzer_core::reviewers::{self as core, ReviewerId, ReviewersView};
 use studyanalyzer_core::store::StoreError;
 use tauri::{AppHandle, Runtime};
 
 use crate::commands::{appraising, blocking, not_found_is_input};
 use crate::error::CommandError;
-use crate::state::AppState;
+use crate::state::{lock, AppState};
 
 /// What a change of reviewer is refused with while an evidence run goes.
 const SWITCH_WAITS: &str =
@@ -38,13 +38,11 @@ const REVIEWER_NOT_STORED: &str = "That reviewer is not stored.";
 const REVIEWERS_STORED_UNREAD: &str =
     "The change to the reviewers was stored, but they could not be read again:";
 
-/// The reviewers as the webview sees them now, read with the launch's
-/// confirmation flag.
+/// The reviewers as the webview sees them now, read with the reviewer
+/// chosen this launch.
 fn view(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<ReviewersView, CommandError> {
-    Ok(core::reviewers_view(
-        db,
-        s.reviewer_confirmed.load(Ordering::SeqCst),
-    )?)
+    let confirmed = *lock(&s.confirmed_reviewer);
+    Ok(core::reviewers_view(db, confirmed)?)
 }
 
 /// [`view`] after a write that is stored, read on the write's own
@@ -59,7 +57,11 @@ fn stored(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<ReviewersView, Com
 /// reviewer to `to` while an evidence run goes. Choosing who is already
 /// current, or the first reviewer, changes nobody, so it passes. `to` is
 /// `None` for a reviewer about to be added.
-fn switch_allowed(s: &AppState, current: Option<i64>, to: Option<i64>) -> Result<(), CommandError> {
+fn switch_allowed(
+    s: &AppState,
+    current: Option<ReviewerId>,
+    to: Option<ReviewerId>,
+) -> Result<(), CommandError> {
     if s.evidence_stop.busy() && current.is_some() && current != to {
         log::info!("a change of reviewer was refused: an evidence run goes");
         return Err(CommandError::invalid_input(SWITCH_WAITS));
@@ -98,7 +100,7 @@ fn add_reviewer_with(
     };
     // What the store did, not a guess at it: the first ever is current too.
     if core::current_reviewer(&mut db)? == Some(id) {
-        s.reviewer_confirmed.store(true, Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = Some(id);
     }
     stored(s, &mut db)
 }
@@ -118,14 +120,21 @@ pub async fn add_reviewer<R: Runtime>(
     .await
 }
 
+/// The id of stored reviewer `raw`, sent by the webview; one not stored is
+/// the user's input, [`REVIEWER_NOT_STORED`].
+fn stored_id(db: &mut dyn bmlib::db::Db, raw: i64) -> Result<ReviewerId, CommandError> {
+    core::stored_reviewer(db, raw).map_err(|e| not_found_is_input(e, REVIEWER_NOT_STORED))
+}
+
 /// Makes reviewer `reviewer_id` the one appraising now, and confirmed;
 /// refused as [`switch_allowed`] does and when no such reviewer is stored.
 fn choose_reviewer_with(s: &AppState, reviewer_id: i64) -> Result<ReviewersView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer_id = stored_id(&mut db, reviewer_id)?;
     switch_allowed(s, core::current_reviewer(&mut db)?, Some(reviewer_id))?;
     core::choose_reviewer(&mut db, reviewer_id)
         .map_err(|e| not_found_is_input(e, REVIEWER_NOT_STORED))?;
-    s.reviewer_confirmed.store(true, Ordering::SeqCst);
+    *lock(&s.confirmed_reviewer) = Some(reviewer_id);
     stored(s, &mut db)
 }
 
@@ -139,7 +148,9 @@ pub async fn choose_reviewer<R: Runtime>(
     blocking(app, move |s| choose_reviewer_with(s, reviewer_id)).await
 }
 
-/// Renames reviewer `reviewer_id` and sets their expertise.
+/// Renames reviewer `reviewer_id` and sets their expertise; a rename of one
+/// whose consent let their name into an export withdraws that consent
+/// ([`core::update_reviewer`], #179).
 fn update_reviewer_with(
     s: &AppState,
     reviewer_id: i64,
@@ -147,6 +158,7 @@ fn update_reviewer_with(
     expertise: &str,
 ) -> Result<ReviewersView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer_id = stored_id(&mut db, reviewer_id)?;
     core::update_reviewer(&mut db, reviewer_id, name, expertise).map_err(|e| match e {
         StoreError::NotFound(_) => not_found_is_input(e, REVIEWER_NOT_STORED),
         e => e.into(),
@@ -154,7 +166,8 @@ fn update_reviewer_with(
     stored(s, &mut db)
 }
 
-/// Renames a stored reviewer and sets their declared expertise.
+/// Renames a stored reviewer and sets their declared expertise; a rename
+/// withdraws a consent that let their name into an export (#179).
 #[tauri::command]
 pub async fn update_reviewer<R: Runtime>(
     app: AppHandle<R>,
@@ -375,7 +388,7 @@ pub async fn export_appraisals<R: Runtime>(
 mod tests {
     use super::*;
     use crate::commands::appraising;
-    use crate::commands::tests::temp_state;
+    use crate::commands::tests::{not_stored, temp_state};
     use crate::error::ErrorKind;
 
     /// With none stored the first reviewer is current and confirmed whatever
@@ -385,7 +398,7 @@ mod tests {
         let (s, _) = temp_state();
         let v = add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
         assert_eq!((v.current, v.ask), (Some(v.reviewers[0].id), false));
-        assert!(s.reviewer_confirmed.load(Ordering::SeqCst));
+        assert_eq!(*lock(&s.confirmed_reviewer), Some(v.reviewers[0].id));
         let v = add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
         assert_eq!((v.current, v.ask), (Some(v.reviewers[0].id), false));
     }
@@ -398,12 +411,12 @@ mod tests {
         use studyanalyzer_core::store::set_setting;
         let (s, _) = temp_state();
         add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
-        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = None;
         let mut db = s.connect().unwrap();
         set_setting(&mut db, CURRENT_REVIEWER_KEY, "99").unwrap();
         let v = add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
         assert_eq!((v.current, v.ask), (None, true));
-        assert!(!s.reviewer_confirmed.load(Ordering::SeqCst));
+        assert_eq!(*lock(&s.confirmed_reviewer), None);
         assert!(appraising(&s, &mut db).is_err());
     }
 
@@ -415,7 +428,7 @@ mod tests {
         let v = add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
         let ada = v.reviewers[0].id;
         add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
-        let v = update_reviewer_with(&s, ada, "Ada L.", "specialist").unwrap();
+        let v = update_reviewer_with(&s, ada.get(), "Ada L.", "specialist").unwrap();
         assert_eq!(
             (
                 v.reviewers[0].name.as_str(),
@@ -423,7 +436,7 @@ mod tests {
             ),
             ("Ada L.", "specialist")
         );
-        let e = update_reviewer_with(&s, ada, "bo", "student").unwrap_err();
+        let e = update_reviewer_with(&s, ada.get(), "bo", "student").unwrap_err();
         assert_eq!(e.kind, ErrorKind::InvalidInput);
         assert_eq!(reviewers_with(&s).unwrap(), v);
     }
@@ -433,12 +446,12 @@ mod tests {
     fn a_second_reviewer_asks_until_one_is_chosen() {
         let (s, _) = temp_state();
         add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
-        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = None;
         let v = add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
         assert!(v.ask);
         let mut db = s.connect().unwrap();
         assert!(appraising(&s, &mut db).is_err());
-        let v = choose_reviewer_with(&s, v.reviewers[1].id).unwrap();
+        let v = choose_reviewer_with(&s, v.reviewers[1].id.get()).unwrap();
         assert!(!v.ask);
         assert_eq!(appraising(&s, &mut db).unwrap(), v.reviewers[1].id);
     }
@@ -450,13 +463,13 @@ mod tests {
         let (s, _) = temp_state();
         add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
         add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
-        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = None;
         let v = reviewers_with(&s).unwrap();
         let current = v.current.unwrap();
         assert!(v.ask);
         let mut db = s.connect().unwrap();
         assert!(appraising(&s, &mut db).is_err());
-        let v = choose_reviewer_with(&s, current).unwrap();
+        let v = choose_reviewer_with(&s, current.get()).unwrap();
         assert_eq!((v.current, v.ask), (Some(current), false));
         assert_eq!(appraising(&s, &mut db).unwrap(), current);
     }
@@ -482,7 +495,7 @@ mod tests {
         let bo = v.reviewers[1].id;
         let _held = s.evidence_stop.try_begin().unwrap();
         for e in [
-            choose_reviewer_with(&s, bo).unwrap_err(),
+            choose_reviewer_with(&s, bo.get()).unwrap_err(),
             add_reviewer_with(&s, "Cy", "trainee", true).unwrap_err(),
         ] {
             assert_eq!(
@@ -492,7 +505,10 @@ mod tests {
         }
         let v = reviewers_with(&s).unwrap();
         assert_eq!((v.current, v.reviewers.len()), (Some(ada), 2));
-        assert_eq!(choose_reviewer_with(&s, ada).unwrap().current, Some(ada));
+        assert_eq!(
+            choose_reviewer_with(&s, ada.get()).unwrap().current,
+            Some(ada)
+        );
         let v = add_reviewer_with(&s, "Cy", "trainee", false).unwrap();
         assert_eq!((v.current, v.reviewers.len()), (Some(ada), 3));
     }
@@ -504,8 +520,8 @@ mod tests {
         let e = add_reviewer_with(&s, "  ", "trainee", false).unwrap_err();
         assert_eq!(e.kind, ErrorKind::InvalidInput);
         for e in [
-            choose_reviewer_with(&s, 99).unwrap_err(),
-            update_reviewer_with(&s, 99, "Ada", "trainee").unwrap_err(),
+            choose_reviewer_with(&s, not_stored()).unwrap_err(),
+            update_reviewer_with(&s, not_stored(), "Ada", "trainee").unwrap_err(),
         ] {
             assert_eq!(
                 (e.kind, e.message.as_str()),
@@ -610,7 +626,7 @@ mod tests {
         let v = give_consent_with(&s, true).unwrap();
         assert!(v.reviewers[0].consented_at.is_some() && v.reviewers[0].name_in_export);
         add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
-        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = None;
         for e in [
             export_with(&s, true, no_dialog).unwrap_err(),
             give_consent_with(&s, true).unwrap_err(),

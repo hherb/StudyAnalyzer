@@ -18,6 +18,7 @@ use studyanalyzer_core::evidence_view::{self, EvidenceRunView, EvidenceView};
 use studyanalyzer_core::interrogate;
 use studyanalyzer_core::llm_settings;
 use studyanalyzer_core::pico;
+use studyanalyzer_core::reviewers::ReviewerId;
 use studyanalyzer_core::store::{PaperId, StoreError};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
@@ -45,7 +46,7 @@ const WHAT: &str = "evidence weight";
 fn served(
     db: &mut dyn bmlib::db::Db,
     view: EvidenceRunView,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceRunView, StoreError> {
     if !view.has_rob2_result || view.first_shown_at.is_some() {
         return Ok(view);
@@ -54,30 +55,23 @@ fn served(
     evidence_view::evidence_run_view(db, view.id, reviewer)
 }
 
-/// Whether the tab opens on the machine's runs, so its current run is on
-/// screen (design 2026-11-26, §3): a run was shown to the reviewer and no
-/// appraisal of theirs is open.
-/// Otherwise it offers the choice or opens the appraisal, and showing the run
-/// is left to the reader (*Show the machine's verdict* serves it through
-/// [`evidence_run`]).
-fn shows_runs(view: &EvidenceView) -> bool {
-    view.any_shown && !matches!(&view.appraisal, Some(a) if !a.set_aside)
-}
-
 /// The tab of `paper` as `reviewer` sees it, with its current run served to
-/// them ([`served`]); with `opening`, only when the tab opens on the runs
-/// ([`shows_runs`]), so a run beside the choice is never recorded as shown.
-/// A run the reviewer started is on screen, so its view is always served.
+/// them ([`served`]). With `opening`, the view is the core's opening view
+/// ([`evidence_view::opening_evidence_view`]): a run the reviewer was never
+/// shown is withheld beside the choice or an open appraisal (#176), so
+/// serving what is left records nothing new. A run the reviewer started is
+/// on screen, so its view is always served.
 fn paper_view(
     db: &mut dyn bmlib::db::Db,
     paper: &PaperId,
     opening: bool,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceView, StoreError> {
-    let mut view = evidence_view::evidence_view(db, paper, reviewer)?;
-    if opening && !shows_runs(&view) {
-        return Ok(view);
-    }
+    let mut view = if opening {
+        evidence_view::opening_evidence_view(db, paper, reviewer)?
+    } else {
+        evidence_view::evidence_view(db, paper, reviewer)?
+    };
     if let Some(run) = view.current.take() {
         view.current = Some(served(db, run, reviewer)?);
     }
@@ -103,7 +97,8 @@ fn evidence_with(s: &AppState, paper_id: &str) -> Result<EvidenceView, CommandEr
 /// (never runs anything); `invalid_input` while no reviewer is chosen,
 /// `not_full_text` for a paper with no text. A current run with a RoB 2
 /// result is recorded as shown to the reviewer only when the tab opens on
-/// the runs: not beside the choice, nor an open appraisal.
+/// the runs. Beside the choice or an open appraisal, one never shown to them
+/// is sent as `unshown_run`, its id alone, with `current` null (#176).
 #[tauri::command]
 pub async fn evidence<R: Runtime>(
     app: AppHandle<R>,
@@ -143,7 +138,7 @@ fn evidence_model(
     db: &mut dyn bmlib::db::Db,
     paper: &PaperId,
     continue_run: Option<i64>,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<String, CommandError> {
     let Some(run_id) = continue_run else {
         // Never a chat error, so no provider to name.
@@ -258,7 +253,7 @@ pub fn stop_evidence<R: Runtime>(app: AppHandle<R>) -> Result<bool, CommandError
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::commands::tests::{mock_app, reviewer, temp_state};
+    use crate::commands::tests::{choose, mock_app, reviewer, temp_state};
     use crate::state::Release;
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::quality::{
@@ -449,7 +444,8 @@ pub(crate) mod tests {
         let stored = |db: &mut dyn bmlib::db::Db| evidence_store::shown_at(db, run, me).unwrap();
         let view = evidence_with(&s, p.as_str()).unwrap();
         assert!(!view.any_shown);
-        assert!(view.current.unwrap().has_rob2_result);
+        // Only the run's id goes beside the choice, never its judgement (#176).
+        assert_eq!((view.current, view.unshown_run), (None, Some(run)));
         assert_eq!(stored(&mut db), None);
         let a = studyanalyzer_core::appraisal_store::start_appraisal(&mut db, &p, me).unwrap();
         let blind = studyanalyzer_core::appraisal_rows::appraisal(&mut db, a)
@@ -458,10 +454,16 @@ pub(crate) mod tests {
             .blind;
         assert!(blind);
         // An open appraisal keeps the run unshown too.
-        assert!(!evidence_with(&s, p.as_str()).unwrap().any_shown);
+        let view = evidence_with(&s, p.as_str()).unwrap();
+        assert!(!view.any_shown);
+        assert_eq!((view.current, view.unshown_run), (None, Some(run)));
         assert_eq!(stored(&mut db), None);
         assert!(evidence_run_with(&s, run).unwrap().first_shown_at.is_some());
         assert!(stored(&mut db).is_some());
+        // Once shown, beside the open appraisal it is the current run again.
+        let view = evidence_with(&s, p.as_str()).unwrap();
+        assert_eq!(view.current.map(|r| r.id), Some(run));
+        assert_eq!(view.unshown_run, None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -565,18 +567,16 @@ pub(crate) mod tests {
             }
         };
         refused(&s);
-        add_reviewer(&mut db, "Ada", "trainee").unwrap();
+        let ada = add_reviewer(&mut db, "Ada", "trainee").unwrap();
         add_reviewer(&mut db, "Ben", "trainee").unwrap();
-        s.reviewer_confirmed
-            .store(false, std::sync::atomic::Ordering::SeqCst);
+        *crate::state::lock(&s.confirmed_reviewer) = None;
         refused(&s);
         let marks = bmlib::db::fetch_all(&mut db, "SELECT * FROM evidence_shown_marks", &[]);
         assert!(marks.unwrap().is_empty());
-        s.reviewer_confirmed
-            .store(true, std::sync::atomic::Ordering::SeqCst);
+        *crate::state::lock(&s.confirmed_reviewer) = Some(ada);
         let view = evidence_with(&s, p.as_str());
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(view.unwrap().current.is_some());
+        assert!(view.unwrap().unshown_run.is_some());
     }
 
     /// Beside a run another reviewer was shown, the tab opens on the choice
@@ -584,7 +584,7 @@ pub(crate) mod tests {
     /// shown; *Show the machine's verdict* then marks it for them alone.
     #[test]
     fn opening_beside_another_reviewers_mark_offers_the_choice() {
-        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        use studyanalyzer_core::reviewers::add_reviewer;
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
@@ -594,11 +594,14 @@ pub(crate) mod tests {
         let theirs = evidence_run_with(&s, run).unwrap().first_shown_at;
         assert!(theirs.is_some());
         let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
-        choose_reviewer(&mut db, b).unwrap();
-        s.reviewer_confirmed
-            .store(true, std::sync::atomic::Ordering::SeqCst);
+        choose(&s, &mut db, b);
         let view = evidence_with(&s, p.as_str()).unwrap();
         assert!(!view.any_shown);
+        // A's mark is not B's: B gets the run's id alone, no judgement (#176).
+        assert_eq!(
+            (view.current.is_none(), view.unshown_run),
+            (true, Some(run))
+        );
         assert_eq!(evidence_store::shown_at(&mut db, run, b).unwrap(), None);
         let served = evidence_run_with(&s, run).unwrap();
         assert!(served.first_shown_at.is_some());

@@ -336,10 +336,13 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **When a run counts as shown** (`first_shown_at`, since 4b a mark per
   reviewer in `evidence_shown_marks`, so a later appraisal is not blind):
   the opening view marks the current run only when something was already
-  shown and no appraisal is open; a run the reader started is marked whether
-  it finished, stopped or failed; *Show the machine's verdict* serves, and
-  so marks, the run; a paired run is marked only at its appraisal's reveal
-  or save.
+  shown and no appraisal is open (otherwise a judged run the reviewer was
+  never shown goes as its id alone, `unshown_run`, #176, withheld by the
+  core's `opening_evidence_view`); a run the reader started is marked
+  whether it finished, stopped or failed; *Show the machine's verdict*
+  serves, and so marks, the run (a serve that fails returns to the choice,
+  so it can be tried again); a paired run is marked only at its appraisal's
+  reveal or save.
 - **`AppraisalSummary` comes from the appraisal row only.** A damaged row is
   held apart as `appraisal_error`, and the tab offers *set aside*, as
   `current_error` does for a run. Set aside is refused while the paired run
@@ -371,7 +374,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   none, and the tab asks.
 - **The gate is in Rust.** `reviewers::appraising(db, confirmed)` gives the
   current reviewer's id, or refuses when there is none, or two or more and
-  none was chosen this launch (`AppState::reviewer_confirmed`). `evidence`,
+  the current one is not the one chosen this launch
+  (`AppState::confirmed_reviewer`, an id since #177, so a writer other than
+  a choice that makes someone current asks again). `evidence`,
   `evidence_run`, `run_evidence` and every appraisal command call it first.
   `ReviewersView.ask` is the same rule, so the webview shows the prompt
   and never meets the refusal.
@@ -381,7 +386,12 @@ in flight and what is owed stays in `HANDOVER.md`.
   run clears `blind` only on that reviewer's open, unrevealed appraisal.
 - **Today's rows.** Appraisals and marks from before this phase have no
   reviewer until the first one is added, who takes them all in that
-  transaction. Every core function that writes one takes a reviewer's id.
+  transaction. Every core function that writes one takes a reviewer's id,
+  a `ReviewerId` (#177): only the core builds one, from a row or from a
+  number the webview sent once `stored_reviewer` finds it stored; it is not
+  `Deserialize`, so no command takes one unchecked (it goes out as a bare
+  number). `appraisal_view` takes it too and serves only its own
+  reviewer's appraisal (`NotFound` otherwise), as `read_run_view` does.
 - **Servable and listed.** A run is *servable* to a reviewer (the tab's
   current run, `evidence_run`) when it is unpaired, or paired with a
   revealed appraisal of theirs. It is *listed* (earlier runs, and what
@@ -406,8 +416,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   flags, `AppraisalTab.reset()` and `RunTab.reset()`, then opens the tab as
   on first open. Nothing of the previous reviewer's stays if that load
   fails, and a view that arrives after a reset is dropped (`AppraisalTab`'s
-  generation counter, `RunTab`'s `showCount`). The step 1–2 draft is kept:
-  it is keyed by its appraisal's id, so it shows only for its own reviewer.
+  generation counter, `RunTab`'s `showCount` and `resetCount`). The step
+  1–2 draft is kept: it is keyed by its appraisal's id, so it shows only
+  for its own reviewer.
   It is one slot, lost when another appraisal is drafted or the paper is
   left, as in phase 3.
 - **Idle includes pending writes.** A choice is offered only when nothing
@@ -426,16 +437,20 @@ in flight and what is owed stays in `HANDOVER.md`.
   fails, what was read stays behind the prompt.
 - **Which side shows is `shownMode`** (`src/lib/appraisal.ts`, tested): the
   choice stays the choice until it is made, and an appraisal not yet
-  revealed shows no machine run. The opening view still carries a run the
-  reviewer was never shown, so this is what keeps it off the screen (#176
-  proposes sending only its id).
+  revealed shows no machine run. Since #176 the opening view beside the
+  choice or an appraisal sends a current run with a RoB 2 result the
+  reviewer was never shown as `unshown_run` (its id), `current` null; one
+  already shown to them (a revealed paired run) stays `current`. The
+  webview serves it (`evidence_run`, which marks it) only once the
+  machine's side shows (`machineChoice`, `unshownToServe`), then reads the
+  view again, where it is the current run.
 - **`is_hidden` is the driver's** (`pub(crate)`): it asks for no reviewer.
   What a reviewer may be served is `is_hidden_from`. A `reviewer_id` that is
   not a number is `Corrupt`, never read as no reviewer.
-- **Left open by the final review:** #176 (the opening view's unshown run)
-  and #177 (a reviewer id type, `appraisal_view` taking the reviewer, a
-  generation guard in `RunTab.reset()`, a switch made in Settings while an
-  appraisal write is queued).
+- **`reviewers_view` reads in one transaction**, so `current` is always
+  one of the reviewers listed.
+- **Left open:** #177 point 4 (a switch made in Settings while an appraisal
+  write is queued), which needs a hand check before it changes either way.
 - **While the prompt shows, the paper is bare:** no marks, nothing
   outlined, no sentence to mark, until someone is chosen.
 - **Appraising now.** A row reads *appraising now* only for the current
@@ -509,7 +524,15 @@ in flight and what is owed stays in `HANDOVER.md`.
   name tick: the file's `given_at` is when this text and this tick were
   agreed. `name_in_export` reads true only with a valid consent, so a tick
   given with an earlier text is no tick. Withdrawing clears all three
-  columns. Open: whether a rename clears the tick (#179). The text is
+  columns. A consent to an earlier text reads as `consent_outdated` (#180),
+  so Settings says the text changed rather than *No consent given yet*.
+  **A rename withdraws a consent with the name** (#179, the maintainer's
+  call): the tick covers the name shown when it was given, so a change of
+  the trimmed name (case included) clears the consent whole and the next
+  export asks again; `given_at` keeps its meaning. A consent without the
+  name, or a change of expertise alone, is kept. Settings says so under
+  the reviewers when a save withdrew one. A `consent_version` that is not
+  a number is damage (`Corrupt`), never read as no consent. The text is
   `config::CONSENT_TEXT`, the design's draft, for the maintainer to edit
   (bump `CONSENT_VERSION` with it).
 - **Who exports is the gate's reviewer** (`reviewers::appraising`): no

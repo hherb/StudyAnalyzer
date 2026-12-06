@@ -25,6 +25,7 @@ import {
   resultLine,
   runningNote,
   secondLookNote,
+  offerEvidenceRun,
   shouldAutoRun,
   tooLongNote,
 } from "./evidence";
@@ -51,6 +52,7 @@ const view = (
   appraisal_error: null,
   // A run was shown: the machine's tab, which these checks are about (the choice is `appraisal.test.ts`'s).
   any_shown: true,
+  unshown_run: null,
 });
 
 /** Every value of `key` anywhere inside `o`. */
@@ -268,6 +270,16 @@ describe("when a run starts or continues", () => {
     const open = { ...fresh, appraisal: { id: 1, state: "answering" as const, blind: true, set_aside: false } };
     expect(shouldAutoRun(open, false, true, true)).toBe(false);
     expect(shouldAutoRun({ ...open, any_shown: true }, false, true)).toBe(false);
+  });
+
+  test("a run sent by its id alone counts as a run: no auto-run and no first run offered (#176)", () => {
+    const unshown = { ...view(null), any_shown: false, unshown_run: 3 };
+    expect(shouldAutoRun(unshown, false, true, true)).toBe(false);
+    expect(offerEvidenceRun(unshown, true, false)).toBe(false);
+    expect(offerEvidenceRun(view(null), true, false)).toBe(true);
+    expect(offerEvidenceRun(view(null), false, false)).toBe(false);
+    expect(offerEvidenceRun(view(null), true, true)).toBe(false);
+    expect(offerEvidenceRun(view(fixture.evidence_run_assessed as EvidenceRunView), true, false)).toBe(false);
   });
 
   test("a newest run that cannot be read says why and that a new run can start", () => {

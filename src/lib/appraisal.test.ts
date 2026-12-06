@@ -32,6 +32,7 @@ import {
   domainProgress,
   escalateToggle,
   machineChoice,
+  unshownToServe,
   overallToggle,
   overrideToggle,
   readerDomain,
@@ -80,6 +81,7 @@ const tabView = (over: Partial<EvidenceView>): EvidenceView => ({
   appraisal: null,
   appraisal_error: null,
   any_shown: false,
+  unshown_run: null,
   ...over,
 });
 
@@ -201,6 +203,16 @@ describe("Show the machine's verdict", () => {
     expect(machineChoice(tabView({ current: run }), true)).toEqual({ serve: run.id });
     expect(machineChoice(tabView({}), true)).toBe("run");
     expect(machineChoice(tabView({}), false)).toBeNull();
+    // A run sent by its id alone is served the same way (#176).
+    expect(machineChoice(tabView({ unshown_run: 3 }), false)).toEqual({ serve: 3 });
+  });
+
+  test("a run sent by its id alone is served only when the machine's side is to show", () => {
+    const v = tabView({ unshown_run: 3 });
+    expect(unshownToServe(v, "machine")).toBe(3);
+    expect(unshownToServe(v, "choice")).toBeNull();
+    expect(unshownToServe(v, "appraisal")).toBeNull();
+    expect(unshownToServe(tabView({}), "machine")).toBeNull();
   });
 });
 

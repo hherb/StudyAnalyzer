@@ -71,6 +71,8 @@ export class RunTab<
   private runCount = 0;
   /** Counts runs asked to show, so a slow fetch of a run or its older text never replaces a later choice. */
   private showCount = 0;
+  /** Counts resets, so a view read for the previous reviewer never lands after one. */
+  private resetCount = 0;
 
   /** The commands and host hooks this state works with. */
   private readonly opts: RunTabOptions<V, R, A, E>;
@@ -109,13 +111,14 @@ export class RunTab<
 
   /**
    * Forgets the view and the run shown (`view`, `shown`, `text`, `current`,
-   * `notice`, `progress` become null), and drops a run still being fetched
-   * when it arrives. It leaves `running`, `stopping` and `working` alone: it
-   * is only called when `idle`, after the reviewer changed. `attempted` stays
-   * so the tab still auto-runs at most once per mount.
+   * `notice`, `progress` become null), and drops a run or a view still being
+   * fetched when it arrives. It leaves `running`, `stopping` and `working`
+   * alone: it is only called when `idle`, after the reviewer changed.
+   * `attempted` stays so the tab still auto-runs at most once per mount.
    */
   reset(): void {
     this.showCount++;
+    this.resetCount++;
     this.view = null;
     this.shown = null;
     this.text = null;
@@ -124,13 +127,18 @@ export class RunTab<
     this.progress = null;
   }
 
-  /** Runs a load, marking the tab busy and reporting any failure as `where`. */
-  async load(where: string, fn: () => Promise<void>): Promise<void> {
+  /**
+   * Runs a load, marking the tab busy and reporting any failure as `where`;
+   * resolves to whether it succeeded, so a caller can undo what led to it.
+   */
+  async load(where: string, fn: () => Promise<void>): Promise<boolean> {
     this.working = true;
     try {
       await fn();
+      return true;
     } catch (e) {
       this.opts.report(where, e);
+      return false;
     } finally {
       this.working = false;
     }
@@ -144,10 +152,13 @@ export class RunTab<
   async open(prepare: () => Promise<void>, wantsAuto: (view: V, attempted: boolean) => boolean, autoArgs: A) {
     if (this.view !== null || this.working) return;
     let auto = false;
+    const resets = this.resetCount;
     await this.load(this.opts.names.view, async () => {
       const [loaded] = await Promise.all([this.opts.loadView(), prepare()]);
+      if (resets !== this.resetCount) return;
       // Kept only once its run shows, so a failed load can be retried by opening the tab again.
       await this.showRun(loaded.current);
+      if (resets !== this.resetCount) return;
       this.view = loaded;
       auto = wantsAuto(loaded, this.attempted);
     });
@@ -170,6 +181,7 @@ export class RunTab<
     this.progress = null;
     this.notice = null;
     const mine = this.runCount;
+    const resets = this.resetCount;
     let next: V | null = null;
     try {
       next = await this.opts.start(args, (event) => {
@@ -187,6 +199,8 @@ export class RunTab<
       this.stopping = false;
       this.progress = null;
     }
+    // A view read for the reviewer before a reset is not theirs to show.
+    if (resets !== this.resetCount) return;
     // A stored run: never offer it again, nor leave the old card standing in for it.
     if (next !== null) {
       this.view = next;
@@ -195,7 +209,9 @@ export class RunTab<
     const known = next;
     await this.load(this.opts.names.view, async () => {
       const loaded = known ?? (await this.opts.loadView());
+      if (resets !== this.resetCount) return;
       await this.showRun(loaded.current);
+      if (resets !== this.resetCount) return;
       this.view = loaded;
     });
   }
@@ -226,23 +242,24 @@ export class RunTab<
     }
   }
 
-  /** Shows stored run `runId` from the history. */
-  openRun(runId: number): Promise<void> {
+  /** Shows stored run `runId` from the history; resolves as `load` does. */
+  openRun(runId: number): Promise<boolean> {
     return this.load(`${this.opts.names.view} run`, async () => this.showRun(this.opts.loadRun(runId)));
   }
 
   /**
    * Shows stored run `runId` only as served by its own view: the copy shown
    * before (one the opening view held, never recorded as shown) is dropped
-   * at once, and stays dropped if the serve fails (the failure is reported).
+   * at once, and stays dropped if the serve fails (the failure is reported,
+   * and it resolves to false).
    */
-  serveRun(runId: number): Promise<void> {
+  serveRun(runId: number): Promise<boolean> {
     this.shown = null;
     return this.openRun(runId);
   }
 
-  /** Returns to the view's current run. */
-  toCurrent(): Promise<void> {
+  /** Returns to the view's current run; resolves as `load` does. */
+  toCurrent(): Promise<boolean> {
     return this.load(this.opts.names.view, async () => this.showRun(this.view?.current ?? null));
   }
 }

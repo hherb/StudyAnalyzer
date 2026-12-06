@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-06 (this session: planned and built the Evidence
-tab's phase 4c, consent and the export of a reviewer's appraisals, on
-`feat/evidence-export`. Earlier sessions are in git history)._
+_Last updated: 2026-12-06 (this session: PR #181's finalcheck, the re-pin
+past bmlib #832 and phase 4's follow-ups #176, #177, #179 and #180, on
+`fix/evidence-followups-176-180`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -19,29 +19,16 @@ while building* / *As built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `16b645c2`, bmlib
-  PR #827's merge (2026-12-05, the appraisal file; #822–#826 between are
-  publication-sync fixes this app does not use), past PR #821's merge
-  `3c3d8822` (2026-12-02, `allowed_answers`), past PR #820's
-  merge `cd1b4703` (2026-11-26: a stored evidence weight's ladders are
-  rebuilt on read, #813, and Rust refuses invalid `LadderSettings`, #818, so
-  `assess_outcome` returns a `Result`; `evidence.rs`'s escalation step logs
-  the unsaved escalation and returns `Internal`, as the default settings
-  always validate), past PR #817's merge `6819565a` (the RoB 2 steps), past
-  PR #810's merge `406315c3` (2026-11-22: the `omlx` provider, a local oMLX
-  server at `127.0.0.1:8000`, keyless, default model
-  `Inkling-2-Mini-oQ4e-mtp`, its window read from `/v1/models`'
-  `max_model_len`; StudyAnalyzer lists it in `UNCAPPED_REPLY_PROVIDERS`),
-  past PR #809's merge `b9bfb14b` (`suitability_prompt_chars`, counting a
-  retry's correction note), past #808 (`PartAssessment.unasked`) and PR
-  #805's merge `a180d330` (2026-11-21, the PRISMA 2020 agent), past bmlib
-  0.14.0 / Rust crate 0.5.0. It holds the library steps 1a–1c (#754, #763,
-  #764) and their follow-ups through #800, MECA over S3 (#775), PMC's AWS
-  Open Data bucket for JATS and the PDF beside it (#749, #752; a md5
-  mismatch is `checksum-mismatch`) and evidence weight phase 1 (#743, for a
-  later *risk of bias* tab). What each pin brought, follow-up by follow-up,
-  and what our code does with each: `git log -p Cargo.toml` and this file's
-  history (the list stood here until 2026-11-22).
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `3e65ade9`, bmlib
+  PR #832's merge (2026-12-06: the appraisal file's reader refuses a
+  repeated member name, #828; nothing changes here), past #827's appraisal
+  file, #821's `allowed_answers`, #820 (`assess_outcome` returns a
+  `Result`; `evidence.rs` logs an unsaved escalation and returns
+  `Internal`), #817's RoB 2 steps, #810's `omlx` provider (listed in
+  `UNCAPPED_REPLY_PROVIDERS`), #805's PRISMA 2020 agent and the library
+  steps 1a–1c. What each pin brought and what our code does with it:
+  `git log -p Cargo.toml` and this file's history (the full list stood
+  here until 2026-12-06).
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
@@ -97,19 +84,35 @@ while building* / *As built*.
   run the reviewer was never shown; only the webview's mode keeps it off the
   screen) and #177 (hardening, no live bug) open.
 - **Phase 4a, bmlib's appraisal file, is merged** (bmlib PR #827,
-  `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib).
-  bmlib PR #832 (open) makes the reader refuse a repeated member name (#828).
-- **Evidence tab phase 4c, consent and the export, is built** (PR #178,
-  open; plan `2026-12-06-evidence-tab-4c-export.md`, with its *Changed
-  while building*; calls in `docs/DECISIONS.md`, *Evidence weight export*).
+  `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib),
+  with bmlib PR #832 (a repeated member name is refused, #828).
+- **Evidence tab phase 4c, consent and the export, is merged** (PR #178,
+  2026-12-06; plan `2026-12-06-evidence-tab-4c-export.md`, with its
+  *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence weight
+  export*). Phase 4 is done here.
   Migration 19 gives appraisals and runs a UUID and adds `evidence_exports`
   and `evidence_export_records`; `export_map.rs` turns stored rows into
   bmlib's records; `appraisal_export.rs` chooses what a reviewer's export
   holds and what changed since their last one; `reviewer_commands.rs` has
   `give_consent`, `withdraw_consent` and `export_appraisals` (the save
   dialog and the write are Rust's); Settings → *Reviewers* has
-  `ReviewerExport.svelte`. Tests at head: core 819 passed and 1 ignored,
-  src-tauri 111, vitest 292.
+  `ReviewerExport.svelte`.
+- **Phase 4's follow-ups are built** (PR #181, open): the re-pin
+  to bmlib `3e65ade9`; #176 (beside the choice or an appraisal the opening
+  view sends a judged run the reviewer was never shown as `unshown_run`,
+  its id alone; the webview serves it once the machine's side shows);
+  #177 points 1–3 and 5–7 (`ReviewerId`, `appraisal_view` checks its
+  reviewer, `RunTab`'s `resetCount`, `reviewers_view` in one transaction,
+  `AppState::confirmed_reviewer` holds the id, the listed test gaps); #179
+  (a rename withdraws a consent with the name, the maintainer's call);
+  #180 (`consent_outdated`, *The consent text has changed*). Its finalcheck
+  closed what the review found: `ReviewerId` is no longer `Deserialize`
+  (commands check a sent number with `stored_reviewer`), the core's
+  `opening_evidence_view` withholds the unshown run, a failed *Show the
+  machine's verdict* returns to the choice, Settings says when a rename
+  withdrew a consent, and a damaged `consent_version` is `Corrupt`. Calls in
+  `docs/DECISIONS.md`. Tests at head: core 826 passed and 1 ignored,
+  src-tauri 111, vitest 300.
 
 ## Calls later work builds on
 
@@ -119,14 +122,13 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **Evidence tab phase 4c** (PR #178): run `/finalcheck`, then merge.
-   It closes phase 4 here (design
-   `2026-12-04-evidence-reviewers-export-design.md`). After it: the
-   maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
-   `CONSENT_VERSION`) before the first real export; the **senior reviewer
-   app** that reads the files is a project of its own (Python, bmlib's
-   reader); a re-pin past bmlib PR #832 once it merges (the reader's, no
-   change here).
+1. **Phase 4's follow-ups** (PR #181): run `/finalcheck`, then
+   merge; it closes #176, #179 and #180. #177 stays open for point 4 (a
+   switch made in Settings while an appraisal write is queued), which needs
+   a hand check first. After it: the maintainer edits the consent text
+   (`config::CONSENT_TEXT`, bumping `CONSENT_VERSION`) before the first
+   real export; the **senior reviewer app** that reads the files is a
+   project of its own (Python, bmlib's reader).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
@@ -185,14 +187,23 @@ PRISMA, the hand-off, the paper library) are in
   *Evidence weight reviewers*): *Switch* waits for a run (design §3 lets the
   run go on), and a reviewer lists a paper's unpaired runs once any run of
   that paper was shown to them (design §4.3 says only those shown to them).
-  Also decide #176: send only the id of a run the reviewer was never shown,
-  or record the webview's mode as the accepted guard.
-- **Decide #179** (from 4c's final review): whether renaming a reviewer
-  clears their *My display name may be included* tick. Today the next
-  export carries the new name under the tick given for the old one.
-- **#180** (from 4c's `/finalcheck`): a reviewer who agreed to an earlier
-  consent text is told *No consent given yet*; the export is gated
-  correctly. Due with the first bump of `CONSENT_VERSION`.
+- **Hand check of phase 4's follow-ups** (`pnpm tauri dev`, two reviewers,
+  a paper with a judged run):
+  - [ ] as a reviewer never shown it, the tab opens on the choice; *Show
+    the machine's verdict* shows the run (now marked), and *← Current run*
+    and *Assess* behave as before; *Appraise it yourself first* is blind;
+  - [ ] beside a revealed appraisal, *Machine runs* shows the paired run,
+    and a newer run made by the other reviewer is served then (marked);
+  - [ ] rename a reviewer who ticked *My display name may be included*:
+    Settings says under the reviewers that the rename withdrew the
+    consent, the export says *No consent given yet*, and the next export
+    asks again; a rename of one who did not tick it keeps their consent;
+  - [ ] make *Show the machine's verdict* fail (e.g. lock the database
+    with `sqlite3 … "begin exclusive"` held open): the error shows and the
+    tab is back at the choice, whose button tries again;
+  - [ ] bump `CONSENT_VERSION` in a dev build: a consenting reviewer reads
+    *The consent text has changed: the next export asks you to agree
+    again.*
 - **Hand check of reviewers** (no agent has a window), with `pnpm tauri
   dev`, on a database that already holds an appraisal and a shown run:
   - [ ] the Evidence tab first asks for a name and expertise; then the

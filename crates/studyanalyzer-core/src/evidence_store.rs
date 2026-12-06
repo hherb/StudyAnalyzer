@@ -39,6 +39,7 @@ use crate::evidence_rows::{
 use crate::pico_store::{optional, text_of};
 use crate::prisma_store::vocabulary;
 pub use crate::prisma_store::RunStatus;
+use crate::reviewers::ReviewerId;
 use crate::store::{canonical_by_id, last_id, PaperId, StoreError};
 
 // The stored vocabulary below mirrors the `CHECK` constraints of migration 15
@@ -1020,7 +1021,7 @@ pub fn finish_run(db: &mut dyn Db, run_id: i64) -> Result<bool, StoreError> {
 /// reviewer has now seen a machine verdict before saving (design 2026-11-26,
 /// §2). A paired or hidden run is marked too; whether the run may be shown
 /// to the reviewer is the caller's check ([`is_hidden_from`]).
-pub fn mark_shown(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, StoreError> {
+pub fn mark_shown(db: &mut dyn Db, run_id: i64, reviewer: ReviewerId) -> Result<bool, StoreError> {
     // First, so a failure between the two errs towards "not blind".
     execute(
         db,
@@ -1062,7 +1063,11 @@ pub fn mark_shown(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, S
 
 /// When run `run_id` was first shown to reviewer `reviewer` with a RoB 2
 /// result ([`mark_shown`]), or `None` if it was not.
-pub fn shown_at(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<Option<String>, StoreError> {
+pub fn shown_at(
+    db: &mut dyn Db,
+    run_id: i64,
+    reviewer: ReviewerId,
+) -> Result<Option<String>, StoreError> {
     fetch_one(
         db,
         "SELECT first_shown_at FROM evidence_shown_marks WHERE run_id = ? AND reviewer_id = ?",
@@ -1328,7 +1333,11 @@ const LISTED: &str = "(EXISTS (
 /// appraisal not yet revealed, or with another reviewer's, so nothing it
 /// judged about RoB 2 may be shown to them. No such run is
 /// [`StoreError::NotFound`].
-pub fn is_hidden_from(db: &mut dyn Db, run_id: i64, reviewer: i64) -> Result<bool, StoreError> {
+pub fn is_hidden_from(
+    db: &mut dyn Db,
+    run_id: i64,
+    reviewer: ReviewerId,
+) -> Result<bool, StoreError> {
     let r = fetch_one(
         db,
         &format!("SELECT {SERVABLE} AS shown FROM evidence_runs WHERE id = ?"),
@@ -1344,7 +1353,7 @@ pub fn latest_run(
     db: &mut dyn Db,
     paper: &PaperId,
     canonical_id: i64,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<Option<i64>, StoreError> {
     let row = fetch_one(
         db,
@@ -1370,7 +1379,11 @@ pub fn latest_run(
 /// the paired run when they serve the revealed view, once it has a RoB 2
 /// result, so the reviewer's next appraisal of the paper is not blind
 /// either.
-pub fn any_shown(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<bool, StoreError> {
+pub fn any_shown(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: ReviewerId,
+) -> Result<bool, StoreError> {
     Ok(fetch_one(
         db,
         "SELECT 1 AS one FROM evidence_shown_marks m JOIN evidence_runs r ON r.id = m.run_id
@@ -1401,7 +1414,7 @@ pub fn latest_paired_run(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i6
 pub fn runs(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<Vec<EvidenceRunSummary>, StoreError> {
     let rows = fetch_all(
         db,
@@ -2198,7 +2211,7 @@ pub(crate) mod tests {
     }
 
     /// The first reviewer (`me`) and Ben, a second one.
-    fn two_reviewers(c: &mut Connection) -> (i64, i64) {
+    fn two_reviewers(c: &mut Connection) -> (ReviewerId, ReviewerId) {
         let a = me(c);
         (a, add_reviewer(c, "Ben", "trainee").unwrap())
     }
@@ -2256,7 +2269,7 @@ pub(crate) mod tests {
     /// (unpaired, D1 done, marked for `a`) and `paired` (paired with `a`'s
     /// revealed appraisal). Returns `(a, b)`, the paper, its text and the
     /// runs `[fresh, shown, paired]`.
-    fn shown_and_paired(c: &mut Connection) -> ((i64, i64), PaperId, i64, [i64; 3]) {
+    fn shown_and_paired(c: &mut Connection) -> ((ReviewerId, ReviewerId), PaperId, i64, [i64; 3]) {
         let (a, b) = two_reviewers(c);
         let (p, cid) = paper_with_text(c);
         let fresh = create_run(c, &p, cid, "m", None).unwrap();
@@ -2283,7 +2296,7 @@ pub(crate) mod tests {
     }
 
     /// The ids of the runs of `p` in reviewer `r`'s list.
-    fn listed(c: &mut Connection, p: &PaperId, r: i64) -> Vec<i64> {
+    fn listed(c: &mut Connection, p: &PaperId, r: ReviewerId) -> Vec<i64> {
         runs(c, p, r).unwrap().into_iter().map(|x| x.id).collect()
     }
 

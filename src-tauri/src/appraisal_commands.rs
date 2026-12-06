@@ -26,6 +26,7 @@ use studyanalyzer_core::evidence_store;
 use studyanalyzer_core::interrogate;
 use studyanalyzer_core::llm_settings;
 use studyanalyzer_core::pico;
+use studyanalyzer_core::reviewers::ReviewerId;
 use studyanalyzer_core::store::StoreError;
 use studyanalyzer_core::view::{span_from_utf16, utf16_offsets, Utf16Span};
 use tauri::ipc::Channel;
@@ -65,7 +66,11 @@ fn running_elsewhere(s: &AppState, appraisal_id: i64) -> bool {
 /// `appraisal_id` is theirs. Another reviewer's appraisal, one with no
 /// reviewer, or none at all is `invalid_input` (*not stored*), logged; only
 /// the appraisal's reviewer is read, so a damaged one can still be checked.
-fn owned(s: &AppState, db: &mut dyn bmlib::db::Db, appraisal_id: i64) -> Result<i64, CommandError> {
+fn owned(
+    s: &AppState,
+    db: &mut dyn bmlib::db::Db,
+    appraisal_id: i64,
+) -> Result<ReviewerId, CommandError> {
     let reviewer = appraising(s, db)?;
     match appraisal_store::reviewer_of(db, appraisal_id) {
         Ok(Some(r)) if r == reviewer => Ok(reviewer),
@@ -89,12 +94,13 @@ fn served(
     db: &mut dyn bmlib::db::Db,
     appraisal_id: i64,
     version: Option<u32>,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<AppraisalView, StoreError> {
     let read = |db: &mut dyn bmlib::db::Db| {
         appraisal_view::appraisal_view(
             db,
             appraisal_id,
+            reviewer,
             version,
             running_elsewhere(s, appraisal_id),
         )
@@ -509,7 +515,7 @@ pub async fn run_appraisal<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::tests::{mock_app, reviewer, temp_state};
+    use crate::commands::tests::{choose, mock_app, reviewer, temp_state};
     use crate::state::Release;
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown, TextSpan};
     use bmlib::quality::Domain;
@@ -779,8 +785,7 @@ mod tests {
         let p = paper(&mut db);
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         add_reviewer(&mut db, "Ben", "trainee").unwrap();
-        s.reviewer_confirmed
-            .store(false, std::sync::atomic::Ordering::SeqCst);
+        *lock(&s.confirmed_reviewer) = None;
         let before = rows_of(&mut db, id);
         let count = |db: &mut dyn bmlib::db::Db| {
             bmlib::db::fetch_all(db, "SELECT id FROM evidence_appraisals", &[])
@@ -815,19 +820,17 @@ mod tests {
     fn one_reviewers_reveal_is_theirs_alone() {
         use crate::evidence_commands::{evidence, evidence_run};
         use bmlib::quality::Answer;
-        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        use studyanalyzer_core::reviewers::add_reviewer;
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
         let a = reviewer(&mut db);
         let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
-        s.reviewer_confirmed
-            .store(true, std::sync::atomic::Ordering::SeqCst);
         let p = paper(&mut db);
-        choose_reviewer(&mut db, b).unwrap();
+        choose(&s, &mut db, b);
         let theirs = start_appraisal_with(&s, p.as_str()).unwrap().id;
         let before = own_rows(&mut db, theirs);
-        choose_reviewer(&mut db, a).unwrap();
+        choose(&s, &mut db, a);
         let mine = start_appraisal_with(&s, p.as_str()).unwrap().id;
         let run = confirmed_with_d1(&mut db, &p, mine);
         let (_app, h) = mock_app(s);
@@ -844,7 +847,7 @@ mod tests {
         assert_eq!(own_rows(&mut db, theirs), before);
         assert!(!evidence_store::any_shown(&mut db, &p, b).unwrap());
 
-        choose_reviewer(&mut db, b).unwrap();
+        choose(&h.state::<AppState>(), &mut db, b);
         let tab = tauri::async_runtime::block_on(evidence(h.clone(), p.as_str().into())).unwrap();
         assert_eq!(tab.appraisal.map(|x| x.id), Some(theirs));
         assert!(!tab.any_shown);
@@ -861,7 +864,7 @@ mod tests {
     /// rows, its paired run and the shown marks stay as they were.
     #[test]
     fn another_reviewers_appraisal_is_refused_before_any_write() {
-        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        use studyanalyzer_core::reviewers::add_reviewer;
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
@@ -870,9 +873,7 @@ mod tests {
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         confirmed_with_d1(&mut db, &p, id);
         let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
-        choose_reviewer(&mut db, b).unwrap();
-        s.reviewer_confirmed
-            .store(true, std::sync::atomic::Ordering::SeqCst);
+        choose(&s, &mut db, b);
         let before = rows_of(&mut db, id);
         let (_app, h) = mock_app(s);
         let state = h.state::<AppState>();

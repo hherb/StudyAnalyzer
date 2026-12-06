@@ -127,7 +127,7 @@
       {EXPORT_LABELS.nameTick}
     </label>
   {:else}
-    <p class="muted">{EXPORT_LABELS.noConsent}</p>
+    <p class="muted">{who.consent_outdated ? EXPORT_LABELS.consentChanged : EXPORT_LABELS.noConsent}</p>
   {/if}
   <div class="row">
     <button type="button" class="primary" disabled={calling} onclick={() => exportNow(false)}>{EXPORT_LABELS.incremental}</button>

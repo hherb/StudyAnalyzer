@@ -2976,7 +2976,8 @@ mod tests {
     fn a_hidden_run_s_failed_escalation_names_no_step() {
         let named = |text: &str| text.contains("Outcome") || text.contains("overall judgement");
         let failed_labels = |c: &mut Connection, aid: i64| -> Vec<String> {
-            crate::appraisal_view::appraisal_view(c, aid, None, false)
+            let me = crate::reviewers::tests::me(c);
+            crate::appraisal_view::appraisal_view(c, aid, me, None, false)
                 .unwrap()
                 .machine
                 .failed

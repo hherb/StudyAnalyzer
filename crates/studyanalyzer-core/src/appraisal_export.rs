@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use crate::config::{bmlib_rev, APP_NAME, CONSENT_FIRST, CONSENT_VERSION};
 use crate::export_map::{appraisal_record, expertise_of, run_record, utc};
-use crate::reviewers::reviewer;
+use crate::reviewers::{reviewer, ReviewerId};
 use crate::store::{last_id, StoreError};
 
 /// How `evidence_export_records.record` names an appraisal.
@@ -48,7 +48,7 @@ pub struct ExportedRecord {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingExport {
     /// The reviewer whose export it is.
-    pub reviewer_id: i64,
+    pub reviewer_id: ReviewerId,
     /// The file, as bmlib's writer made it.
     pub bytes: Vec<u8>,
     /// The export's own UUID.
@@ -95,7 +95,7 @@ fn digest_of<T: Serialize>(record: &T) -> Result<String, StoreError> {
 /// that held it, by record kind and UUID.
 fn sent_digests(
     db: &mut dyn Db,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<BTreeMap<(String, String), String>, StoreError> {
     let rows = fetch_all(
         db,
@@ -119,7 +119,12 @@ fn sent_digests(
 }
 
 /// The ids `sql` selects for `reviewer` (bound to every `?`), in its order.
-fn ids(db: &mut dyn Db, sql: &str, reviewer: i64, binds: usize) -> Result<Vec<i64>, StoreError> {
+fn ids(
+    db: &mut dyn Db,
+    sql: &str,
+    reviewer: ReviewerId,
+    binds: usize,
+) -> Result<Vec<i64>, StoreError> {
     let params = vec![Value::from(reviewer); binds];
     fetch_all(db, sql, &params)?
         .iter()
@@ -137,7 +142,11 @@ fn ids(db: &mut dyn Db, sql: &str, reviewer: i64, binds: usize) -> Result<Vec<i6
 /// [`StoreError::NotFound`]. A stored record the file cannot hold, or one
 /// bmlib's writer refuses, is [`StoreError::Corrupt`] naming it, and no file
 /// is built: a file is whole or not made.
-pub fn build_export(db: &mut dyn Db, reviewer_id: i64, full: bool) -> Result<Built, StoreError> {
+pub fn build_export(
+    db: &mut dyn Db,
+    reviewer_id: ReviewerId,
+    full: bool,
+) -> Result<Built, StoreError> {
     transaction_with(db, |tx| {
         let who = reviewer(tx, reviewer_id)?;
         let Some(given_at) = &who.consented_at else {
@@ -341,7 +350,7 @@ pub(crate) mod tests {
     /// A consenting first reviewer with a saved (so revealed) appraisal of
     /// one paper, its paired run, and an unpaired run on a second paper
     /// shown to them. Returns the reviewer, the appraisal and the unpaired run.
-    pub(crate) fn exportable(c: &mut Connection) -> (i64, i64, i64) {
+    pub(crate) fn exportable(c: &mut Connection) -> (ReviewerId, i64, i64) {
         let who = me(c);
         give_consent(c, who, false).unwrap();
         let (_, aid, _) = confirmed(c);
@@ -616,7 +625,7 @@ pub(crate) mod tests {
             }
         }
         assert!(matches!(
-            build_export(&mut c, 99, false),
+            build_export(&mut c, ReviewerId(99), false),
             Err(StoreError::NotFound(_))
         ));
     }

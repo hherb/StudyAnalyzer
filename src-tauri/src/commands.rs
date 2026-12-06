@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -30,7 +30,7 @@ use studyanalyzer_core::prisma_store;
 use studyanalyzer_core::prisma_view::{self, PrismaRunView, PrismaView};
 use studyanalyzer_core::prompt::{reply_tokens, running_window};
 use studyanalyzer_core::retrieval::build_service;
-use studyanalyzer_core::reviewers;
+use studyanalyzer_core::reviewers::{self, ReviewerId};
 use studyanalyzer_core::store::{self, PaperId, PaperSummary, StoreError};
 use studyanalyzer_core::view::{
     self, ConversationView, InterrogatorView, PaperView, PicoRunView, PicoView,
@@ -68,12 +68,15 @@ pub(crate) fn known_paper(db: &mut dyn bmlib::db::Db, id: &str) -> Result<PaperI
         .ok_or_else(|| CommandError::from(OpenError::UnknownPaper(id.to_string())))
 }
 
-/// The reviewer appraising now (`reviewers::appraising` with the launch's
-/// flag, [`AppState::reviewer_confirmed`]): their id, or `invalid_input`
-/// with `CHOOSE_REVIEWER_FIRST` when no reviewer is current, or when there
-/// are several and none was chosen this launch.
-pub(crate) fn appraising(s: &AppState, db: &mut dyn bmlib::db::Db) -> Result<i64, CommandError> {
-    let confirmed = s.reviewer_confirmed.load(Ordering::SeqCst);
+/// The reviewer appraising now (`reviewers::appraising` with the one chosen
+/// this launch, [`AppState::confirmed_reviewer`]): their id, or
+/// `invalid_input` with `CHOOSE_REVIEWER_FIRST` when no reviewer is current,
+/// or when there are several and the current one was not chosen this launch.
+pub(crate) fn appraising(
+    s: &AppState,
+    db: &mut dyn bmlib::db::Db,
+) -> Result<ReviewerId, CommandError> {
+    let confirmed = *lock(&s.confirmed_reviewer);
     reviewers::appraising(db, confirmed).map_err(|e| {
         log::info!("the Evidence weight tab needs a reviewer: {e}");
         CommandError::from(e)
@@ -1532,9 +1535,21 @@ pub(crate) mod tests {
         (AppState::for_tests(dir.clone()), dir)
     }
 
+    /// Makes reviewer `id` current and the one confirmed this launch, as
+    /// choosing them in the app does.
+    pub(crate) fn choose(s: &AppState, db: &mut dyn bmlib::db::Db, id: ReviewerId) {
+        reviewers::choose_reviewer(db, id).unwrap();
+        *lock(&s.confirmed_reviewer) = Some(id);
+    }
+
+    /// A reviewer id no row has, as the webview would send it, for refusals.
+    pub(crate) fn not_stored() -> i64 {
+        99
+    }
+
     /// The first reviewer's id, adding Ada (a trainee) when there is none:
-    /// with one reviewer, the gate (`appraising`) passes without the flag.
-    pub(crate) fn reviewer(db: &mut dyn bmlib::db::Db) -> i64 {
+    /// with one reviewer, the gate (`appraising`) passes with none confirmed.
+    pub(crate) fn reviewer(db: &mut dyn bmlib::db::Db) -> ReviewerId {
         match reviewers::reviewers(db).unwrap().first() {
             Some(r) => r.id,
             None => reviewers::add_reviewer(db, "Ada", "trainee").unwrap(),

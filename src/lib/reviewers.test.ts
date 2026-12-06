@@ -8,6 +8,7 @@ import {
   currentReviewer,
   expertiseLabel,
   exportNotice,
+  renameWithdrewConsent,
 } from "./reviewers";
 
 /** A reviewer named `name`, with id `id`. */
@@ -17,6 +18,7 @@ const person = (id: number, name: string): Reviewer => ({
   expertise: "student",
   created_at: "t",
   consented_at: null,
+  consent_outdated: false,
   name_in_export: false,
 });
 
@@ -100,5 +102,17 @@ describe("exportNotice", () => {
 describe("consentLine", () => {
   test("names the reviewer and the day of a stored time", () => {
     expect(consentLine("Ada", "2026-12-06 10:00:00")).toBe("Ada agreed to the export on 2026-12-06.");
+  });
+});
+
+describe("renameWithdrewConsent", () => {
+  test("only a consent with the name that the save left without one", () => {
+    const named = { ...person(1, "Ann"), consented_at: "2026-12-06 10:00:00", name_in_export: true };
+    expect(renameWithdrewConsent(named, viewOf([person(1, "Anne")], 1))).toBe(true);
+    // An expertise change keeps the consent; one without the name was never withdrawn.
+    expect(renameWithdrewConsent(named, viewOf([named], 1))).toBe(false);
+    const unnamed = { ...named, name_in_export: false };
+    expect(renameWithdrewConsent(unnamed, viewOf([person(1, "Anne")], 1))).toBe(false);
+    expect(renameWithdrewConsent(named, viewOf([], null))).toBe(false);
   });
 });

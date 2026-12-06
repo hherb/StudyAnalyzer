@@ -153,9 +153,9 @@ export function tabMode(view: EvidenceView): TabMode {
  * runs by *Show the machine's verdict* on the choice (`machineChosen`) or by
  * *Machine runs* beside an appraisal already `revealed` (`machineRuns`). An
  * appraisal not yet revealed stays on the appraisal whatever the switches
- * hold, and the choice stays the choice until it is made: the opening view
- * carries a run this reviewer was never shown, and only this keeps it off
- * the screen.
+ * hold, and the choice stays the choice until it is made. A judged run this
+ * reviewer was never shown comes as its id alone (`unshown_run`), so the
+ * view holds no judgement to keep off the screen (#176).
  */
 export function shownMode(
   view: EvidenceView,
@@ -238,14 +238,25 @@ export function machineLine(m: MachineView, event?: AppraisalEvent): string {
 }
 
 /**
- * What *Show the machine's verdict* does: serves the current run through its
- * own view, which records it shown (the opening view never marks a run
- * beside the choice); with none, starts the first run when `wantsRun`
- * (`shouldAutoRun` with the choice made); else nothing.
+ * What *Show the machine's verdict* does: serves the current run, or the one
+ * sent by its id alone (`unshown_run`), through its own view, which records
+ * it shown (the opening view never marks a run beside the choice); with
+ * neither, starts the first run when `wantsRun` (`shouldAutoRun` with the
+ * choice made); else nothing.
  */
 export function machineChoice(view: EvidenceView, wantsRun: boolean): { serve: number } | "run" | null {
-  if (view.current !== null) return { serve: view.current.id };
+  const id = view.current?.id ?? view.unshown_run;
+  if (id !== null) return { serve: id };
   return wantsRun ? "run" : null;
+}
+
+/**
+ * The run sent by its id alone (`unshown_run`) to serve before the side
+ * `mode` shows, when that is the machine's; serving it records it shown, and
+ * the view read again then holds it as the current run. Null otherwise.
+ */
+export function unshownToServe(view: EvidenceView, mode: TabMode): number | null {
+  return mode === "machine" ? view.unshown_run : null;
 }
 
 /**

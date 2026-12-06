@@ -31,6 +31,7 @@ use crate::evidence_store::{
     StoredStep,
 };
 use crate::prisma_view::PrismaCitationView;
+use crate::reviewers::ReviewerId;
 use crate::store::{latest_canonical_id, PaperId, StoreError};
 use crate::view::{span_to_utf16, utf16_offsets, ContradictedQuoteView};
 
@@ -306,7 +307,8 @@ pub struct EvidenceView {
     /// The paper's latest canonical text, the one a run goes to.
     pub canonical_id: i64,
     /// The newest run on that text the reviewer may be served
-    /// ([`latest_run`]), if there is one and it can be read.
+    /// ([`latest_run`]), if there is one and it can be read; `None` too when
+    /// it is withheld as `unshown_run`.
     pub current: Option<EvidenceRunView>,
     /// Why the newest run on that text cannot be read (a row it refuses, as
     /// [`StoreError::Corrupt`]'s message, or a value of the wrong type, as
@@ -326,6 +328,12 @@ pub struct EvidenceView {
     /// Whether any run of the paper was shown to the reviewer with a RoB 2
     /// result ([`any_shown`]): then the tab offers them no blind appraisal.
     pub any_shown: bool,
+    /// The id of what would be `current`, sent in its place when the tab
+    /// opens beside the choice or an appraisal and that run holds a RoB 2
+    /// result the reviewer was never shown (#176): the webview gets no
+    /// judgement until it asks for the run, which marks it shown. Set only
+    /// by [`opening_evidence_view`].
+    pub unshown_run: Option<i64>,
 }
 
 /// The wording of `domain`'s question `id`: bmlib's for one of its ids, the
@@ -648,7 +656,7 @@ fn outcome_view(
 pub fn evidence_run_view(
     db: &mut dyn Db,
     run_id: i64,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceRunView, StoreError> {
     transaction_with(db, |tx| read_run_view(tx, run_id, reviewer))
 }
@@ -657,7 +665,7 @@ pub fn evidence_run_view(
 pub(crate) fn read_run_view(
     db: &mut dyn Db,
     run_id: i64,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceRunView, StoreError> {
     if is_hidden_from(db, run_id, reviewer)? {
         log::warn!("evidence run {run_id} is hidden from reviewer {reviewer}: not shown");
@@ -761,13 +769,44 @@ pub(crate) fn read_run_view(
 pub fn evidence_view(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceView, StoreError> {
     transaction_with(db, |tx| read_view(tx, paper, reviewer))
 }
 
+/// Whether the tab opens on the machine's runs, so its current run is on
+/// screen (design 2026-11-26, §3): a run was shown to the reviewer and no
+/// appraisal of theirs is open. Otherwise it offers the choice or opens the
+/// appraisal, and showing the run is left to the reader.
+pub fn shows_runs(view: &EvidenceView) -> bool {
+    view.any_shown && !matches!(&view.appraisal, Some(a) if !a.set_aside)
+}
+
+/// [`evidence_view`] as the tab opens with it for `reviewer`. Beside the
+/// choice or an open appraisal ([`shows_runs`] false), a current run with a
+/// RoB 2 result never shown to them is withheld and sent as its id alone
+/// (`unshown_run`, #176), so the webview holds no judgement until it asks
+/// for the run. Whatever `current` is left holds nothing new to them, or the
+/// tab opens on it. The same errors as [`evidence_view`].
+pub fn opening_evidence_view(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: ReviewerId,
+) -> Result<EvidenceView, StoreError> {
+    let mut view = evidence_view(db, paper, reviewer)?;
+    let unshown = |r: &EvidenceRunView| r.has_rob2_result && r.first_shown_at.is_none();
+    if !shows_runs(&view) && view.current.as_ref().is_some_and(unshown) {
+        view.unshown_run = view.current.take().map(|r| r.id);
+    }
+    Ok(view)
+}
+
 /// [`evidence_view`]'s reads, on a transaction it opened.
-fn read_view(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<EvidenceView, StoreError> {
+fn read_view(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: ReviewerId,
+) -> Result<EvidenceView, StoreError> {
     let canonical_id = latest_canonical_id(db, paper)?
         .ok_or_else(|| StoreError::NotFound(format!("full text of paper {}", paper.as_str())))?;
     let current_id = latest_run(db, paper, canonical_id, reviewer)?;
@@ -802,6 +841,7 @@ fn read_view(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<Evidence
         appraisal,
         appraisal_error,
         any_shown: any_shown(db, paper, reviewer)?,
+        unshown_run: None,
     })
 }
 
@@ -1528,6 +1568,32 @@ pub(crate) mod tests {
         let v = evidence_view(&mut c, &p, me).unwrap();
         assert_eq!(v.current.unwrap().id, later);
         assert_eq!(v.earlier.iter().map(|r| r.id).collect::<Vec<_>>(), [shown]);
+    }
+
+    /// The opening view withholds a judged run the reviewer was never shown,
+    /// beside the choice and beside an open appraisal, as its id alone; one
+    /// shown to them (another reviewer's mark is not theirs) is current.
+    #[test]
+    fn the_opening_view_withholds_an_unshown_run() {
+        let mut c = open_memory_store().unwrap();
+        let a = me(&mut c);
+        let b = crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        let (p, cid, run_id) = assessed_run(&mut c);
+        let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d1);
+        let withheld = |c: &mut Connection, who| {
+            let v = opening_evidence_view(c, &p, who).unwrap();
+            (v.current.map(|r| r.id), v.unshown_run)
+        };
+        assert_eq!(withheld(&mut c, a), (None, Some(run_id)));
+        assert!(crate::evidence_store::mark_shown(&mut c, run_id, a).unwrap());
+        assert_eq!(withheld(&mut c, a), (Some(run_id), None));
+        // Another reviewer's mark withholds nothing from them, nor serves it.
+        assert_eq!(withheld(&mut c, b), (None, Some(run_id)));
+        start_appraisal(&mut c, &p, b).unwrap();
+        assert_eq!(withheld(&mut c, b), (None, Some(run_id)));
+        // The full view still holds the run: only the opening one withholds.
+        assert_eq!(evidence_view(&mut c, &p, b).unwrap().unshown_run, None);
     }
 
     /// The tab is the reviewer's: another reviewer's appraisal, marks and

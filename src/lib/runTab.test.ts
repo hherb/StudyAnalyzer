@@ -99,6 +99,66 @@ describe("reset", () => {
   });
 });
 
+describe("a reset during a load", () => {
+  test("a view or a run's view read before a reset never lands after it", async () => {
+    const run = { id: 1, canonical_id: 2 };
+    let land: (v: View) => void = () => {};
+    const { t } = tab({ loadView: () => new Promise<View>((r) => (land = r)) });
+    const opening = t.open(async () => {}, () => false, false);
+    await settle();
+    t.reset();
+    land({ current: run });
+    await opening;
+    expect([t.view, t.shown]).toEqual([null, null]);
+    let finish: (v: View) => void = () => {};
+    const second = tab({ start: () => new Promise<View>((r) => (finish = r)) }).t;
+    const running = second.run(false);
+    await settle();
+    second.reset();
+    finish({ current: run });
+    await running;
+    expect([second.view, second.shown]).toEqual([null, null]);
+  });
+
+  test("a reset while the opened run's text loads keeps the view out", async () => {
+    let text: (p: PaperView) => void = () => {};
+    const { t } = tab({
+      loadView: async () => ({ current: { id: 1, canonical_id: 1 } }),
+      paperAt: () => new Promise<PaperView>((r) => (text = r)),
+    });
+    const opening = t.open(async () => {}, () => false, false);
+    await settle();
+    t.reset();
+    text({} as PaperView);
+    await opening;
+    expect(t.view).toBeNull();
+  });
+
+  test("after a run that stored nothing, a view read again before a reset never lands", async () => {
+    let land: (v: View) => void = () => {};
+    const { t } = tab({
+      start: async () => null as unknown as View,
+      loadView: () => new Promise<View>((r) => (land = r)),
+    });
+    const running = t.run(false);
+    await settle();
+    t.reset();
+    land({ current: { id: 1, canonical_id: 2 } });
+    await running;
+    expect([t.view, t.shown]).toEqual([null, null]);
+  });
+});
+
+describe("load", () => {
+  test("resolves to whether it succeeded, so a caller can undo what led to it", async () => {
+    const { t, reported } = tab();
+    expect(await t.load("ok", async () => {})).toBe(true);
+    expect(await t.load("bad", async () => Promise.reject(failure("storage")))).toBe(false);
+    expect(reported).toEqual(["bad"]);
+    expect(t.working).toBe(false);
+  });
+});
+
 describe("a run", () => {
   test("a stored run's view replaces the old one; an earlier run shown is read-only", async () => {
     const { t } = tab();

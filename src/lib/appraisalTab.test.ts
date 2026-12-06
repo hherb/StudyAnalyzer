@@ -150,6 +150,32 @@ describe("reset", () => {
     expect(t.writing).toBe(false);
   });
 
+  test("a paired run or a set aside that ends after a reset leaves no view", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const { t, views } = tab();
+    await t.open(1);
+    const seen = views.length;
+    let finish = () => {};
+    api.runAppraisal.mockImplementationOnce(() => new Promise((r) => (finish = () => r({ ...done, started_at: "late" }))));
+    const running = t.run(false);
+    await new Promise((r) => setTimeout(r, 5));
+    t.reset();
+    finish();
+    await running;
+    expect(t.view).toBeNull();
+    expect(views.length).toBe(seen);
+    await t.open(1);
+    let aside = () => {};
+    api.setAsideAppraisal.mockImplementationOnce(() => new Promise((r) => (aside = () => r({ ...done, started_at: "late" }))));
+    const settingAside = t.setAside();
+    await new Promise((r) => setTimeout(r, 5));
+    t.reset();
+    aside();
+    await settingAside;
+    expect(t.view).toBeNull();
+    expect(views.at(-1)?.started_at).not.toBe("late");
+  });
+
   test("writing is true while a write is queued", async () => {
     api.appraisal.mockResolvedValue(done);
     const { t } = tab();
