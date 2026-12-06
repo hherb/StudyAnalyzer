@@ -118,8 +118,8 @@ StudyAnalyzer; a separate senior reviewer app reads the files), is designed
 in `2026-12-04-evidence-reviewers-export-design.md`: 4a bmlib's format
 (merged, bmlib PR #827), 4b reviewers and per-reviewer blinding (merged,
 PR #175), 4c consent and export on the re-pinned bmlib (merged, PR #178;
-its follow-ups #176, #177, #179 and #180 in PR #181 and #177 point 4's
-fix). The senior reviewer app that reads the files is a project of its
+its follow-ups #176, #177, #179 and #180 in PR #181 and #177 point 4 (PR #182)
+). The senior reviewer app that reads the files is a project of its
 own, not started. Marking a sentence by touch (which likely catches only
 the first word) needs a device check in the
 main design's phase 4. Then (5) later: the agreement view,

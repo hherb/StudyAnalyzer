@@ -121,7 +121,7 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#177 point 4** (branch `fix/177-choose-waits-for-writes`): *Choose*
+1. **#177 point 4** (PR #182): *Choose*
    waits for every appraisal write still going, so a note flushed as the
    tab unmounts is stored for its own reviewer; a hand check is owed
    (below). The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
