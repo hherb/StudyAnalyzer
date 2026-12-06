@@ -646,4 +646,39 @@ describe("writes outliving the tab (#177)", () => {
     expect(reported).toEqual(["set appraisal aside"]);
     expect(await hasSettled(appraisalWritesSettled())).toBe(true);
   });
+
+  test("appraisalWritesSettled also waits for a write sent meanwhile, from another tab", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const first = tab().t;
+    await first.open(1);
+    const second = tab().t;
+    await second.open(1);
+    const held: Array<(v: AppraisalView) => void> = [];
+    api.editAppraisal.mockImplementation(() => new Promise<AppraisalView>((resolve) => held.push(resolve)));
+    const one = first.edit({ kind: "note", domain: "D1", outcome: null, note: "one" });
+    const waited = appraisalWritesSettled();
+    const two = second.edit({ kind: "note", domain: "D1", outcome: null, note: "two" });
+    await new Promise((r) => setTimeout(r, 0));
+    held[0](done);
+    expect(await hasSettled(waited)).toBe(false);
+    held[1](done);
+    await waited;
+    expect([await one, await two]).toEqual([true, true]);
+  });
+
+  test("a remounted tab loads only once the old tab's note is stored", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const old = tab().t;
+    await old.open(1);
+    let storeNote!: (v: AppraisalView) => void;
+    api.editAppraisal.mockReturnValue(new Promise<AppraisalView>((resolve) => (storeNote = resolve)));
+    const note = old.edit({ kind: "note", domain: "D1", outcome: null, note: "flushed" });
+    api.appraisal.mockClear();
+    const opened = tab().t.open(1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.appraisal).not.toHaveBeenCalled();
+    storeNote(done);
+    await Promise.all([note, opened]);
+    expect(api.appraisal).toHaveBeenCalledTimes(1);
+  });
 });

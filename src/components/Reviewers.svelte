@@ -6,13 +6,13 @@
    * the Evidence tab (`edit` false) a choice, or an add, makes that reviewer
    * the one appraising; in Settings (`edit` true) each row's name and
    * expertise can be changed and saved, and an add only adds (the first
-   * reviewer ever still becomes current). A choice first waits for every
-   * appraisal write still going (`appraisalWritesSettled`), so a note flushed
-   * as the tab unmounted is stored for its own reviewer. Every command
-   * returns the new view, passed to `onchange`; a refused one (a blank, too
-   * long or taken name; the machine still assessing) comes back as the
-   * error, shown by the host, and nothing the reader typed is shortened or
-   * dropped.
+   * reviewer ever still becomes current). A choice, and the tab's add,
+   * first waits for every appraisal write still going
+   * (`appraisalWritesSettled`), so a note flushed as the tab unmounted is
+   * stored for its own reviewer. Every command returns the new view, passed
+   * to `onchange`; a refused one (a blank, too long or taken name; the
+   * machine still assessing) comes back as the error, shown by the host, and
+   * nothing the reader typed is shortened or dropped.
    * `view`: the reviewers as Rust reads them.
    * `edit`: whether each row can be edited and saved.
    * `busy`: the host's other work, which disables every button but *Cancel*.
@@ -92,7 +92,13 @@
 
   /** Adds the reviewer typed; the tab's add also chooses them. The form is cleared once it is stored. */
   async function add() {
-    if (await run("add reviewer", () => api.addReviewer(newName, newExpertise, !edit))) {
+    const [name, expertise] = [newName, newExpertise];
+    const send = async () => {
+      // The tab's add chooses them, so it waits like *Choose* (#177).
+      if (!edit) await appraisalWritesSettled();
+      return api.addReviewer(name, expertise, !edit);
+    };
+    if (await run("add reviewer", send)) {
       newName = "";
       newExpertise = EXPERTISE_LEVELS[0];
     }

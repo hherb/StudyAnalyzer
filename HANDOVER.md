@@ -81,7 +81,8 @@ while building* / *As built*.
   its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
   weight reviewers*). Its review left #176 (the opening view still sends a
   run the reviewer was never shown; only the webview's mode keeps it off the
-  screen) and #177 (hardening, no live bug), both since closed.
+  screen; closed by PR #181) and #177 (hardening, no live bug; its
+  point 4 is PR #182, which closes it).
 - **Phase 4a, bmlib's appraisal file, is merged** (bmlib PR #827,
   `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib),
   with bmlib PR #832 (a repeated member name is refused, #828).
@@ -111,7 +112,7 @@ while building* / *As built*.
   machine's verdict* returns to the choice, Settings says when a rename
   withdrew a consent, and a damaged `consent_version` is `Corrupt`. Calls in
   `docs/DECISIONS.md`. Tests at head: core 826 passed and 1 ignored,
-  src-tauri 111, vitest 300 (302 with #177 point 4).
+  src-tauri 111, vitest 300 (304 with #177 point 4).
 
 ## Calls later work builds on
 
@@ -121,13 +122,14 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#177 point 4** (PR #182): *Choose*
-   waits for every appraisal write still going, so a note flushed as the
-   tab unmounts is stored for its own reviewer; a hand check is owed
-   (below). The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
-   `CONSENT_VERSION`) before the first real export; the **senior reviewer
-   app** that reads the files is a project of its own (Python, bmlib's
-   reader).
+1. **#177 point 4** (PR #182): *Choose*, and the tab's *Add*, wait for
+   every appraisal write still going, so a note flushed as the tab
+   unmounts is stored for its own reviewer; a remounted tab's load waits
+   for it too. A hand check is owed (below). Its review left #183 (a
+   paired run can start after the tab is left). The maintainer edits the
+   consent text (`config::CONSENT_TEXT`, bumping `CONSENT_VERSION`) before
+   the first real export; the **senior reviewer app** that reads the files
+   is a project of its own (Python, bmlib's reader).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
@@ -186,7 +188,8 @@ PRISMA, the hand-off, the paper library) are in
   a note in the Evidence tab and at once click *Settings*, then *Choose*
   the other reviewer: no error, and back as the first reviewer the note is
   there. The first click on *Settings* after typing works (it is not
-  swallowed).
+  swallowed). Type a note, click *← Papers* and open the paper again at
+  once: the box shows the note.
 - **Sign off two calls of 4b against the design's letter** (DECISIONS,
   *Evidence weight reviewers*): *Switch* waits for a run (design §3 lets the
   run go on), and a reviewer lists a paper's unpaired runs once any run of

@@ -194,12 +194,16 @@ export class AppraisalTab {
    * Opens appraisal `appraisalId` (its editable version, else its first
    * record), once: then continues its paired run on its own if it has to
    * (`needsRun`). A failed load is reported and tried again on the next open.
+   * It waits for every appraisal write still going, so a note an earlier tab
+   * flushed as it unmounted is in the view loaded (#177).
    */
   async open(appraisalId: number): Promise<void> {
     if (this.view?.id === appraisalId || this.working) return;
     this.working = true;
+    const gen = this.generation;
     try {
-      await this.write("appraisal", () => api.appraisal(appraisalId, null));
+      await appraisalWritesSettled();
+      await this.write("appraisal", () => api.appraisal(appraisalId, null), gen);
     } finally {
       this.working = false;
     }
