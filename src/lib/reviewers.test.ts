@@ -89,10 +89,10 @@ describe("exportNotice", () => {
 
   test("says what was left out, never silently", () => {
     expect(exportNotice({ status: "written", appraisals: 1, runs: 0, left_out: 1 })).toBe(
-      "Exported 1 appraisal and 0 machine runs. 1 answer to questions the rules no longer have was left out of the file; it stays in the app.",
+      "Exported 1 appraisal and 0 machine runs. 1 answer the rules no longer allow was left out of the file; it stays in the app.",
     );
     expect(exportNotice({ status: "written", appraisals: 1, runs: 0, left_out: 2 })).toContain(
-      "2 answers to questions the rules no longer have were left out of the file; they stay in the app.",
+      "2 answers the rules no longer allow were left out of the file; they stay in the app.",
     );
   });
 });

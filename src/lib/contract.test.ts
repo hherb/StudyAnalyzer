@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
-import { EXPERTISE_LEVELS } from "./reviewers";
+import { EXPERTISE_LEVELS, exportNotice } from "./reviewers";
 import {
   APPRAISAL_STATES,
   ERROR_KINDS,
@@ -420,6 +420,13 @@ describe("the Rust↔TS contract", () => {
   test("the open outcomes carry the tags the frontend branches on", () => {
     const tags: OpenOutcome["status"][] = ["ready", "needs_full_text"];
     expect([fixture.open_ready.status, fixture.open_needs_full_text.status]).toEqual(tags);
+  });
+
+  test("the export outcomes carry the tags the frontend branches on", () => {
+    const tags: ExportOutcome["status"][] = ["nothing_new", "cancelled", "written"];
+    const outcomes = [fixture.export_nothing_new, fixture.export_cancelled, fixture.export_written];
+    expect(outcomes.map((o) => o.status)).toEqual(tags);
+    expect(exportNotice(fixture.export_written as ExportOutcome)).toEqual(expect.any(String));
   });
 
   test("the source kinds are Rust's names", () => {

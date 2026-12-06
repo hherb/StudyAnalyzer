@@ -780,7 +780,7 @@ export type ExportOutcome =
       appraisals: number;
       /** How many machine runs the file holds. */
       runs: number;
-      /** How many answers were left out because the rules no longer have their question. */
+      /** How many answers were left out because the rules no longer allow them. */
       left_out: number;
     };
 /** The reviewers, who is current, and whether to ask the reader to choose. */

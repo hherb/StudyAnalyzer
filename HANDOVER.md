@@ -91,7 +91,7 @@ while building* / *As built*.
   `known: false`; `ipc_requests.json` pins the requests the webview
   builds). Their calls are in `docs/DECISIONS.md`.
 - **Evidence tab phase 4b, reviewers and per-reviewer blinding, is merged**
-  (PR #175, 2026-12-04; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
+  (PR #175, 2026-12-06; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
   its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
   weight reviewers*). Its review left #176 (the opening view still sends a
   run the reviewer was never shown; only the webview's mode keeps it off the
@@ -108,8 +108,8 @@ while building* / *As built*.
   holds and what changed since their last one; `reviewer_commands.rs` has
   `give_consent`, `withdraw_consent` and `export_appraisals` (the save
   dialog and the write are Rust's); Settings → *Reviewers* has
-  `ReviewerExport.svelte`. Tests at head: core 813 passed and 1 ignored,
-  src-tauri 111, vitest 291.
+  `ReviewerExport.svelte`. Tests at head: core 817 passed and 1 ignored,
+  src-tauri 111, vitest 292.
 
 ## Calls later work builds on
 
@@ -153,8 +153,8 @@ PRISMA, the hand-off, the paper library) are in
 ## Owed by the maintainer
 
 - **Edit the consent text** (`config::CONSENT_TEXT`, the design §5 draft)
-  before the first real export, and bump `CONSENT_VERSION` if a reviewer
-  has agreed to the draft by then.
+  before the first real export, and bump `CONSENT_VERSION` with it (any
+  change to the text does).
 - **Hand check of the export** (no agent has a window or a save dialog),
   with `pnpm tauri dev`, on a database that holds a saved appraisal and a
   shown run:
@@ -174,8 +174,9 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] *Cancel* in the dialog: no notice, and the next export still
     holds the records; a read-only folder: the error says nothing was
     recorded;
-  - [ ] tick *My display name may be included*: the next file has `name`;
-    *Withdraw consent*: the next export asks again;
+  - [ ] tick *My display name may be included*: *Export all* (or the next
+    export with a changed record) has `name`; *Withdraw consent*: the
+    next export asks again;
   - [ ] a blind appraisal confirmed but not saved: its file holds the
     appraisal and no paired run;
   - [ ] in a sandboxed build the file is written where the dialog said;
@@ -186,6 +187,9 @@ PRISMA, the hand-off, the paper library) are in
   that paper was shown to them (design §4.3 says only those shown to them).
   Also decide #176: send only the id of a run the reviewer was never shown,
   or record the webview's mode as the accepted guard.
+- **Decide #179** (from 4c's final review): whether renaming a reviewer
+  clears their *My display name may be included* tick. Today the next
+  export carries the new name under the tick given for the old one.
 - **Hand check of reviewers** (no agent has a window), with `pnpm tauri
   dev`, on a database that already holds an appraisal and a shown run:
   - [ ] the Evidence tab first asks for a name and expertise; then the

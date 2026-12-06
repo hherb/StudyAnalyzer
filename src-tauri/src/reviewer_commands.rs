@@ -221,18 +221,37 @@ pub enum ExportOutcome {
         appraisals: usize,
         /// How many machine runs the file holds.
         runs: usize,
-        /// How many answers were left out because the rules no longer have
-        /// their question.
+        /// How many answers were left out because the rules no longer allow
+        /// them.
         left_out: usize,
     },
 }
 
 /// Writes `bytes` to a new file at `path` (replacing one there, as the save
-/// dialog asked the reader) and waits until they are on disk.
+/// dialog asked the reader) and waits until they are on disk. A file that
+/// was opened but not written whole is removed, so that no cut-off file is
+/// left to be sent; if that fails too, the error says the file is there. A
+/// file that could not be opened is left as it was.
 fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let Err(e) = written else {
+        return Ok(());
+    };
+    match std::fs::remove_file(path) {
+        Ok(()) => Err(e),
+        Err(left) => {
+            log::error!("an export's unfinished file could not be removed: {left}");
+            Err(std::io::Error::new(
+                e.kind(),
+                format!(
+                    "{e}; an unfinished file is left there and could not be removed ({left}): \
+                     do not send it"
+                ),
+            ))
+        }
+    }
 }
 
 /// Exports the appraisals of the reviewer appraising now: builds the file
@@ -271,15 +290,16 @@ fn export_with(
             "The file could not be written: {e}. Nothing was recorded as exported."
         ))
     })?;
-    record_export(&mut db, who, &pending).map_err(|e| {
+    record_export(&mut db, &pending).map_err(|e| {
         log::error!("export {} was written but not recorded: {e}", pending.uuid);
         let e = CommandError::from(e);
         CommandError::new(
             e.kind,
             format!(
-                "The file was written, but the export could not be recorded, so the next \
-                 export will hold the same appraisals again: {}",
-                e.message
+                "The file was written ({} appraisals, {} machine runs, {} answers left out), \
+                 but the export could not be recorded, so the next export will hold the same \
+                 appraisals again: {}",
+                pending.appraisals, pending.runs, pending.left_out, e.message
             ),
         )
     })?;
@@ -311,8 +331,8 @@ fn save_path<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<PathBu
     })
 }
 
-/// Always refuses with `InvalidInput`: phones get the share sheet in phase 4
-/// (design §2, a non-goal here).
+/// Always refuses with `InvalidInput`: phones get the share sheet in the
+/// main design's phase 4 (reviewers design §2, a non-goal here).
 #[cfg(not(desktop))]
 fn save_path<R: Runtime>(
     _app: &AppHandle<R>,

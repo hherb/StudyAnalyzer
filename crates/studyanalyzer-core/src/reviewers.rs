@@ -55,19 +55,20 @@ const REVIEWER_COLUMNS: &str =
 
 /// Reads a reviewer from a row of `reviewers`.
 fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
-    let current_text = r.get("consent_version")?.as_i64() == Some(i64::from(CONSENT_VERSION));
+    let consented_at = if r.get("consent_version")?.as_i64() == Some(i64::from(CONSENT_VERSION)) {
+        optional(r, "consented_at", text_of).map_err(StoreError::Corrupt)?
+    } else {
+        None
+    };
     Ok(Reviewer {
         id: r.get_i64("id")?,
         uuid: r.get_str("uuid")?.to_string(),
         name: r.get_str("name")?.to_string(),
         expertise: r.get_str("expertise")?.to_string(),
         created_at: r.get_str("created_at")?.to_string(),
-        consented_at: if current_text {
-            optional(r, "consented_at", text_of).map_err(StoreError::Corrupt)?
-        } else {
-            None
-        },
-        name_in_export: r.get_i64("name_in_export")? != 0,
+        // A tick given with an earlier text is no tick: it was not agreed with this one.
+        name_in_export: consented_at.is_some() && r.get_i64("name_in_export")? != 0,
+        consented_at,
     })
 }
 
@@ -356,7 +357,8 @@ pub(crate) mod tests {
 
     /// A reviewer has not consented until they do; giving it again changes
     /// the name tick, and withdrawing clears both. A consent to an earlier
-    /// text reads as none, and no such reviewer is `NotFound`.
+    /// text reads as none, its name tick too, and no such reviewer is
+    /// `NotFound`.
     #[test]
     fn consent_is_given_changed_and_withdrawn() {
         let mut c = open_memory_store().unwrap();
@@ -372,7 +374,7 @@ pub(crate) mod tests {
         assert_eq!(read(&mut c), (true, true));
         assert_eq!(reviewers(&mut c).unwrap()[0], reviewer(&mut c, a).unwrap());
         execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
-        assert_eq!(read(&mut c), (false, true));
+        assert_eq!(read(&mut c), (false, false));
         give_consent(&mut c, a, true).unwrap();
         withdraw_consent(&mut c, a).unwrap();
         assert_eq!(read(&mut c), (false, false));

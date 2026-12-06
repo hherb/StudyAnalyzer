@@ -2373,8 +2373,8 @@ pub(crate) mod tests {
         assert_eq!(row.get_i64("blind").unwrap(), 0);
     }
 
-    /// The runs stored before migration 19 each get a UUID in it, and every
-    /// run and appraisal made after it gets its own.
+    /// The runs and the appraisal stored before migration 19 each get a UUID
+    /// in it, and every run and appraisal made after it gets its own.
     #[test]
     fn appraisals_and_runs_have_uuids() {
         let mut c = bmlib::db::open_memory().unwrap();
@@ -2396,6 +2396,13 @@ pub(crate) mod tests {
             )
             .unwrap();
         }
+        execute(
+            &mut c,
+            "INSERT INTO evidence_appraisals (paper_id, canonical_id, blind, set_aside_at)
+             VALUES (?, ?, 1, datetime('now'))",
+            &[Value::from(p.as_str()), Value::from(cid)],
+        )
+        .unwrap();
         bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
         let me = me(&mut c);
         create_run(&mut c, &p, cid, "m", None).unwrap();
@@ -2409,7 +2416,7 @@ pub(crate) mod tests {
         .iter()
         .map(|r| r.get_str("uuid").unwrap().to_string())
         .collect();
-        assert_eq!(uuids.len(), 4);
+        assert_eq!(uuids.len(), 5);
         assert!(uuids.iter().all(|u| Uuid::parse_str(u).is_ok()));
     }
 

@@ -294,7 +294,8 @@ const SCHEMA_V17: [&str; 10] = [
 /// reviewer has a private `uuid` (never sent to the webview), a name kept as
 /// typed but trimmed, and `name_key`, its lower case, which must be unique.
 /// The consent columns (`consented_at`, `consent_version`, `name_in_export`)
-/// are for the export's consent (phase 4c); nothing writes them yet. An
+/// hold the export's consent, written by `reviewers::give_consent` and
+/// `withdraw_consent`. An
 /// appraisal belongs to a reviewer and records the expertise they declared
 /// when it started; one reviewer may have one open appraisal per paper. A
 /// run's first showing is kept per reviewer in `evidence_shown_marks`; the

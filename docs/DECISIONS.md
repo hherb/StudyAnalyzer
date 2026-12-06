@@ -468,6 +468,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   quote's wording is the span's slice of the record's canonical text. A
   preprint accession kept in `papers.pmid` is the file's `ppr`; an empty
   title is `null`; the text's SHA-256 is of `CanonicalText.text` as UTF-8.
+- **A version under other rules is sent as stored.** Its answers are not
+  checked against the pinned rules (bmlib's reader lists the record in
+  `rules_not_checked`); the app logs it and leaves nothing out.
 - **An answer the rules no longer have is left out, and said.** On a
   version stamped with the pinned algorithm version, an answer whose
   question bmlib does not have (or whose answer it does not allow) cannot
@@ -490,14 +493,20 @@ in flight and what is owed stays in `HANDOVER.md`.
   (Rust's save dialog; the webview never holds the path), writes and syncs
   it, and only then records the export. A cancelled dialog or a failed
   write records nothing; a record that fails after the write says the
-  file is written and will be sent again. With nothing to send no dialog
-  shows.
+  file is written, what it holds, and that it will be sent again. With
+  nothing to send no dialog shows. The write goes straight into the chosen
+  file (a sandboxed build is granted that file only); one opened but not
+  written whole is removed, and the error says so if that fails too.
+  `record_export` takes the reviewer from the `PendingExport`
+  (`reviewer_id`), so an export is never recorded for someone else.
 - **Consent** (`reviewers.rs`; migration 18's columns): valid when
   `consent_version` is `CONSENT_VERSION` and `consented_at` is set; the
   view gives `consented_at` only then, so a changed text asks again.
   `give_consent` stamps the time on every call, also for a change of the
   name tick: the file's `given_at` is when this text and this tick were
-  agreed. Withdrawing clears all three columns. The text is
+  agreed. `name_in_export` reads true only with a valid consent, so a tick
+  given with an earlier text is no tick. Withdrawing clears all three
+  columns. Open: whether a rename clears the tick (#179). The text is
   `config::CONSENT_TEXT`, the design's draft, for the maintainer to edit
   (bump `CONSENT_VERSION` with it).
 - **Who exports is the gate's reviewer** (`reviewers::appraising`): no

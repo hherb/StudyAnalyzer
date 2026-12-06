@@ -1,5 +1,6 @@
-// Who is appraising (design 2026-12-04, plan 4b): the labels of the reviewer prompt and the few pure
-// helpers over a `ReviewersView`. Rust decides everything about blinding per reviewer; this only names them.
+// Who is appraising, and their export (design 2026-12-04, plans 4b and 4c): the labels of the reviewer
+// prompt and of the export, its notices, and the few pure helpers over a `ReviewersView`. Rust decides
+// everything about blinding per reviewer and what an export holds; this only names them.
 import type { ExportOutcome, Reviewer, ReviewersView } from "./api";
 
 /** What each declared expertise is called, by the slug Rust stores. */
@@ -70,7 +71,7 @@ export function exportNotice(outcome: ExportOutcome): string | null {
       const held = `Exported ${counted(outcome.appraisals, "appraisal")} and ${counted(outcome.runs, "machine run")}.`;
       return outcome.left_out === 0
         ? held
-        : `${held} ${counted(outcome.left_out, "answer")} to questions the rules no longer have ` +
+        : `${held} ${counted(outcome.left_out, "answer")} the rules no longer allow ` +
             `${outcome.left_out === 1 ? "was" : "were"} left out of the file; ` +
             `${outcome.left_out === 1 ? "it stays" : "they stay"} in the app.`;
     }

@@ -15,8 +15,8 @@ adds the export record. The core maps stored rows onto bmlib's
 holds and what changed since their last one by a digest of each record
 (`appraisal_export.rs`), and bmlib's writer makes the bytes. One command
 shows the save dialog in Rust, writes the file and only then records the
-export. Consent is two columns migration 18 already has, written by two
-commands; Settings shows it under *Reviewers*.
+export. Consent is three columns migration 18 already has, written by
+two commands; Settings shows it under *Reviewers*.
 
 **Tech Stack:** Rust 2021, Tauri 2 (`tauri-plugin-dialog`, already in),
 bmlib re-pinned to `16b645c2` (PR #827's merge), Svelte 5, TypeScript,
@@ -160,9 +160,10 @@ differ, the manual holds.
 Every name bmlib's enums do not have (a level, a judgement, an answer, an
 expertise) is `Corrupt`, naming the record. A mark's and a quote's `text`
 is the span's slice of the record's canonical text, by code points.
-`ReaderDomain`s are the union of a version's answer and domain rows, D1
-first, then D2–D5 by outcome. A measurement's passages keep their roles
-(`named`, `result`, `second_look`), an analysis's `planned` and `reported`.
+`ReaderDomain`s are the union of a version's answer and domain rows, by
+domain (D1–D5) and within a domain by outcome. A measurement's passages
+keep their roles (`named`, `result`, `second_look`), an analysis's
+`planned` and `reported`.
 
 - [ ] Tests (a stored appraisal and runs made through the stores, as
   `evidence_view`'s tests make them): `an_appraisal_maps_whole` (times,
@@ -281,5 +282,15 @@ independent review of the whole branch at the end. What moved:
   reviewer changed while it ran. Left as it is: `write_whole` writes
   straight into the chosen file, since a sandboxed build is granted that
   file only, not a temporary one beside it.
+- **From the final check** (no blocker): a file opened but not written
+  whole is removed; the *written but not recorded* error says what the
+  file holds; `PendingExport` carries its `reviewer_id` and
+  `record_export` takes no other; `name_in_export` reads true only with a
+  valid consent; a version under other rules and a refused file's records
+  are logged. Tests added: the migration over a stored appraisal, a
+  version under other rules, an answer the rules do not allow, wording by
+  code points, every expertise level, the latest copy sent, and the
+  export outcomes' tags. Left for the maintainer: whether a rename clears
+  the name tick (#179).
 - **Not done here:** CLAUDE.md needed no change; the design pointers in
   TAB §1, EW §11 and APP §2 were already there.

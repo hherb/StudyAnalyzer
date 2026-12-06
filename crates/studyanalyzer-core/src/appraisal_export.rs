@@ -1,7 +1,7 @@
 //! A reviewer's export of their appraisals (design 2026-12-04, §7): what it
 //! holds, what changed since their last one, and the record of each export.
 //! The records are made by [`crate::export_map`] and the bytes by bmlib's
-//! writer; nothing here builds JSON or touches a file.
+//! writer; nothing here builds the file's JSON or touches a file.
 //!
 //! An export holds, of one reviewer: every appraisal they confirmed; every
 //! run paired with one of those that is revealed (so nobody reads the
@@ -47,6 +47,8 @@ pub struct ExportedRecord {
 /// record once they are on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingExport {
+    /// The reviewer whose export it is.
+    pub reviewer_id: i64,
     /// The file, as bmlib's writer made it.
     pub bytes: Vec<u8>,
     /// The export's own UUID.
@@ -61,8 +63,8 @@ pub struct PendingExport {
     pub appraisals: usize,
     /// How many machine runs it holds.
     pub runs: usize,
-    /// How many answers were left out because the rules no longer have their
-    /// question ([`crate::export_map::appraisal_record`]).
+    /// How many answers were left out because the rules no longer allow them
+    /// ([`crate::export_map::appraisal_record`]).
     pub left_out: usize,
 }
 
@@ -124,7 +126,7 @@ fn ids(db: &mut dyn Db, sql: &str, reviewer: i64, binds: usize) -> Result<Vec<i6
         .collect()
 }
 
-/// Builds reviewer `reviewer`'s export, read in one transaction: with
+/// Builds reviewer `reviewer_id`'s export, read in one transaction: with
 /// `full` every record the module's rules give them, otherwise those that
 /// are new or changed since their last recorded export. Nothing is recorded
 /// here ([`record_export`], once the file is written).
@@ -245,7 +247,15 @@ pub fn build_export(db: &mut dyn Db, reviewer_id: i64, full: bool) -> Result<Bui
             machine_runs: runs,
         };
         let bytes = file::write_appraisal_file(&export).map_err(|e| {
-            log::error!("an export by reviewer {reviewer_id} could not be written: {e}");
+            // The writer names a record by its place in the file: these are in that order.
+            let held: Vec<String> = records
+                .iter()
+                .map(|r| format!("{} {}", r.record, r.uuid))
+                .collect();
+            log::error!(
+                "an export by reviewer {reviewer_id} could not be written: {e} (it held: {})",
+                held.join(", ")
+            );
             StoreError::Corrupt(format!(
                 "The appraisals could not be written as an appraisal file: {e}"
             ))
@@ -255,6 +265,7 @@ pub fn build_export(db: &mut dyn Db, reviewer_id: i64, full: bool) -> Result<Bui
              {left_out} answers left out (full: {full})"
         );
         Ok(Built::File(PendingExport {
+            reviewer_id,
             bytes,
             uuid,
             full,
@@ -267,15 +278,12 @@ pub fn build_export(db: &mut dyn Db, reviewer_id: i64, full: bool) -> Result<Bui
     })
 }
 
-/// Records that reviewer `reviewer`'s `export` was written: the export and
-/// the digest of every record in it, in one transaction, so their next
-/// incremental export holds only what changed since. Call it only once the
-/// file is written and closed.
-pub fn record_export(
-    db: &mut dyn Db,
-    reviewer_id: i64,
-    export: &PendingExport,
-) -> Result<(), StoreError> {
+/// Records that `export` was written, for the reviewer it was built for:
+/// the export and the digest of every record in it, in one transaction, so
+/// their next incremental export holds only what changed since. Call it only
+/// once the file is written and closed.
+pub fn record_export(db: &mut dyn Db, export: &PendingExport) -> Result<(), StoreError> {
+    let reviewer_id = export.reviewer_id;
     transaction_with(db, |tx| {
         execute(
             tx,
@@ -450,7 +458,7 @@ pub(crate) mod tests {
         // Not recorded (the write failed, or the dialog was cancelled).
         let (again, _) = read(build_export(&mut c, who, false).unwrap());
         assert_eq!(again.records, first.records);
-        record_export(&mut c, who, &first).unwrap();
+        record_export(&mut c, &first).unwrap();
         assert_eq!(
             build_export(&mut c, who, false).unwrap(),
             Built::Nothing {
@@ -463,7 +471,7 @@ pub(crate) mod tests {
         assert_eq!(f.appraisals[0].versions.len(), 2);
         assert_eq!(second.records[0].uuid, first.records[0].uuid);
         assert_ne!(second.records[0].digest, first.records[0].digest);
-        record_export(&mut c, who, &second).unwrap();
+        record_export(&mut c, &second).unwrap();
         assert!(matches!(
             build_export(&mut c, who, false).unwrap(),
             Built::Nothing { last: Some(_) }
@@ -471,6 +479,26 @@ pub(crate) mod tests {
         let (full, f) = read(build_export(&mut c, who, true).unwrap());
         assert_eq!((full.appraisals, full.runs, full.full), (1, 2, true));
         assert_eq!(f.export.kind, file::ExportKind::Full);
+    }
+
+    /// A record is sent again when it differs from the copy last sent, also
+    /// when it is back in a form an earlier export held.
+    #[test]
+    fn the_latest_copy_sent_is_what_a_record_is_compared_with() {
+        let mut c = open_memory_store().unwrap();
+        let (who, aid, _) = exportable(&mut c);
+        for text in ["One.", "Two."] {
+            note(&mut c, aid, text);
+            let (sent, _) = read(build_export(&mut c, who, false).unwrap());
+            record_export(&mut c, &sent).unwrap();
+        }
+        note(&mut c, aid, "One.");
+        let (back, f) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!((back.appraisals, back.runs), (1, 0));
+        assert_eq!(
+            f.appraisals[0].versions[1].domains[0].note.as_deref(),
+            Some("One.")
+        );
     }
 
     /// Another reviewer's export holds nothing of the first's, and the
@@ -481,7 +509,7 @@ pub(crate) mod tests {
         let mut c = open_memory_store().unwrap();
         let (who, _, shown) = exportable(&mut c);
         let (first, _) = read(build_export(&mut c, who, false).unwrap());
-        record_export(&mut c, who, &first).unwrap();
+        record_export(&mut c, &first).unwrap();
         let other = add_reviewer(&mut c, "Bo", "specialist").unwrap();
         give_consent(&mut c, other, false).unwrap();
         assert_eq!(

@@ -186,7 +186,7 @@ fn reader_ladder(what: &str, o: &ReaderOverall) -> Result<Option<file::LadderRec
 
 /// Version `v` of appraisal `a` as the file's, and how many of its answers
 /// were left out. Its domains are every (domain, outcome) an answer or a
-/// domain row names, D1 first, then D2–D5 by outcome.
+/// domain row names, by domain (D1–D5) and within a domain by outcome.
 ///
 /// On a version under the pinned bmlib's rules, an answer to a question
 /// those rules do not have, or one they do not allow, is left out and
@@ -198,6 +198,13 @@ fn version_record(
 ) -> Result<(file::AppraisalVersion, usize), StoreError> {
     let what = format!("appraisal {} version {}", a.id, v.number);
     let checked = v.algorithm_version == ROB2_ALGORITHM_VERSION;
+    if !checked {
+        log::info!(
+            "{what}: under rules {}, not the pinned {ROB2_ALGORITHM_VERSION}: its answers are \
+             exported as stored, not checked against the rules",
+            v.algorithm_version
+        );
+    }
     let keys: BTreeSet<(&str, Option<usize>)> = v
         .answers
         .iter()
@@ -223,7 +230,7 @@ fn version_record(
             if !fits {
                 log::warn!(
                     "{what}: the answer to {question} is not in the exported file: the rules no \
-                     longer have it"
+                     longer allow it"
                 );
                 left_out += 1;
                 continue;
@@ -733,11 +740,11 @@ pub(crate) mod tests {
     /// A file holding `appraisals` and `runs` and nothing else of note,
     /// written by bmlib and read back: the mapping is whole only if bmlib's
     /// writer, which runs the reader's checks, takes the records, and the
-    /// reader gives back the same ones under rules it knows.
-    pub(crate) fn written(
+    /// reader gives back the same ones.
+    fn read_back(
         appraisals: Vec<file::Appraisal>,
         runs: Vec<file::MachineRun>,
-    ) -> file::AppraisalFile {
+    ) -> file::AppraisalFileRead {
         let at = "2026-12-06T00:00:00Z".to_string();
         let f = file::AppraisalFile {
             format: file::FORMAT.into(),
@@ -767,9 +774,46 @@ pub(crate) mod tests {
         };
         let bytes = file::write_appraisal_file(&f).unwrap();
         let read = file::read_appraisal_file(&bytes).unwrap();
-        assert_eq!(read.rules_not_checked, Vec::<String>::new());
         assert_eq!(read.file, f);
-        f
+        read
+    }
+
+    /// [`read_back`]'s file, every record of it under rules bmlib knows.
+    pub(crate) fn written(
+        appraisals: Vec<file::Appraisal>,
+        runs: Vec<file::MachineRun>,
+    ) -> file::AppraisalFile {
+        let read = read_back(appraisals, runs);
+        assert_eq!(read.rules_not_checked, Vec::<String>::new());
+        read.file
+    }
+
+    /// Every expertise a reviewer can declare is one the file has.
+    #[test]
+    fn every_expertise_level_maps() {
+        for slug in crate::config::EXPERTISE_LEVELS {
+            expertise_of("a reviewer", slug).unwrap();
+        }
+        assert!(matches!(
+            expertise_of("a reviewer", "professor"),
+            Err(StoreError::Corrupt(_))
+        ));
+    }
+
+    /// A span counts code points, not bytes: the wording after non-ASCII
+    /// text is the span's own.
+    #[test]
+    fn wording_is_by_code_points() {
+        let text =
+            bmlib::fulltext::canonical::canonical_from_plain_text("β ≥ 5 µg. Para one.", "T");
+        let bytes = text.text.find("Para one.").unwrap();
+        let start = text.text[..bytes].chars().count();
+        assert_ne!(start, bytes);
+        assert_eq!(wording(&text, start, start + 9, "x").unwrap(), "Para one.");
+        assert!(matches!(
+            wording(&text, start, start + 99, "x"),
+            Err(StoreError::Corrupt(_))
+        ));
     }
 
     /// A confirmed appraisal answered low, with a mark, a tick, an override
@@ -854,7 +898,7 @@ pub(crate) mod tests {
             ]
         );
         let first = &a.versions[0];
-        // D1, then D2–D5 of each outcome.
+        // D1, then each of D2–D5 for both outcomes.
         assert_eq!(first.domains.len(), 9);
         let d1 = &first.domains[0];
         assert_eq!(
@@ -890,22 +934,24 @@ pub(crate) mod tests {
         written(vec![a], vec![]);
     }
 
-    /// An answer whose question the pinned rules do not have, on a version
-    /// stamped with those rules, is left out and counted; the rest still
+    /// An answer whose question the pinned rules do not have, and one they
+    /// do not allow (3.2 has no NI; one for each outcome), on a version
+    /// stamped with those rules, are left out and counted; the rest still
     /// writes. Before its reveal the appraisal names no compared run.
     #[test]
     fn a_dropped_question_is_left_out_and_counted() {
         let mut c = open_memory_store().unwrap();
         let (_, aid, _) = confirmed(&mut c);
         answer_low(&mut c, aid, 2);
-        execute(
-            &mut c,
+        for sql in [
             "UPDATE evidence_appraisal_answers SET question_id = '1.9' WHERE question_id = '1.3'",
-            &[],
-        )
-        .unwrap();
+            "UPDATE evidence_appraisal_answers SET question_id = '3.2', answer = 'NI'
+             WHERE question_id = '3.1'",
+        ] {
+            execute(&mut c, sql, &[]).unwrap();
+        }
         let (a, left_out) = appraisal_record(&mut c, aid).unwrap();
-        assert_eq!(left_out, 1);
+        assert_eq!(left_out, 3);
         let d1 = &a.versions[0].domains[0];
         assert_eq!(
             d1.answers
@@ -916,6 +962,30 @@ pub(crate) mod tests {
         );
         assert_eq!((a.paired_runs.len(), &a.compared_run), (1, &None));
         written(vec![a], vec![]);
+    }
+
+    /// A version under rules other than the pinned ones keeps every answer,
+    /// one to a question the pinned rules do not have too: nothing is left
+    /// out, bmlib writes it, and its reader says the rules were not checked.
+    #[test]
+    fn a_version_under_other_rules_keeps_its_answers() {
+        let mut c = open_memory_store().unwrap();
+        let (_, aid, _) = confirmed(&mut c);
+        answer_low(&mut c, aid, 2);
+        for sql in [
+            "UPDATE evidence_appraisal_versions SET algorithm_version = 'older'",
+            "UPDATE evidence_appraisal_answers SET question_id = '1.9' WHERE question_id = '1.3'",
+        ] {
+            execute(&mut c, sql, &[]).unwrap();
+        }
+        let (a, left_out) = appraisal_record(&mut c, aid).unwrap();
+        assert_eq!(left_out, 0);
+        assert!(a.versions[0].domains[0]
+            .answers
+            .iter()
+            .any(|x| x.question == "1.9"));
+        let uuid = a.uuid.clone();
+        assert_eq!(read_back(vec![a], vec![]).rules_not_checked, vec![uuid]);
     }
 
     /// Saves every pending step of `run`, D5 of the first outcome with a
