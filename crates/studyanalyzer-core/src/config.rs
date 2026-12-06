@@ -457,7 +457,8 @@ app.";
 pub const CONSENT_FIRST: &str = "Agree to the consent text before exporting.";
 
 /// What the suggested name of an exported file starts with; the export's
-/// date and [`EXPORT_FILE_EXTENSION`] follow. Never the reviewer's name.
+/// date and time (`YYYY-MM-DDTHHMMSSZ`) and [`EXPORT_FILE_EXTENSION`]
+/// follow. Never the reviewer's name.
 pub const EXPORT_FILE_PREFIX: &str = "studyanalyzer-appraisals-";
 
 /// The extension of an exported appraisal file (plain JSON).

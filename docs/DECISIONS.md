@@ -496,7 +496,10 @@ in flight and what is owed stays in `HANDOVER.md`.
   file is written, what it holds, and that it will be sent again. With
   nothing to send no dialog shows. The write goes straight into the chosen
   file (a sandboxed build is granted that file only); one opened but not
-  written whole is removed, and the error says so if that fails too.
+  written whole is removed, and the error says so if that fails too; one
+  that replaced an earlier file says that file is gone. The suggested
+  name carries the time (`YYYY-MM-DDTHHMMSSZ`), so a second export that
+  day does not offer to replace the first's file.
   `record_export` takes the reviewer from the `PendingExport`
   (`reviewer_id`), so an export is never recorded for someone else.
 - **Consent** (`reviewers.rs`; migration 18's columns): valid when

@@ -67,8 +67,8 @@ describe("appraisingNow", () => {
 });
 
 describe("exportNotice", () => {
-  test("says nothing when the dialog was closed", () => {
-    expect(exportNotice({ status: "cancelled" })).toBeNull();
+  test("says a closed dialog wrote nothing", () => {
+    expect(exportNotice({ status: "cancelled" })).toBe("Export cancelled: nothing was written.");
   });
 
   test("names the last export's day, or that there is nothing yet", () => {

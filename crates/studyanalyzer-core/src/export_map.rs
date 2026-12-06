@@ -1140,9 +1140,8 @@ pub(crate) mod tests {
         written(vec![], vec![r]);
     }
 
-    /// A paper with no identifier has only its text's reference and title; a
-    /// preprint accession kept as the PMID is the file's `ppr`; an empty
-    /// title is none.
+    /// A paper with no identifier and an empty title has only its text's
+    /// reference; a preprint accession kept as the PMID is the file's `ppr`.
     #[test]
     fn a_paper_is_named_by_what_it_has() {
         let mut c = open_memory_store().unwrap();
@@ -1163,7 +1162,7 @@ pub(crate) mod tests {
             (r.pmid, r.ppr, r.doi, r.pmc_id, r.title),
             (None, None, None, None, None)
         );
-        // A run on it still writes: the text's SHA-256 lines it up.
+        // A run on the PPR paper writes: its paper reference passes bmlib's checks.
         let run = create_run(&mut c, &with_ppr, cid, "m", None).unwrap();
         written(vec![], vec![run_record(&mut c, run).unwrap()]);
     }

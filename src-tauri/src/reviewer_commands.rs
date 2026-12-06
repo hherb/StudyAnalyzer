@@ -231,13 +231,27 @@ pub enum ExportOutcome {
 /// dialog asked the reader) and waits until they are on disk. A file that
 /// was opened but not written whole is removed, so that no cut-off file is
 /// left to be sent; if that fails too, the error says the file is there. A
-/// file that could not be opened is left as it was.
+/// file it replaced is gone by then, and the error says so. A file that
+/// could not be opened is left as it was.
 fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let replaced = path.exists();
     let mut file = File::create(path)?;
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     let Err(e) = written else {
         return Ok(());
+    };
+    let e = if replaced {
+        log::error!("an export's failed write replaced an earlier file at its place");
+        std::io::Error::new(
+            e.kind(),
+            format!(
+                "{e}; the file it replaced is gone too: if that one was not sent yet, \
+                 use Export all"
+            ),
+        )
+    } else {
+        e
     };
     match std::fs::remove_file(path) {
         Ok(()) => Err(e),
@@ -272,16 +286,14 @@ fn export_with(
         Built::Nothing { last } => return Ok(ExportOutcome::NothingNew { last }),
         Built::File(pending) => pending,
     };
-    // The date part of `YYYY-MM-DDTHH:MM:SSZ`.
-    let date = pending
-        .exported_at
-        .get(..10)
-        .unwrap_or(&pending.exported_at);
+    // `YYYY-MM-DDTHHMMSSZ`: the time keeps a second export that day from
+    // suggesting the first one's name; colons are not allowed in Windows names.
+    let stamp = pending.exported_at.replace(':', "");
     let Some(path) = save(&format!(
-        "{EXPORT_FILE_PREFIX}{date}.{EXPORT_FILE_EXTENSION}"
+        "{EXPORT_FILE_PREFIX}{stamp}.{EXPORT_FILE_EXTENSION}"
     ))?
     else {
-        log::info!("an export by reviewer {who} was cancelled at the save dialog");
+        log::info!("an export by reviewer {who} got no place from the save dialog (cancelled, or it could not open)");
         return Ok(ExportOutcome::Cancelled);
     };
     write_whole(&path, &pending.bytes).map_err(|e| {
@@ -526,7 +538,7 @@ mod tests {
         panic!("the save dialog was shown");
     }
 
-    /// An export is written under the suggested name (the date, never the
+    /// An export is written under the suggested name (date and time, never the
     /// reviewer), bmlib reads it, and it is recorded: the next one has
     /// nothing new and shows no dialog, while *Export all* writes again.
     #[test]
@@ -536,7 +548,8 @@ mod tests {
         let mut written = None;
         let outcome = export_with(&s, false, |name| {
             assert!(name.starts_with("studyanalyzer-appraisals-20"), "{name}");
-            assert!(name.ends_with(".json") && !name.contains("Ada"), "{name}");
+            assert!(name.ends_with("Z.json") && !name.contains(':'), "{name}");
+            assert!(!name.contains("Ada"), "{name}");
             written = Some(dir.join(name));
             Ok(written.clone())
         })

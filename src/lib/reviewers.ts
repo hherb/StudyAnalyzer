@@ -58,11 +58,11 @@ function counted(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-/** What the reader is told an export came to; null when they closed the dialog (they know). */
-export function exportNotice(outcome: ExportOutcome): string | null {
+/** What the reader is told an export came to. A closed dialog says so too: on Linux one that never opened looks the same. */
+export function exportNotice(outcome: ExportOutcome): string {
   switch (outcome.status) {
     case "cancelled":
-      return null;
+      return "Export cancelled: nothing was written.";
     case "nothing_new":
       return outcome.last === null
         ? "Nothing to export yet."

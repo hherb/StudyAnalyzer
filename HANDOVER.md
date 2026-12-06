@@ -108,7 +108,7 @@ while building* / *As built*.
   holds and what changed since their last one; `reviewer_commands.rs` has
   `give_consent`, `withdraw_consent` and `export_appraisals` (the save
   dialog and the write are Rust's); Settings → *Reviewers* has
-  `ReviewerExport.svelte`. Tests at head: core 817 passed and 1 ignored,
+  `ReviewerExport.svelte`. Tests at head: core 819 passed and 1 ignored,
   src-tauri 111, vitest 292.
 
 ## Calls later work builds on
@@ -164,16 +164,16 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] *Export my appraisals* first shows the consent text, the name tick
     (off) and *I agree* / *Not now*; *Not now* exports nothing;
   - [ ] *I agree* opens the save dialog with
-    `studyanalyzer-appraisals-‹date›.json` suggested; the file holds the
-    appraisal, its paired run and the shown run, no `name`, and no paper
-    text beyond the quotes (bmlib's Python `read_appraisal_file`, on
+    `studyanalyzer-appraisals-‹date›T‹time›Z.json` suggested; the file
+    holds the appraisal, its paired run and the shown run, no `name`, and
+    no paper text beyond the quotes (bmlib's Python `read_appraisal_file`, on
     bmlib main, reads it);
   - [ ] again at once: *Nothing new since your last export (‹date›)*, no
     dialog; change an answer or note, export: that appraisal alone;
     *Export all*: everything;
-  - [ ] *Cancel* in the dialog: no notice, and the next export still
-    holds the records; a read-only folder: the error says nothing was
-    recorded;
+  - [ ] *Cancel* in the dialog: *Export cancelled: nothing was written.*,
+    and the next export still holds the records; a read-only folder: the
+    error says nothing was recorded;
   - [ ] tick *My display name may be included*: *Export all* (or the next
     export with a changed record) has `name`; *Withdraw consent*: the
     next export asks again;

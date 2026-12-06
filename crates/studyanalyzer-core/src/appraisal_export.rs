@@ -71,10 +71,11 @@ pub struct PendingExport {
 /// What [`build_export`] came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Built {
-    /// There is nothing to send; `last` is when the reviewer's last export
-    /// was recorded, `None` when they have none.
+    /// There is nothing to send; `last` is the `exported_at` (the time it
+    /// was built) of the reviewer's latest recorded export, `None` when they
+    /// have none.
     Nothing {
-        /// The last recorded export's time (`YYYY-MM-DDTHH:MM:SSZ`).
+        /// The latest recorded export's `exported_at` (`YYYY-MM-DDTHH:MM:SSZ`).
         last: Option<String>,
     },
     /// A file to write, then to record with [`record_export`].
@@ -481,6 +482,51 @@ pub(crate) mod tests {
         assert_eq!(f.export.kind, file::ExportKind::Full);
     }
 
+    /// An appraisal exported before its reveal is sent again once revealed,
+    /// with its paired run; after a re-pairing it goes once more with the new
+    /// run, which it names as compared (the run compare shows), and the old
+    /// run, unchanged, stays out.
+    #[test]
+    fn a_reveal_and_a_re_pairing_are_sent_on() {
+        let mut c = open_memory_store().unwrap();
+        let (_, _, aid, _) = proposed(&mut c);
+        let who = me(&mut c);
+        give_consent(&mut c, who, false).unwrap();
+        crate::appraisal_store::confirm(&mut c, aid, &crate::appraisal_store::tests::input(2))
+            .unwrap();
+        let (blind, _) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!((blind.appraisals, blind.runs), (1, 0));
+        record_export(&mut c, &blind).unwrap();
+        answer_low(&mut c, aid, 2);
+        save(&mut c, aid).unwrap();
+        let (shown, f) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!((shown.appraisals, shown.runs), (1, 1));
+        let old = f.machine_runs[0].uuid.clone();
+        assert_eq!(
+            f.machine_runs[0].appraisal.as_ref(),
+            Some(&f.appraisals[0].uuid)
+        );
+        assert_eq!(f.appraisals[0].compared_run.as_ref(), Some(&old));
+        record_export(&mut c, &shown).unwrap();
+        let new = crate::evidence_store::create_repaired_run(&mut c, aid, "m").unwrap();
+        assert_eq!(
+            crate::evidence_store::latest_paired_run(&mut c, aid).unwrap(),
+            Some(new)
+        );
+        let new_uuid: String = c
+            .query_row("SELECT uuid FROM evidence_runs WHERE id = ?1", [new], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let (again, f) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!((again.appraisals, again.runs), (1, 1));
+        assert_eq!(f.machine_runs[0].uuid.as_str(), new_uuid);
+        let a = &f.appraisals[0];
+        let paired: Vec<&str> = a.paired_runs.iter().map(|u| u.as_str()).collect();
+        assert_eq!(paired, [old.as_str(), new_uuid.as_str()]);
+        assert_eq!(a.compared_run.as_deref(), Some(new_uuid.as_str()));
+    }
+
     /// A record is sent again when it differs from the copy last sent, also
     /// when it is back in a form an earlier export held.
     #[test]
@@ -535,6 +581,25 @@ pub(crate) mod tests {
         let (_, f) = read(build_export(&mut c, who, false).unwrap());
         assert_eq!(f.reviewer.name.as_deref(), Some("Ada"));
         assert!(f.reviewer.consent.name_included);
+    }
+
+    /// A consent to an earlier consent text no longer exports, nor sends
+    /// the name its tick allowed, until the reviewer agrees to this one.
+    #[test]
+    fn a_consent_to_an_earlier_text_asks_again() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        give_consent(&mut c, who, true).unwrap();
+        execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
+        for full in [false, true] {
+            match build_export(&mut c, who, full) {
+                Err(StoreError::Invalid(m)) => assert_eq!(m, CONSENT_FIRST),
+                other => panic!("{other:?}"),
+            }
+        }
+        give_consent(&mut c, who, true).unwrap();
+        let (_, f) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!(f.reviewer.name.as_deref(), Some("Ada"));
     }
 
     /// Without a consent to the current text nothing is built, with words

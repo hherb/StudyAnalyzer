@@ -39,8 +39,9 @@ differ, the manual holds.
   failed write records nothing and says why (design §7).
 - Nothing is cut or dropped without a visible note (house rule 6).
 - A paired run of an unrevealed appraisal never reaches the file (design §7).
-- The suggested name is `studyanalyzer-appraisals-YYYY-MM-DD.json`, never
-  the reviewer's name (design §7).
+- The suggested name is `studyanalyzer-appraisals-YYYY-MM-DDTHHMMSSZ.json`
+  (date and time, so a second export that day does not suggest the first's
+  name), never the reviewer's name (design §7).
 - Consent text version 1, the design §5 draft verbatim.
 
 ## Decisions this plan makes (design §10, and what it left open)
@@ -86,13 +87,15 @@ differ, the manual holds.
   without choosing themselves first. No command takes a reviewer id.
 - **Nothing to send:** *Nothing new since your last export (date)*, or
   *Nothing to export yet* when there was none; no dialog (design §7). A
-  full export with nothing at all says the second.
+  full export with nothing at all says the same, by whether an export was
+  ever recorded.
 - **Phones:** the export is refused in words (`cfg(not(desktop))`), as
   the library's folder picker is (design §2, non-goal).
 
 ## Review Focus
 
-- A paper with no identifier (pasted text): its `paper` holds only `text`.
+- A paper with no identifier (pasted text): its `paper` holds only `text`,
+  and `title` when it is not empty.
 - A reviewer's pre-4b appraisal (`expertise_at_start` NULL): `null`, never
   guessed.
 - A write that fails (a folder that went away): nothing recorded, the next
@@ -263,6 +266,14 @@ independent review of the whole branch at the end. What moved:
   `a_paper_is_named_by_what_it_has`, with `what_the_file_cannot_hold_is_refused`
   added; Task 4 adds `a_record_the_file_cannot_hold_stops_the_export`; Task
   5's cancelled dialog and failed write are `an_export_not_written_records_nothing`.
+  Other planned names live in wider tests: Task 4's
+  `an_unconfirmed_appraisal_is_not_exported` in
+  `an_unrevealed_appraisal_goes_without_its_run`, and
+  `an_export_not_recorded_is_sent_again` and
+  `a_full_export_holds_everything_again` in
+  `an_incremental_export_holds_only_what_changed`; Task 5's
+  `nothing_new_shows_no_dialog` in `an_export_is_written_and_recorded` and
+  `an_export_needs_consent_and_a_chosen_reviewer`.
 - **`export_map::tests::written`** writes each mapped record through
   bmlib's writer and reads it back equal, so the mapping is checked against
   the format in every test, not only in `appraisal_export`'s.
@@ -292,5 +303,15 @@ independent review of the whole branch at the end. What moved:
   code points, every expertise level, the latest copy sent, and the
   export outcomes' tags. Left for the maintainer: whether a rename clears
   the name tick (#179).
+- **From `/finalcheck`** (no blocker): the suggested name carries the
+  time too (`YYYY-MM-DDTHHMMSSZ`), so a second export that day does not
+  offer to replace the first's file, whose records are already recorded as
+  sent; a failed write over an earlier file says that file is gone; a
+  closed save dialog says *Export cancelled: nothing was written.* (on
+  Linux a dialog that never opened looks the same). Tests added: a reveal
+  and a re-pairing sent on, with the compared run the latest
+  (`a_reveal_and_a_re_pairing_are_sent_on`), and Task 2's
+  `a_consent_to_an_earlier_text_asks_again`, at the export. Left as an issue: the wording for a consent to an
+  earlier text.
 - **Not done here:** CLAUDE.md needed no change; the design pointers in
   TAB §1, EW §11 and APP §2 were already there.
