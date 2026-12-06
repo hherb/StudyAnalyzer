@@ -254,4 +254,24 @@ button first shows the text, the tick (off) and *I agree* / *Not now*.
 
 ## Changed while building
 
-(filled in as built)
+Built natively in one session on `feat/evidence-export`, with one
+independent review of the whole branch at the end. What moved:
+
+- **Tests are fewer and wider** than the task lists name. Task 1's two are
+  one (`appraisals_and_runs_have_uuids`); Task 3's paper tests are
+  `a_paper_is_named_by_what_it_has`, with `what_the_file_cannot_hold_is_refused`
+  added; Task 4 adds `a_record_the_file_cannot_hold_stops_the_export`; Task
+  5's cancelled dialog and failed write are `an_export_not_written_records_nothing`.
+- **`export_map::tests::written`** writes each mapped record through
+  bmlib's writer and reads it back equal, so the mapping is checked against
+  the format in every test, not only in `appraisal_export`'s.
+- **An answer the rules do not allow** is left out with one whose question
+  they do not have (the writer refuses both).
+- **`PendingExport` derives `Eq`**, and `Built::Nothing.last` is the
+  reviewer's latest `exported_at`.
+- **The contract fixture** has `export_nothing_new`, `export_cancelled` and
+  `export_written` (three keys: a JSON list reads as a union in TypeScript).
+- **`ReviewerExport.svelte`** closes the consent prompt and drops the last
+  notice when the reviewer appraising changes.
+- **Not done here:** CLAUDE.md needed no change; the design pointers in
+  TAB §1, EW §11 and APP §2 were already there.

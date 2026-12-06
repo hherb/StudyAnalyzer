@@ -448,6 +448,68 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **Awaiting the maintainer's sign-off:** *Switching waits for a run*, and
   the *listed* rule, both against the design's letter.
 
+## Evidence weight export (plan `2026-12-06-evidence-tab-4c-export.md`)
+
+- **The file is bmlib's.** Every export goes through bmlib's
+  `write_appraisal_file` (pin `16b645c2`, bmlib PR #827), which runs the
+  reader's checks; the app builds bmlib's types and no JSON. What the
+  writer refuses stops the export with its message and nothing is written:
+  a file is whole or not made. The format is bmlib's
+  `docs/manual/appraisal_file.md`.
+- **UUIDs** (migration 19): `evidence_appraisals.uuid` and
+  `evidence_runs.uuid`, made by `start_appraisal` and `insert_run`, and
+  once by the migration for the rows stored before it. The column is
+  nullable with a unique index; a row without one is `Corrupt` at export.
+- **Records come from the rows** (`export_map.rs`): an appraisal from
+  `appraisal_rows::appraisal`, a run from `evidence_store::run` and each
+  done step's own reader, never from bmlib's `EvidenceWeight` JSON. A
+  step that is not done carries no result (the format's rule), so a failed
+  escalation's kept row is not sent; its `failure` is. A mark's and a
+  quote's wording is the span's slice of the record's canonical text. A
+  preprint accession kept in `papers.pmid` is the file's `ppr`; an empty
+  title is `null`; the text's SHA-256 is of `CanonicalText.text` as UTF-8.
+- **An answer the rules no longer have is left out, and said.** On a
+  version stamped with the pinned algorithm version, an answer whose
+  question bmlib does not have (or whose answer it does not allow) cannot
+  be in the file; `refresh_editable` can leave one after a re-pin. It is
+  left out, logged, counted (`left_out`) and named in the export's notice;
+  it stays in the database.
+- **What an export holds** (`appraisal_export.rs`): the reviewer's
+  appraisals with `confirmed_at`; the runs paired with those that are
+  revealed; the unpaired runs they have a shown mark on. `paired_runs`
+  names every paired run, sent or not; `compared_run` is the latest once
+  the appraisal is revealed, else `null`.
+- **Incremental by digest.** A record's digest is the SHA-256 of its bmlib
+  type as JSON. `evidence_exports` and `evidence_export_records` keep each
+  export's records and digests per reviewer; the next incremental export
+  holds the records that are new or whose digest differs from the latest
+  recorded one. A re-pin that changes bmlib's form resends records (a
+  later copy replaces an earlier one). *Export all* holds everything and
+  records it too.
+- **Recorded after the write.** `export_with` builds the file, asks where
+  (Rust's save dialog; the webview never holds the path), writes and syncs
+  it, and only then records the export. A cancelled dialog or a failed
+  write records nothing; a record that fails after the write says the
+  file is written and will be sent again. With nothing to send no dialog
+  shows.
+- **Consent** (`reviewers.rs`; migration 18's columns): valid when
+  `consent_version` is `CONSENT_VERSION` and `consented_at` is set; the
+  view gives `consented_at` only then, so a changed text asks again.
+  `give_consent` stamps the time on every call, also for a change of the
+  name tick: the file's `given_at` is when this text and this tick were
+  agreed. Withdrawing clears all three columns. The text is
+  `config::CONSENT_TEXT`, the design's draft, for the maintainer to edit
+  (bump `CONSENT_VERSION` with it).
+- **Who exports is the gate's reviewer** (`reviewers::appraising`): no
+  export or consent command takes a reviewer id, and all three are refused
+  while the tab would ask who is appraising. Settings then shows a line
+  saying to choose.
+- **The producer's bmlib version is the pin's git revision**, read from
+  the root `Cargo.toml` (`config::bmlib_rev`), as a pinned bmlib has no
+  release of its own.
+- **Phones** refuse the export in words (`cfg(not(desktop))`); the share
+  sheet is the main design's phase 4.
+
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 
 - **The format** is `docs/handoff-format.md`, pinned by
