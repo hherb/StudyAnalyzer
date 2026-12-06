@@ -1,9 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-05 (this session: planned and built the Evidence
-tab's phase 4b, reviewers and per-reviewer blinding, on
-`feat/evidence-reviewers`, PR #175. Earlier sessions are in git
-history)._
+_Last updated: 2026-12-06 (this session: planned and built the Evidence
+tab's phase 4c, consent and the export of a reviewer's appraisals, on
+`feat/evidence-export`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -105,21 +104,18 @@ while building* / *As built*.
   `Utf16Span` form reads from JSON. `ipc_requests.json` pins the requests the
   webview builds, and Rust decodes them. The read-back damage branches are
   tested.
-- **Evidence tab phase 4b, reviewers and per-reviewer blinding, is built**
-  (PR #175, open; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with its
-  *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence weight
-  reviewers*). Migration 18 adds `reviewers` and `evidence_shown_marks`,
-  puts a reviewer on each appraisal and drops
-  `evidence_runs.first_shown_at`; `reviewers.rs` is the store and the gate;
-  every read that decides blindness, entry or listing takes the reviewer;
-  `src-tauri/src/reviewer_commands.rs` has the four commands; the tab asks
-  *Who is appraising?* (`Reviewers.svelte`), and Settings has *Reviewers*.
-  It does not need 4a and keeps the pin. Consent is left to 4c, with the
-  export (migration 18 has its columns). The `/finalcheck` review's fixes
-  are in (the plan's *Changed while building*); it left #176 (the opening
-  view still sends a run the reviewer was never shown; only the webview's
-  mode keeps it off the screen) and #177 (hardening, no live bug) open.
-  Tests at head: core 797 passed and 1 ignored, src-tauri 108, vitest 286.
+- **Evidence tab phase 4b, reviewers and per-reviewer blinding, is merged**
+  (PR #175, 2026-12-04; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
+  its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
+  weight reviewers*). Migration 18 adds `reviewers` and
+  `evidence_shown_marks`; `reviewers.rs` is the store and the gate; the tab
+  asks *Who is appraising?* (`Reviewers.svelte`), and Settings has
+  *Reviewers*. Its review left #176 (the opening view still sends a run the
+  reviewer was never shown; only the webview's mode keeps it off the screen)
+  and #177 (hardening, no live bug) open.
+- **Phase 4a, bmlib's appraisal file, is merged** (bmlib PR #827,
+  `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib).
+  bmlib PR #832 (open) makes the reader refuse a repeated member name (#828).
 
 ## Calls later work builds on
 
