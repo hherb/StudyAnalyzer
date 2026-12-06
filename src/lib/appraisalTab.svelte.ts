@@ -34,6 +34,30 @@ export interface AppraisalTabOptions {
   onsetaside: () => void;
 }
 
+/**
+ * Every appraisal write and set aside not yet settled, of any tab: they
+ * outlive the tab (a note is flushed as it unmounts), so a reviewer chosen
+ * in Settings waits for them (#177).
+ */
+const unsettled = new Set<Promise<unknown>>();
+
+/** Keeps `p` in `unsettled` until it settles; returns it. */
+function track<T>(p: Promise<T>): Promise<T> {
+  unsettled.add(p);
+  const drop = () => void unsettled.delete(p);
+  p.then(drop, drop);
+  return p;
+}
+
+/**
+ * Resolves once every appraisal write and set aside sent so far, and any
+ * sent meanwhile, has settled, so the reviewer they were sent for is still
+ * the one Rust checks them against.
+ */
+export async function appraisalWritesSettled(): Promise<void> {
+  while (unsettled.size > 0) await Promise.allSettled([...unsettled]);
+}
+
 /** The reader's appraisal in the Evidence tab, and its paired run. */
 export class AppraisalTab {
   /** The appraisal shown; null until one is opened or started. */
@@ -158,7 +182,7 @@ export class AppraisalTab {
       }
     });
     this.queue = next.then(() => {});
-    return next;
+    return track(next);
   }
 
   /** Starts the paired run when `needsRun` says so, as an automatic run. */
@@ -170,12 +194,16 @@ export class AppraisalTab {
    * Opens appraisal `appraisalId` (its editable version, else its first
    * record), once: then continues its paired run on its own if it has to
    * (`needsRun`). A failed load is reported and tried again on the next open.
+   * It waits for every appraisal write still going, so a note an earlier tab
+   * flushed as it unmounted is in the view loaded (#177).
    */
   async open(appraisalId: number): Promise<void> {
     if (this.view?.id === appraisalId || this.working) return;
     this.working = true;
+    const gen = this.generation;
     try {
-      await this.write("appraisal", () => api.appraisal(appraisalId, null));
+      await appraisalWritesSettled();
+      await this.write("appraisal", () => api.appraisal(appraisalId, null), gen);
     } finally {
       this.working = false;
     }
@@ -253,7 +281,7 @@ export class AppraisalTab {
     if (id === undefined || this.settingAside) return;
     this.settingAside = true;
     try {
-      await this.sendAside(id);
+      await track(this.sendAside(id));
     } finally {
       this.settingAside = false;
     }

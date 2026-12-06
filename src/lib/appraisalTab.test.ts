@@ -11,7 +11,7 @@ import {
   overrideToggle,
   sourcesTick,
 } from "./appraisal";
-import { AppraisalTab, type AppraisalTabOptions } from "./appraisalTab.svelte";
+import { AppraisalTab, appraisalWritesSettled, type AppraisalTabOptions } from "./appraisalTab.svelte";
 
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(async () => {}) }));
 
@@ -605,5 +605,80 @@ describe("requests Rust decodes", () => {
     };
     // `vitest run -u` rewrites it; `src-tauri/src/contract.rs` decodes every request in it.
     await expect(`${JSON.stringify(requests, null, 2)}\n`).toMatchFileSnapshot("./fixtures/ipc_requests.json");
+  });
+});
+
+describe("writes outliving the tab (#177)", () => {
+  /** Whether `p` has settled after the pending callbacks ran. */
+  async function hasSettled(p: Promise<unknown>): Promise<boolean> {
+    let settled = false;
+    void p.then(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 0));
+    return settled;
+  }
+
+  test("appraisalWritesSettled waits for a queued write", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const { t } = tab();
+    await t.open(1);
+    let storeNote!: (v: AppraisalView) => void;
+    api.editAppraisal.mockReturnValue(new Promise<AppraisalView>((resolve) => (storeNote = resolve)));
+    const note = t.edit({ kind: "note", domain: "D1", outcome: null, note: "typed" });
+    const waited = appraisalWritesSettled();
+    expect(await hasSettled(waited)).toBe(false);
+    storeNote(done);
+    await waited;
+    expect(await note).toBe(true);
+  });
+
+  test("appraisalWritesSettled waits for a set aside, a failed one too", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const { t, reported } = tab();
+    await t.open(1);
+    let refuse!: (e: CommandError) => void;
+    api.setAsideAppraisal.mockReturnValue(new Promise<AppraisalView>((_, reject) => (refuse = reject)));
+    const aside = t.setAside();
+    const waited = appraisalWritesSettled();
+    expect(await hasSettled(waited)).toBe(false);
+    refuse(failure("internal"));
+    await waited;
+    await aside;
+    expect(reported).toEqual(["set appraisal aside"]);
+    expect(await hasSettled(appraisalWritesSettled())).toBe(true);
+  });
+
+  test("appraisalWritesSettled also waits for a write sent meanwhile, from another tab", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const first = tab().t;
+    await first.open(1);
+    const second = tab().t;
+    await second.open(1);
+    const held: Array<(v: AppraisalView) => void> = [];
+    api.editAppraisal.mockImplementation(() => new Promise<AppraisalView>((resolve) => held.push(resolve)));
+    const one = first.edit({ kind: "note", domain: "D1", outcome: null, note: "one" });
+    const waited = appraisalWritesSettled();
+    const two = second.edit({ kind: "note", domain: "D1", outcome: null, note: "two" });
+    await new Promise((r) => setTimeout(r, 0));
+    held[0](done);
+    expect(await hasSettled(waited)).toBe(false);
+    held[1](done);
+    await waited;
+    expect([await one, await two]).toEqual([true, true]);
+  });
+
+  test("a remounted tab loads only once the old tab's note is stored", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const old = tab().t;
+    await old.open(1);
+    let storeNote!: (v: AppraisalView) => void;
+    api.editAppraisal.mockReturnValue(new Promise<AppraisalView>((resolve) => (storeNote = resolve)));
+    const note = old.edit({ kind: "note", domain: "D1", outcome: null, note: "flushed" });
+    api.appraisal.mockClear();
+    const opened = tab().t.open(1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(api.appraisal).not.toHaveBeenCalled();
+    storeNote(done);
+    await Promise.all([note, opened]);
+    expect(api.appraisal).toHaveBeenCalledTimes(1);
   });
 });
