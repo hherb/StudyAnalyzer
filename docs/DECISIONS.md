@@ -449,8 +449,12 @@ in flight and what is owed stays in `HANDOVER.md`.
   not a number is `Corrupt`, never read as no reviewer.
 - **`reviewers_view` reads in one transaction**, so `current` is always
   one of the reviewers listed.
-- **Left open:** #177 point 4 (a switch made in Settings while an appraisal
-  write is queued), which needs a hand check before it changes either way.
+- **A choice waits for the appraisal's writes** (#177 point 4): *Choose*
+  awaits `appraisalWritesSettled` (every write and set aside of any tab,
+  the note flushed as the tab unmounts too) before `choose_reviewer`, so
+  each is stored for the reviewer who made it. Nothing is disabled ahead:
+  adding the write flags to `busy` would disable *Settings* between a
+  note's blur and the click, swallowing that click.
 - **While the prompt shows, the paper is bare:** no marks, nothing
   outlined, no sentence to mark, until someone is chosen.
 - **Appraising now.** A row reads *appraising now* only for the current

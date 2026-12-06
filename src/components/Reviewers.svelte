@@ -6,10 +6,13 @@
    * the Evidence tab (`edit` false) a choice, or an add, makes that reviewer
    * the one appraising; in Settings (`edit` true) each row's name and
    * expertise can be changed and saved, and an add only adds (the first
-   * reviewer ever still becomes current). Every command returns the new view,
-   * passed to `onchange`; a refused one (a blank, too long or taken name; the
-   * machine still assessing) comes back as the error, shown by the host, and
-   * nothing the reader typed is shortened or dropped.
+   * reviewer ever still becomes current). A choice first waits for every
+   * appraisal write still going (`appraisalWritesSettled`), so a note flushed
+   * as the tab unmounted is stored for its own reviewer. Every command
+   * returns the new view, passed to `onchange`; a refused one (a blank, too
+   * long or taken name; the machine still assessing) comes back as the
+   * error, shown by the host, and nothing the reader typed is shortened or
+   * dropped.
    * `view`: the reviewers as Rust reads them.
    * `edit`: whether each row can be edited and saved.
    * `busy`: the host's other work, which disables every button but *Cancel*.
@@ -18,6 +21,7 @@
    * `oncancel`: when given (the tab's *Switch*), a *Cancel* button; the host closes the prompt.
    */
   import * as api from "../lib/api";
+  import { appraisalWritesSettled } from "../lib/appraisalTab.svelte";
   import {
     EXPERTISE_LEVELS,
     EXPORT_LABELS,
@@ -142,7 +146,12 @@
           <button
             type="button"
             disabled={busy || calling}
-            onclick={() => run("choose reviewer", () => api.chooseReviewer(r.id))}
+            onclick={() =>
+              run("choose reviewer", async () => {
+                // A note flushed as the Evidence tab unmounted is stored for the reviewer it was typed by (#177).
+                await appraisalWritesSettled();
+                return api.chooseReviewer(r.id);
+              })}
           >
             {REVIEWER_LABELS.choose}
           </button>
