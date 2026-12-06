@@ -439,6 +439,24 @@ pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
 /// chosen first.
 pub const CHOOSE_REVIEWER_FIRST: &str = "Choose who is appraising first.";
 
+/// The version of [`CONSENT_TEXT`]. A change to the text bumps it, and every
+/// reviewer is then asked again before their next export.
+pub const CONSENT_VERSION: u32 = 1;
+
+/// What a reviewer agrees to before their appraisals are exported (design
+/// 2026-12-04, §5): a draft for the maintainer to edit before the first real
+/// export.
+pub const CONSENT_TEXT: &str = "Your appraisals, and the machine's runs paired with them, are \
+written to a file you choose and send yourself. They are used to compare human and machine \
+judgements of trial quality, and to improve the method. The file names you by a random ID, not \
+your name, unless you tick below. It holds no paper text, only identifiers, your answers and \
+short quotes. You can stop exporting at any time; files already sent cannot be recalled by this \
+app.";
+
+/// What an export is refused with while its reviewer has not agreed to the
+/// current [`CONSENT_TEXT`].
+pub const CONSENT_FIRST: &str = "Agree to the consent text before exporting.";
+
 #[cfg(test)]
 mod tests {
     use super::*;

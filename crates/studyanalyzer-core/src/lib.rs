@@ -13,6 +13,7 @@ pub mod evidence;
 pub mod evidence_rows;
 pub mod evidence_store;
 pub mod evidence_view;
+pub mod export_map;
 pub mod handoff;
 pub mod handoff_store;
 pub mod identifiers;

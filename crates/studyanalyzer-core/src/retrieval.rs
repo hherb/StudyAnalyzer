@@ -227,7 +227,7 @@ pub fn build_service(
 
 /// `ids.pmid` as (a PubMed ID, a preprint accession): 2a stores a PPR
 /// accession in `pmid`, and only the first may be sent to bmlib as a PMID.
-fn split_pmid(ids: &Identifiers) -> (Option<&str>, Option<&str>) {
+pub(crate) fn split_pmid(ids: &Identifiers) -> (Option<&str>, Option<&str>) {
     match ids.pmid.as_deref() {
         Some(p) if p.starts_with(PREPRINT_PREFIX) => (None, Some(p)),
         pmid => (pmid, None),

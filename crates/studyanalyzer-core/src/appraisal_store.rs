@@ -21,6 +21,7 @@ use bmlib::quality::{
     EvidenceLadder, Judgement, ReportedResult, LADDER_VERSION, ROB2_ALGORITHM_VERSION,
 };
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::appraisal::{
     complete, derived, effective, outcome_verdict, RaterDomain, RaterOverall, RaterRecord,
@@ -162,8 +163,9 @@ pub enum AppraisalEdit<S = TextSpan> {
 /// Starts reviewer `reviewer`'s appraisal of `paper` on its latest canonical
 /// text, with an empty first record under the current rules, and returns its
 /// id. It records the reviewer and the expertise they declare now
-/// (`expertise_at_start`), and is blind only if no run of the paper has been
-/// shown to that reviewer ([`any_shown`]). A reviewer with an open appraisal
+/// (`expertise_at_start`), gets the UUID it keeps in every exported file, and
+/// is blind only if no run of the paper has been shown to that reviewer
+/// ([`any_shown`]). A reviewer with an open appraisal
 /// of the paper already is [`StoreError::Invalid`]; a paper with no text, or
 /// no such reviewer, is [`StoreError::NotFound`].
 pub fn start_appraisal(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<i64, StoreError> {
@@ -191,14 +193,15 @@ pub fn start_appraisal(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Resul
         execute(
             tx,
             "INSERT INTO evidence_appraisals
-               (paper_id, canonical_id, blind, reviewer_id, expertise_at_start)
-             VALUES (?, ?, ?, ?, ?)",
+               (paper_id, canonical_id, blind, reviewer_id, expertise_at_start, uuid)
+             VALUES (?, ?, ?, ?, ?, ?)",
             &[
                 Value::from(paper.as_str()),
                 Value::from(canonical_id),
                 Value::from(!shown),
                 Value::from(reviewer),
                 Value::from(expertise),
+                Value::from(Uuid::new_v4().to_string()),
             ],
         )?;
         let id = last_id(tx)?;
@@ -1198,7 +1201,7 @@ pub(crate) mod tests {
     }
 
     /// A paper, its text, a started appraisal and its waiting paired run.
-    fn proposed(c: &mut Connection) -> (PaperId, i64, i64, i64) {
+    pub(crate) fn proposed(c: &mut Connection) -> (PaperId, i64, i64, i64) {
         let me = me(c);
         let (p, cid) = paper_with_text(c);
         let aid = start_appraisal(c, &p, me).unwrap();
@@ -1207,7 +1210,7 @@ pub(crate) mod tests {
     }
 
     /// As [`proposed`], confirmed with two outcomes.
-    fn confirmed(c: &mut Connection) -> (i64, i64, i64) {
+    pub(crate) fn confirmed(c: &mut Connection) -> (i64, i64, i64) {
         let (_, cid, aid, run) = proposed(c);
         confirm(c, aid, &input(2)).unwrap();
         (cid, aid, run)
@@ -1234,7 +1237,7 @@ pub(crate) mod tests {
     }
 
     /// A mark edit on D1's question `q`.
-    fn mark(q: &str, span: Option<TextSpan>) -> AppraisalEdit {
+    pub(crate) fn mark(q: &str, span: Option<TextSpan>) -> AppraisalEdit {
         AppraisalEdit::Mark {
             domain: Domain::D1,
             outcome: None,
@@ -1279,7 +1282,7 @@ pub(crate) mod tests {
     }
 
     /// Answers appraisal `aid` low throughout for `n` outcomes.
-    fn answer_low(c: &mut Connection, aid: i64, n: usize) {
+    pub(crate) fn answer_low(c: &mut Connection, aid: i64, n: usize) {
         for e in low_answers(n) {
             edit(c, aid, &e).unwrap();
         }
