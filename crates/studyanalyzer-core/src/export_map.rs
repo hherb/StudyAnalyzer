@@ -465,7 +465,8 @@ fn d5_record(
             Ok(file::MeasurementRecord {
                 label: m.label.clone(),
                 second_look: file::SecondLook {
-                    asked: m.second_look.is_some(),
+                    // A failed look keeps no passages, so the row says none was made; it was asked.
+                    asked: m.second_look.is_some() || m.second_look_error.is_some(),
                     retryable: m.second_look_retryable,
                     error: m.second_look_error.clone(),
                     status: m.second_look_status.map(u64::from),
@@ -993,7 +994,7 @@ pub(crate) mod tests {
         assert!(d5
             .measurements
             .iter()
-            .any(|m| m.second_look.error.is_some()));
+            .any(|m| m.second_look.error.is_some() && m.second_look.asked));
         let last = r.steps.last().unwrap();
         let Some(file::StepResult::Escalation(e)) = &last.result else {
             panic!("{last:?}");

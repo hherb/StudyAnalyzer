@@ -63,6 +63,11 @@
     }
   }
 
+  /** The settled consent's name tick changed: stores it, and puts the box back to what is stored when that fails. */
+  async function retick(box: HTMLInputElement) {
+    if (!(await consent(box.checked))) box.checked = who?.name_in_export ?? false;
+  }
+
   /** Stores the consent with the name tick `named`. Returns whether it is stored. */
   async function consent(named: boolean): Promise<boolean> {
     const v = await run("give consent", () => api.giveConsent(named));
@@ -78,8 +83,14 @@
       asking = full;
       return;
     }
+    await send(full);
+  }
+
+  /** Runs the export and shows what it came to, unless who is appraising changed meanwhile. */
+  async function send(full: boolean) {
+    const id = whoId;
     const outcome = await run("export appraisals", () => api.exportAppraisals(full));
-    if (outcome) notice = exportNotice(outcome);
+    if (outcome && whoId === id) notice = exportNotice(outcome);
   }
 
   /** *I agree*: stores the consent, then goes on to the export that asked for it. */
@@ -87,8 +98,7 @@
     const full = asking;
     if (full === null || !(await consent(tick))) return;
     asking = null;
-    const outcome = await run("export appraisals", () => api.exportAppraisals(full));
-    if (outcome) notice = exportNotice(outcome);
+    await send(full);
   }
 
   /** Withdraws the consent. */
@@ -113,7 +123,7 @@
   {#if who.consented_at}
     <p class="muted">{consentLine(who.name, who.consented_at)}</p>
     <label>
-      <input type="checkbox" checked={who.name_in_export} disabled={calling} onchange={(e) => consent(e.currentTarget.checked)} />
+      <input type="checkbox" checked={who.name_in_export} disabled={calling} onchange={(e) => retick(e.currentTarget)} />
       {EXPORT_LABELS.nameTick}
     </label>
   {:else}

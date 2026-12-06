@@ -273,5 +273,13 @@ independent review of the whole branch at the end. What moved:
   `export_written` (three keys: a JSON list reads as a union in TypeScript).
 - **`ReviewerExport.svelte`** closes the consent prompt and drops the last
   notice when the reviewer appraising changes.
+- **From the review of the branch** (no blocker): a second look that
+  failed is sent as asked (its row says it was never made, since a failed
+  look keeps no passages); a failed read of the last export's time is an
+  error, not *nothing to export yet*; the name tick goes back to what is
+  stored when storing it fails; an export's notice is dropped when the
+  reviewer changed while it ran. Left as it is: `write_whole` writes
+  straight into the chosen file, since a sandboxed build is granted that
+  file only, not a temporary one beside it.
 - **Not done here:** CLAUDE.md needed no change; the design pointers in
   TAB §1, EW §11 and APP §2 were already there.

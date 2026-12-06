@@ -203,11 +203,9 @@ pub fn build_export(db: &mut dyn Db, reviewer_id: i64, full: bool) -> Result<Bui
                 "SELECT max(exported_at) AS last FROM evidence_exports WHERE reviewer_id = ?",
                 &[Value::from(reviewer_id)],
             )?
-            .and_then(|r| {
-                r.get("last")
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_string))
-            });
+            .map(|r| r.get("last").map(|v| v.as_str().map(str::to_string)))
+            .transpose()?
+            .flatten();
             return Ok(Built::Nothing { last });
         }
         let exported_at = fetch_one(tx, "SELECT datetime('now') AS now", &[])?
