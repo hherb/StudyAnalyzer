@@ -5,7 +5,7 @@
 //! to the export of their appraisals (design §5) is kept with them.
 
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Row, Value};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::sync::Once;
 use uuid::Uuid;
 
@@ -17,15 +17,18 @@ use crate::pico_store::{optional, text_of};
 use crate::store::{get_setting, last_id, set_setting, StoreError};
 
 /// A reviewer's row id, kept apart from run, appraisal and other row ids so
-/// that swapping them is a compile error. Only the core builds one, from a
-/// stored row or a new reviewer; the webview's JSON gives a bare number
-/// (`serde(transparent)`), which every command checks is stored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// that swapping them is a compile error. Only the core builds one: from a
+/// stored row, a new reviewer, or a number the webview sent once
+/// [`stored_reviewer`] has found it stored. It is not `Deserialize`, so no
+/// command can take one unchecked. It goes to the webview as a bare number
+/// (`serde(transparent)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(transparent)]
 pub struct ReviewerId(pub(crate) i64);
 
 impl ReviewerId {
-    /// The row id as a number, for logs and SQL built outside the core.
+    /// The row id as the bare number the webview sends back, for tests that
+    /// call a command as the webview would.
     pub fn get(self) -> i64 {
         self.0
     }
@@ -91,21 +94,28 @@ static OUTDATED_LOGGED: Once = Once::new();
 
 /// Reads a reviewer from a row of `reviewers`.
 fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
-    let version = r.get("consent_version")?.as_i64();
+    let version = match r.get("consent_version")? {
+        Value::Null => None,
+        Value::Int(v) => Some(*v),
+        other => {
+            return Err(StoreError::Corrupt(format!(
+                "reviewer consent_version is not a number: {other:?}"
+            )))
+        }
+    };
     let current = version == Some(i64::from(CONSENT_VERSION));
     let consented_at = if current {
         optional(r, "consented_at", text_of).map_err(StoreError::Corrupt)?
     } else {
         None
     };
-    let consent_outdated = version.is_some() && !current;
-    if consent_outdated {
+    let outdated = version.filter(|_| !current);
+    if let Some(v) = outdated {
         OUTDATED_LOGGED.call_once(|| {
-            log::info!(
-                "a reviewer agreed to consent text {version:?}, not {CONSENT_VERSION}: asked again"
-            )
+            log::info!("a reviewer agreed to consent text {v}, not {CONSENT_VERSION}: asked again")
         });
     }
+    let consent_outdated = outdated.is_some();
     Ok(Reviewer {
         id: ReviewerId(r.get_i64("id")?),
         uuid: r.get_str("uuid")?.to_string(),
@@ -258,6 +268,15 @@ pub fn update_reviewer(
         log::info!("reviewer {id} updated");
         Ok(())
     })
+}
+
+/// The id of stored reviewer `raw`, a number the webview sent; no such
+/// reviewer is [`StoreError::NotFound`]. The one way a command turns a number
+/// into a [`ReviewerId`].
+pub fn stored_reviewer(db: &mut dyn Db, raw: i64) -> Result<ReviewerId, StoreError> {
+    let id = ReviewerId(raw);
+    exists(db, id)?;
+    Ok(id)
 }
 
 /// Fails with [`StoreError::NotFound`] unless reviewer `id` is stored.
@@ -610,6 +629,21 @@ pub(crate) mod tests {
         execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
         withdraw_consent(&mut c, a).unwrap();
         assert!(!outdated(&mut c));
+        // A version that is not a number is damage, never "no consent".
+        execute(&mut c, "UPDATE reviewers SET consent_version = 'x'", &[]).unwrap();
+        assert!(matches!(reviewer(&mut c, a), Err(StoreError::Corrupt(_))));
+    }
+
+    /// A number the webview sends becomes an id only when it is stored.
+    #[test]
+    fn a_sent_id_is_checked_against_the_store() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        assert_eq!(stored_reviewer(&mut c, a.get()).unwrap(), a);
+        assert!(matches!(
+            stored_reviewer(&mut c, a.get() + 1),
+            Err(StoreError::NotFound(_))
+        ));
     }
 
     /// A rename withdraws a consent that lets the name into a file (#179);

@@ -207,7 +207,7 @@ describe("Show the machine's verdict", () => {
     expect(machineChoice(tabView({ unshown_run: 3 }), false)).toEqual({ serve: 3 });
   });
 
-  test("a run sent by its id alone is served only before the machine's side shows", () => {
+  test("a run sent by its id alone is served only when the machine's side is to show", () => {
     const v = tabView({ unshown_run: 3 });
     expect(unshownToServe(v, "machine")).toBe(3);
     expect(unshownToServe(v, "choice")).toBeNull();

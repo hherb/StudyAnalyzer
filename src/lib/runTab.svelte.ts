@@ -112,9 +112,9 @@ export class RunTab<
   /**
    * Forgets the view and the run shown (`view`, `shown`, `text`, `current`,
    * `notice`, `progress` become null), and drops a run or a view still being
-   * fetched when it arrives. It leaves `running`, `stopping` and `working` alone: it
-   * is only called when `idle`, after the reviewer changed. `attempted` stays
-   * so the tab still auto-runs at most once per mount.
+   * fetched when it arrives. It leaves `running`, `stopping` and `working`
+   * alone: it is only called when `idle`, after the reviewer changed.
+   * `attempted` stays so the tab still auto-runs at most once per mount.
    */
   reset(): void {
     this.showCount++;
@@ -127,13 +127,18 @@ export class RunTab<
     this.progress = null;
   }
 
-  /** Runs a load, marking the tab busy and reporting any failure as `where`. */
-  async load(where: string, fn: () => Promise<void>): Promise<void> {
+  /**
+   * Runs a load, marking the tab busy and reporting any failure as `where`;
+   * resolves to whether it succeeded, so a caller can undo what led to it.
+   */
+  async load(where: string, fn: () => Promise<void>): Promise<boolean> {
     this.working = true;
     try {
       await fn();
+      return true;
     } catch (e) {
       this.opts.report(where, e);
+      return false;
     } finally {
       this.working = false;
     }
@@ -237,23 +242,24 @@ export class RunTab<
     }
   }
 
-  /** Shows stored run `runId` from the history. */
-  openRun(runId: number): Promise<void> {
+  /** Shows stored run `runId` from the history; resolves as `load` does. */
+  openRun(runId: number): Promise<boolean> {
     return this.load(`${this.opts.names.view} run`, async () => this.showRun(this.opts.loadRun(runId)));
   }
 
   /**
    * Shows stored run `runId` only as served by its own view: the copy shown
    * before (one the opening view held, never recorded as shown) is dropped
-   * at once, and stays dropped if the serve fails (the failure is reported).
+   * at once, and stays dropped if the serve fails (the failure is reported,
+   * and it resolves to false).
    */
-  serveRun(runId: number): Promise<void> {
+  serveRun(runId: number): Promise<boolean> {
     this.shown = null;
     return this.openRun(runId);
   }
 
-  /** Returns to the view's current run. */
-  toCurrent(): Promise<void> {
+  /** Returns to the view's current run; resolves as `load` does. */
+  toCurrent(): Promise<boolean> {
     return this.load(this.opts.names.view, async () => this.showRun(this.view?.current ?? null));
   }
 }

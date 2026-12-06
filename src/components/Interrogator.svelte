@@ -419,9 +419,10 @@
    * Reads the Evidence tab's opening view again, its current run shown. When
    * the machine's side is to show and the view sends a run by its id alone
    * (`unshownToServe`), that run is served first, which records it shown,
-   * and the view is read again to hold it as the current run.
+   * and the view is read again to hold it as the current run. Resolves to
+   * whether it succeeded (a failure is reported).
    */
-  function reloadEvidence() {
+  function reloadEvidence(): Promise<boolean> {
     return evidence.load("evidence", async () => {
       let v = await api.evidence(view.paper_id);
       const unshown = unshownToServe(v, shownMode(v, machineChosen, machineRuns, !!appraisal.view?.revealed_at));
@@ -446,16 +447,19 @@
    * beside the choice), and only that view is shown (`serveRun`); a run sent
    * by its id alone is served by reading the view again (`reloadEvidence`),
    * so it becomes the current run; with neither, the first run starts as on
-   * opening.
+   * opening. A serve that fails (reported) returns to the choice, so its
+   * button can try again rather than leave an empty machine side.
    */
-  function showMachine() {
+  async function showMachine() {
     machineChosen = true;
     const v = evidence.view;
     if (!v) return;
     const step = machineChoice(v, askable && evidenceAutoRun(v, evidence.attempted, modelChosen, true));
     if (step === "run") evidence.run(null);
-    else if (step !== null && v.current === null) reloadEvidence();
-    else if (step !== null) evidence.serveRun(step.serve);
+    else if (step !== null) {
+      const served = v.current === null ? await reloadEvidence() : await evidence.serveRun(step.serve);
+      if (!served) machineChosen = false;
+    }
   }
 
   /**

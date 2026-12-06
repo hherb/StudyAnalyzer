@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-06 (this session: the re-pin past bmlib #832 and
-phase 4's follow-ups #176, #177, #179 and #180, on
+_Last updated: 2026-12-06 (this session: PR #181's finalcheck, the re-pin
+past bmlib #832 and phase 4's follow-ups #176, #177, #179 and #180, on
 `fix/evidence-followups-176-180`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -105,9 +105,14 @@ while building* / *As built*.
   reviewer, `RunTab`'s `resetCount`, `reviewers_view` in one transaction,
   `AppState::confirmed_reviewer` holds the id, the listed test gaps); #179
   (a rename withdraws a consent with the name, the maintainer's call);
-  #180 (`consent_outdated`, *The consent text has changed*). Calls in
-  `docs/DECISIONS.md`. Tests at head: core 824 passed and 1 ignored,
-  src-tauri 111, vitest 296.
+  #180 (`consent_outdated`, *The consent text has changed*). Its finalcheck
+  closed what the review found: `ReviewerId` is no longer `Deserialize`
+  (commands check a sent number with `stored_reviewer`), the core's
+  `opening_evidence_view` withholds the unshown run, a failed *Show the
+  machine's verdict* returns to the choice, Settings says when a rename
+  withdrew a consent, and a damaged `consent_version` is `Corrupt`. Calls in
+  `docs/DECISIONS.md`. Tests at head: core 826 passed and 1 ignored,
+  src-tauri 111, vitest 300.
 
 ## Calls later work builds on
 
@@ -190,8 +195,12 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] beside a revealed appraisal, *Machine runs* shows the paired run,
     and a newer run made by the other reviewer is served then (marked);
   - [ ] rename a reviewer who ticked *My display name may be included*:
-    Settings says *No consent given yet*, and the next export asks again;
-    a rename of one who did not tick it keeps their consent;
+    Settings says under the reviewers that the rename withdrew the
+    consent, the export says *No consent given yet*, and the next export
+    asks again; a rename of one who did not tick it keeps their consent;
+  - [ ] make *Show the machine's verdict* fail (e.g. lock the database
+    with `sqlite3 … "begin exclusive"` held open): the error shows and the
+    tab is back at the choice, whose button tries again;
   - [ ] bump `CONSENT_VERSION` in a dev build: a consenting reviewer reads
     *The consent text has changed: the next export asks you to agree
     again.*

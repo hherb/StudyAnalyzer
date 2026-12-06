@@ -321,7 +321,7 @@ export function shouldAutoRun(view: EvidenceView, attempted: boolean, hasModel: 
 
 /**
  * Whether the first run is offered (*Assess the evidence weight*): as
- * `offerRun`, with a run sent by its id alone (`unshown_run`) counted as a
+ * `pico`'s `offerRun`, with a run sent by its id alone (`unshown_run`) counted as a
  * run on the latest text.
  */
 export function offerEvidenceRun(view: EvidenceView, askable: boolean, running: boolean): boolean {

@@ -509,9 +509,9 @@ pub fn opening_appraisal(
 ///
 /// [`StoreError::NotFound`] when there is no such appraisal, or it is not
 /// `reviewer`'s (another's, or one with no reviewer);
-/// [`StoreError::Invalid`] when it has no version `version`; a damaged row,
-/// or a revealed appraisal with a paired run that cannot be read, as
-/// [`StoreError::Corrupt`]; any other store failure as [`StoreError`].
+/// [`StoreError::Invalid`] when it has no version `version`; a damaged row
+/// (the appraisal's or its paired run's) as [`StoreError::Corrupt`]; any
+/// other store failure as [`StoreError`].
 pub fn appraisal_view(
     db: &mut dyn Db,
     appraisal_id: i64,
@@ -545,7 +545,7 @@ fn read_view(
     let revealed = a.revealed_at.is_some();
     let run_id = latest_paired_run(db, appraisal_id)?;
     let run = run_id.map(|id| existing_run(db, id)).transpose()?;
-    // Before the reveal nothing the machine judged is even read.
+    // Before the reveal nothing the machine judged goes into the view.
     let shown = match (revealed, run_id) {
         (true, Some(id)) => Some(read_run_view(db, id, reviewer)?),
         _ => None,

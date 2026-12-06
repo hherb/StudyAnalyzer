@@ -18,7 +18,14 @@
    * `oncancel`: when given (the tab's *Switch*), a *Cancel* button; the host closes the prompt.
    */
   import * as api from "../lib/api";
-  import { EXPERTISE_LEVELS, REVIEWER_LABELS, appraisingNow, expertiseLabel } from "../lib/reviewers";
+  import {
+    EXPERTISE_LEVELS,
+    EXPORT_LABELS,
+    REVIEWER_LABELS,
+    appraisingNow,
+    expertiseLabel,
+    renameWithdrewConsent,
+  } from "../lib/reviewers";
 
   let {
     view,
@@ -44,6 +51,8 @@
   let newExpertise = $state(EXPERTISE_LEVELS[0]);
   /** What the reader typed in a row (Settings), by reviewer id; a row not here shows what is stored. */
   let drafts = $state<Record<number, { name: string; expertise: string }>>({});
+  /** Set when the last save withdrew that reviewer's consent (a rename, #179), so it is not gone unsaid. */
+  let withdrewNote = $state(false);
 
   /** What row `r` shows: the reader's edit, else what is stored. */
   function draftOf(r: api.Reviewer) {
@@ -55,18 +64,23 @@
     return EXPERTISE_LEVELS.includes(stored) ? EXPERTISE_LEVELS : [...EXPERTISE_LEVELS, stored];
   }
 
-  /** Runs one command: shows what it returned through `onchange`, or logs and shows its failure. Returns whether it worked. */
-  async function run(where: string, fn: () => Promise<api.ReviewersView>): Promise<boolean> {
+  /**
+   * Runs one command: shows what it returned through `onchange`, or logs and shows its failure. Returns the view
+   * it returned, or null when it failed.
+   */
+  async function run(where: string, fn: () => Promise<api.ReviewersView>): Promise<api.ReviewersView | null> {
     calling = true;
+    withdrewNote = false;
     try {
-      onchange(await fn());
-      return true;
+      const v = await fn();
+      onchange(v);
+      return v;
     } catch (e) {
       const err = api.toCommandError(e);
       console.error(where, err);
       api.logFailure(where, err);
       onerror(err);
-      return false;
+      return null;
     } finally {
       calling = false;
     }
@@ -80,10 +94,13 @@
     }
   }
 
-  /** Saves row `r`'s edit; the row shows what is stored again once it is. */
+  /** Saves row `r`'s edit; the row shows what is stored again once it is, and says so if it withdrew their consent. */
   async function save(r: api.Reviewer) {
     const d = draftOf(r);
-    if (await run("update reviewer", () => api.updateReviewer(r.id, d.name, d.expertise))) delete drafts[r.id];
+    const v = await run("update reviewer", () => api.updateReviewer(r.id, d.name, d.expertise));
+    if (v === null) return;
+    delete drafts[r.id];
+    withdrewNote = renameWithdrewConsent(r, v);
   }
 
   /** Whether row `r` differs from what is stored. */
@@ -134,6 +151,7 @@
     {/each}
   </ul>
 {/if}
+{#if withdrewNote}<p class="muted" role="status">{EXPORT_LABELS.renameWithdrew}</p>{/if}
 <form
   class="add"
   onsubmit={(e) => {

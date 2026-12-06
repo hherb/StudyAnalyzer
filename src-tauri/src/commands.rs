@@ -1542,9 +1542,9 @@ pub(crate) mod tests {
         *lock(&s.confirmed_reviewer) = Some(id);
     }
 
-    /// A reviewer id no row has, for refusals.
-    pub(crate) fn not_stored() -> ReviewerId {
-        serde_json::from_value(serde_json::json!(99)).unwrap()
+    /// A reviewer id no row has, as the webview would send it, for refusals.
+    pub(crate) fn not_stored() -> i64 {
+        99
     }
 
     /// The first reviewer's id, adding Ada (a trainee) when there is none:

@@ -55,37 +55,23 @@ fn served(
     evidence_view::evidence_run_view(db, view.id, reviewer)
 }
 
-/// Whether the tab opens on the machine's runs, so its current run is on
-/// screen (design 2026-11-26, §3): a run was shown to the reviewer and no
-/// appraisal of theirs is open.
-/// Otherwise it offers the choice or opens the appraisal, and showing the run
-/// is left to the reader (*Show the machine's verdict* serves it through
-/// [`evidence_run`]).
-fn shows_runs(view: &EvidenceView) -> bool {
-    view.any_shown && !matches!(&view.appraisal, Some(a) if !a.set_aside)
-}
-
 /// The tab of `paper` as `reviewer` sees it, with its current run served to
-/// them ([`served`]); with `opening`, only when the tab opens on the runs
-/// ([`shows_runs`]), so a run beside the choice is never recorded as shown.
-/// There, a current run with a RoB 2 result never shown to them is sent as
-/// its id alone (`unshown_run`, #176), so the webview holds no judgement
-/// until it asks for the run ([`evidence_run`], which marks it). A run the
-/// reviewer started is on screen, so its view is always served.
+/// them ([`served`]). With `opening`, the view is the core's opening view
+/// ([`evidence_view::opening_evidence_view`]): a run the reviewer was never
+/// shown is withheld beside the choice or an open appraisal (#176), so
+/// serving what is left records nothing new. A run the reviewer started is
+/// on screen, so its view is always served.
 fn paper_view(
     db: &mut dyn bmlib::db::Db,
     paper: &PaperId,
     opening: bool,
     reviewer: ReviewerId,
 ) -> Result<EvidenceView, StoreError> {
-    let mut view = evidence_view::evidence_view(db, paper, reviewer)?;
-    if opening && !shows_runs(&view) {
-        let unshown = |r: &EvidenceRunView| r.has_rob2_result && r.first_shown_at.is_none();
-        if view.current.as_ref().is_some_and(unshown) {
-            view.unshown_run = view.current.take().map(|r| r.id);
-        }
-        return Ok(view);
-    }
+    let mut view = if opening {
+        evidence_view::opening_evidence_view(db, paper, reviewer)?
+    } else {
+        evidence_view::evidence_view(db, paper, reviewer)?
+    };
     if let Some(run) = view.current.take() {
         view.current = Some(served(db, run, reviewer)?);
     }
@@ -111,7 +97,8 @@ fn evidence_with(s: &AppState, paper_id: &str) -> Result<EvidenceView, CommandEr
 /// (never runs anything); `invalid_input` while no reviewer is chosen,
 /// `not_full_text` for a paper with no text. A current run with a RoB 2
 /// result is recorded as shown to the reviewer only when the tab opens on
-/// the runs: not beside the choice, nor an open appraisal.
+/// the runs. Beside the choice or an open appraisal, one never shown to them
+/// is sent as `unshown_run`, its id alone, with `current` null (#176).
 #[tauri::command]
 pub async fn evidence<R: Runtime>(
     app: AppHandle<R>,
@@ -610,6 +597,11 @@ pub(crate) mod tests {
         choose(&s, &mut db, b);
         let view = evidence_with(&s, p.as_str()).unwrap();
         assert!(!view.any_shown);
+        // A's mark is not B's: B gets the run's id alone, no judgement (#176).
+        assert_eq!(
+            (view.current.is_none(), view.unshown_run),
+            (true, Some(run))
+        );
         assert_eq!(evidence_store::shown_at(&mut db, run, b).unwrap(), None);
         let served = evidence_run_with(&s, run).unwrap();
         assert!(served.first_shown_at.is_some());

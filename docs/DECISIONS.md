@@ -337,11 +337,12 @@ in flight and what is owed stays in `HANDOVER.md`.
   reviewer in `evidence_shown_marks`, so a later appraisal is not blind):
   the opening view marks the current run only when something was already
   shown and no appraisal is open (otherwise a judged run the reviewer was
-  never shown goes as its id alone, `unshown_run`, #176); a run the reader
-  started is marked whether
-  it finished, stopped or failed; *Show the machine's verdict* serves, and
-  so marks, the run; a paired run is marked only at its appraisal's reveal
-  or save.
+  never shown goes as its id alone, `unshown_run`, #176, withheld by the
+  core's `opening_evidence_view`); a run the reader started is marked
+  whether it finished, stopped or failed; *Show the machine's verdict*
+  serves, and so marks, the run (a serve that fails returns to the choice,
+  so it can be tried again); a paired run is marked only at its appraisal's
+  reveal or save.
 - **`AppraisalSummary` comes from the appraisal row only.** A damaged row is
   held apart as `appraisal_error`, and the tab offers *set aside*, as
   `current_error` does for a run. Set aside is refused while the paired run
@@ -386,9 +387,10 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **Today's rows.** Appraisals and marks from before this phase have no
   reviewer until the first one is added, who takes them all in that
   transaction. Every core function that writes one takes a reviewer's id,
-  a `ReviewerId` (#177): only the core builds one from a row, and the
-  webview's number is `serde(transparent)`, checked as stored by each
-  command. `appraisal_view` takes it too and serves only its own
+  a `ReviewerId` (#177): only the core builds one, from a row or from a
+  number the webview sent once `stored_reviewer` finds it stored; it is not
+  `Deserialize`, so no command takes one unchecked (it goes out as a bare
+  number). `appraisal_view` takes it too and serves only its own
   reviewer's appraisal (`NotFound` otherwise), as `read_run_view` does.
 - **Servable and listed.** A run is *servable* to a reviewer (the tab's
   current run, `evidence_run`) when it is unpaired, or paired with a
@@ -414,8 +416,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   flags, `AppraisalTab.reset()` and `RunTab.reset()`, then opens the tab as
   on first open. Nothing of the previous reviewer's stays if that load
   fails, and a view that arrives after a reset is dropped (`AppraisalTab`'s
-  generation counter, `RunTab`'s `showCount` and `resetCount`). The step 1–2 draft is kept:
-  it is keyed by its appraisal's id, so it shows only for its own reviewer.
+  generation counter, `RunTab`'s `showCount` and `resetCount`). The step
+  1–2 draft is kept: it is keyed by its appraisal's id, so it shows only
+  for its own reviewer.
   It is one slot, lost when another appraisal is drafted or the paper is
   left, as in phase 3.
 - **Idle includes pending writes.** A choice is offered only when nothing
@@ -527,7 +530,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   call): the tick covers the name shown when it was given, so a change of
   the trimmed name (case included) clears the consent whole and the next
   export asks again; `given_at` keeps its meaning. A consent without the
-  name, or a change of expertise alone, is kept. The text is
+  name, or a change of expertise alone, is kept. Settings says so under
+  the reviewers when a save withdrew one. A `consent_version` that is not
+  a number is damage (`Corrupt`), never read as no consent. The text is
   `config::CONSENT_TEXT`, the design's draft, for the maintainer to edit
   (bump `CONSENT_VERSION` with it).
 - **Who exports is the gate's reviewer** (`reviewers::appraising`): no

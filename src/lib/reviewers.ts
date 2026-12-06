@@ -42,6 +42,7 @@ export const EXPORT_LABELS = {
   withdraw: "Withdraw consent",
   noConsent: "No consent given yet: the first export asks for it.",
   consentChanged: "The consent text has changed: the next export asks you to agree again.",
+  renameWithdrew: "The consent covered the old name, so the rename withdrew it: the next export asks you to agree again.",
 } as const;
 
 /** The date part of a stored or exported time (`YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SSZ`). */
@@ -101,4 +102,13 @@ export function appraisingNow(view: ReviewersView, reviewer: Reviewer): boolean 
 /** Whether there is anyone to switch to: more than one reviewer. */
 export function canSwitch(v: ReviewersView): boolean {
   return v.reviewers.length > 1;
+}
+
+/**
+ * Whether saving `before` withdrew their consent: it let their name into an export, and the view after the save
+ * holds none (Rust withdraws such a consent on a rename, #179), so the reader is told why it is gone.
+ */
+export function renameWithdrewConsent(before: Reviewer, after: ReviewersView): boolean {
+  const now = after.reviewers.find((r) => r.id === before.id);
+  return before.name_in_export && now !== undefined && now.consented_at === null;
 }
