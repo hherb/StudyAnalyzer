@@ -97,7 +97,7 @@ while building* / *As built*.
   `give_consent`, `withdraw_consent` and `export_appraisals` (the save
   dialog and the write are Rust's); Settings → *Reviewers* has
   `ReviewerExport.svelte`.
-- **Phase 4's follow-ups are built** (this branch, PR to come): the re-pin
+- **Phase 4's follow-ups are built** (PR #181, open): the re-pin
   to bmlib `3e65ade9`; #176 (beside the choice or an appraisal the opening
   view sends a judged run the reviewer was never shown as `unshown_run`,
   its id alone; the webview serves it once the machine's side shows);
@@ -117,7 +117,7 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **Phase 4's follow-ups** (this branch's PR): run `/finalcheck`, then
+1. **Phase 4's follow-ups** (PR #181): run `/finalcheck`, then
    merge; it closes #176, #179 and #180. #177 stays open for point 4 (a
    switch made in Settings while an appraisal write is queued), which needs
    a hand check first. After it: the maintainer edits the consent text
