@@ -1254,11 +1254,11 @@ fn contract() -> Value {
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
-        "export_outcomes": [
-            ExportOutcome::NothingNew { last: Some("2026-12-06T10:05:00Z".into()) },
-            ExportOutcome::Cancelled,
-            ExportOutcome::Written { appraisals: 2, runs: 3, left_out: 1 },
-        ],
+        "export_nothing_new": ExportOutcome::NothingNew {
+            last: Some("2026-12-06T10:05:00Z".into()),
+        },
+        "export_cancelled": ExportOutcome::Cancelled,
+        "export_written": ExportOutcome::Written { appraisals: 2, runs: 3, left_out: 1 },
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,

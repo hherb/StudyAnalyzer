@@ -294,7 +294,7 @@ fn version_record(
 }
 
 /// Stored appraisal `appraisal_id` as the file's record, with how many of
-/// its answers were left out ([`version_record`]). `paired_runs` names every
+/// its answers were left out (`version_record`). `paired_runs` names every
 /// run paired with it, oldest first, whether or not the file carries it;
 /// `compared_run` is the latest of them once the appraisal is revealed (the
 /// one compare shows), and `None` before. No such appraisal is

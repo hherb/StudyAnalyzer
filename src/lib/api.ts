@@ -756,7 +756,33 @@ export interface Reviewer {
   expertise: string;
   /** When the reviewer was added (stored text, UTC). */
   created_at: string;
+  /** When they agreed to the current consent text (stored text, UTC); null when they have not, withdrew, or agreed to an earlier text. */
+  consented_at: string | null;
+  /** Whether their name may be written into an exported file. */
+  name_in_export: boolean;
 }
+/** What an export of appraisals came to; it never names the file. */
+export type ExportOutcome =
+  | {
+      /** Nothing to send, so no dialog was shown. */
+      status: "nothing_new";
+      /** When the reviewer last exported (`YYYY-MM-DDTHH:MM:SSZ`), null when never. */
+      last: string | null;
+    }
+  | {
+      /** The save dialog was closed; nothing was written. */
+      status: "cancelled";
+    }
+  | {
+      /** The file is written and the export recorded. */
+      status: "written";
+      /** How many appraisals the file holds. */
+      appraisals: number;
+      /** How many machine runs the file holds. */
+      runs: number;
+      /** How many answers were left out because the rules no longer have their question. */
+      left_out: number;
+    };
 /** The reviewers, who is current, and whether to ask the reader to choose. */
 export interface ReviewersView {
   /** Every reviewer, oldest first. */
@@ -765,6 +791,8 @@ export interface ReviewersView {
   current: number | null;
   /** Whether the reader must choose who is appraising before the tab opens. */
   ask: boolean;
+  /** What a reviewer agrees to before their appraisals are exported. */
+  consent_text: string;
 }
 /** Everything the Evidence weight tab opens with. */
 export interface EvidenceView {
@@ -1342,6 +1370,12 @@ export const chooseReviewer = (reviewerId: number) => invoke<ReviewersView>("cho
 /** Renames a stored reviewer and sets their declared expertise. */
 export const updateReviewer = (reviewerId: number, name: string, expertise: string) =>
   invoke<ReviewersView>("update_reviewer", { reviewerId, name, expertise });
+/** The reviewer appraising now agrees to the consent text; `nameIncluded` is their tick that their name may be in the file. */
+export const giveConsent = (nameIncluded: boolean) => invoke<ReviewersView>("give_consent", { nameIncluded });
+/** The reviewer appraising now withdraws their consent: nothing more is exported until they agree again. */
+export const withdrawConsent = () => invoke<ReviewersView>("withdraw_consent");
+/** Exports the appraisals of the reviewer appraising now to a file they choose in the save dialog (shown by Rust): with `full` everything, else what changed since their last export. */
+export const exportAppraisals = (full: boolean) => invoke<ExportOutcome>("export_appraisals", { full });
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });

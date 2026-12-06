@@ -6932,21 +6932,19 @@
     "specialist",
     "methodologist"
   ],
-  "export_outcomes": [
-    {
-      "last": "2026-12-06T10:05:00Z",
-      "status": "nothing_new"
-    },
-    {
-      "status": "cancelled"
-    },
-    {
-      "appraisals": 2,
-      "left_out": 1,
-      "runs": 3,
-      "status": "written"
-    }
-  ],
+  "export_cancelled": {
+    "status": "cancelled"
+  },
+  "export_nothing_new": {
+    "last": "2026-12-06T10:05:00Z",
+    "status": "nothing_new"
+  },
+  "export_written": {
+    "appraisals": 2,
+    "left_out": 1,
+    "runs": 3,
+    "status": "written"
+  },
   "files_dropped_event": "files-dropped",
   "granted_file": {
     "id": 1,

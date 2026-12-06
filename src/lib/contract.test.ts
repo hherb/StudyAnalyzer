@@ -47,6 +47,7 @@ import {
   type EvidenceRunSummary,
   type EvidenceRunView,
   type EvidenceView,
+  type ExportOutcome,
   type Reviewer,
   type ReviewersView,
   type FactView,
@@ -189,6 +190,9 @@ const keysMatch: [
   SameKeys<typeof fixture.evidence_view, EvidenceView>,
   SameKeys<typeof fixture.reviewers_view, ReviewersView>,
   SameKeys<(typeof fixture.reviewers_view.reviewers)[number], Reviewer>,
+  SameKeys<typeof fixture.export_nothing_new, Extract<ExportOutcome, { status: "nothing_new" }>>,
+  SameKeys<typeof fixture.export_cancelled, Extract<ExportOutcome, { status: "cancelled" }>>,
+  SameKeys<typeof fixture.export_written, Extract<ExportOutcome, { status: "written" }>>,
   SameKeys<NonNullable<typeof fixture.evidence_view.current>, EvidenceRunView>,
   SameKeys<(typeof fixture.evidence_view.earlier)[number], EvidenceRunSummary>,
   SameKeys<typeof fixture.evidence_run_assessed, EvidenceRunView>,
@@ -260,6 +264,7 @@ const keysMatch: [
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true,
   true, true,
+  true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -653,6 +658,9 @@ describe("the Rust↔TS contract", () => {
       api.addReviewer("Ada", "trainee", true),
       api.chooseReviewer(1),
       api.updateReviewer(1, "Ada", "trainee"),
+      api.giveConsent(true),
+      api.withdrawConsent(),
+      api.exportAppraisals(false),
       api.appraisal(1, 0),
       api.startAppraisal("p1"),
       api.confirmAppraisal(1, { design: "rct", rct_layout: "parallel", outcomes: [] }),

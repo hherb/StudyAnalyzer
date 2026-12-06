@@ -1,6 +1,6 @@
 // Who is appraising (design 2026-12-04, plan 4b): the labels of the reviewer prompt and the few pure
 // helpers over a `ReviewersView`. Rust decides everything about blinding per reviewer; this only names them.
-import type { Reviewer, ReviewersView } from "./api";
+import type { ExportOutcome, Reviewer, ReviewersView } from "./api";
 
 /** What each declared expertise is called, by the slug Rust stores. */
 export const EXPERTISE_LABELS: Record<string, string> = {
@@ -28,6 +28,54 @@ export const REVIEWER_LABELS = {
   cancel: "Cancel",
   heading: "Reviewers",
 } as const;
+
+/** The words of the export under Settings' reviewers (design 2026-12-04, §5 and §7). */
+export const EXPORT_LABELS = {
+  heading: "Export of appraisals",
+  choose: "Choose who is appraising above to export their appraisals.",
+  incremental: "Export my appraisals",
+  full: "Export all",
+  nameTick: "My display name may be included",
+  agree: "I agree",
+  notNow: "Not now",
+  withdraw: "Withdraw consent",
+  noConsent: "No consent given yet: the first export asks for it.",
+} as const;
+
+/** The date part of a stored or exported time (`YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SSZ`). */
+export function dateOf(time: string): string {
+  return time.slice(0, 10);
+}
+
+/** The line saying reviewer `name` consented on the day of `consentedAt`. */
+export function consentLine(name: string, consentedAt: string): string {
+  return `${name} agreed to the export on ${dateOf(consentedAt)}.`;
+}
+
+/** `n` with its noun, plural unless one: `1 appraisal`, `2 machine runs`. */
+function counted(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** What the reader is told an export came to; null when they closed the dialog (they know). */
+export function exportNotice(outcome: ExportOutcome): string | null {
+  switch (outcome.status) {
+    case "cancelled":
+      return null;
+    case "nothing_new":
+      return outcome.last === null
+        ? "Nothing to export yet."
+        : `Nothing new since your last export (${dateOf(outcome.last)}).`;
+    case "written": {
+      const held = `Exported ${counted(outcome.appraisals, "appraisal")} and ${counted(outcome.runs, "machine run")}.`;
+      return outcome.left_out === 0
+        ? held
+        : `${held} ${counted(outcome.left_out, "answer")} to questions the rules no longer have ` +
+            `${outcome.left_out === 1 ? "was" : "were"} left out of the file; ` +
+            `${outcome.left_out === 1 ? "it stays" : "they stay"} in the app.`;
+    }
+  }
+}
 
 /** The label of expertise `slug`, or the slug itself when it is none of ours. */
 export function expertiseLabel(slug: string): string {
