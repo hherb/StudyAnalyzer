@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
+import { EXPERTISE_LEVELS } from "./reviewers";
 import {
   APPRAISAL_STATES,
   ERROR_KINDS,
@@ -46,6 +47,8 @@ import {
   type EvidenceRunSummary,
   type EvidenceRunView,
   type EvidenceView,
+  type Reviewer,
+  type ReviewersView,
   type FactView,
   type LadderStepView,
   type LadderView,
@@ -184,6 +187,8 @@ const keysMatch: [
   SameKeys<typeof fixture.prisma_rechecking, Extract<PrismaEvent, { kind: "rechecking" }>>,
   SameKeys<typeof fixture.prisma_other, Extract<PrismaEvent, { kind: "other" }>>,
   SameKeys<typeof fixture.evidence_view, EvidenceView>,
+  SameKeys<typeof fixture.reviewers_view, ReviewersView>,
+  SameKeys<(typeof fixture.reviewers_view.reviewers)[number], Reviewer>,
   SameKeys<NonNullable<typeof fixture.evidence_view.current>, EvidenceRunView>,
   SameKeys<(typeof fixture.evidence_view.earlier)[number], EvidenceRunSummary>,
   SameKeys<typeof fixture.evidence_run_assessed, EvidenceRunView>,
@@ -254,6 +259,7 @@ const keysMatch: [
   true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true,
+  true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -547,6 +553,11 @@ describe("the Rust↔TS contract", () => {
     expect(sources).toContain(null);
   });
 
+  test("the expertise levels are Rust's, in its order", () => {
+    // Rust refuses any other expertise, and the menu offers no other.
+    expect(EXPERTISE_LEVELS).toEqual(fixture.expertise_levels);
+  });
+
   test("the dropped-files and hand-off events are Rust's", () => {
     expect(api.FILES_DROPPED_EVENT).toBe(fixture.files_dropped_event);
     expect(api.HANDOFF_EVENT).toBe(fixture.handoff_event);
@@ -638,6 +649,10 @@ describe("the Rust↔TS contract", () => {
       api.evidenceRun(1),
       api.runEvidence("p1", 1, onEvidenceEvent),
       api.stopEvidence(),
+      api.reviewers(),
+      api.addReviewer("Ada", "trainee", true),
+      api.chooseReviewer(1),
+      api.updateReviewer(1, "Ada", "trainee"),
       api.appraisal(1, 0),
       api.startAppraisal("p1"),
       api.confirmAppraisal(1, { design: "rct", rct_layout: "parallel", outcomes: [] }),

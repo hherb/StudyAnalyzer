@@ -6,7 +6,12 @@
 //! stopping it is `stop_evidence`), and records in `evidence_appraisal`
 //! which appraisal holds it. Its events reach the tab only as counts
 //! ([`AppraisalEvent::Progress`]). A view served once the appraisal is
-//! revealed marks the paired run shown (`evidence_store::mark_shown`).
+//! revealed marks the paired run shown to its reviewer
+//! (`evidence_store::mark_shown`).
+//!
+//! An appraisal is its reviewer's alone: every command that names one first
+//! checks it belongs to the reviewer appraising now ([`owned`]), before any
+//! read of it or write, and refuses any other as not stored.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -27,7 +32,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::commands::{
-    blocking, known_paper, not_found_is_input, run_room, stored_view, with_claim,
+    appraising, blocking, known_paper, not_found_is_input, run_room, stored_view, with_claim,
 };
 use crate::error::{CommandError, ErrorKind};
 use crate::state::{lock, AppState};
@@ -56,15 +61,35 @@ fn running_elsewhere(s: &AppState, appraisal_id: i64) -> bool {
     s.evidence_stop.busy() && *lock(&s.evidence_appraisal) != Some(appraisal_id)
 }
 
+/// The id of the reviewer appraising now ([`appraising`]) when appraisal
+/// `appraisal_id` is theirs. Another reviewer's appraisal, one with no
+/// reviewer, or none at all is `invalid_input` (*not stored*), logged; only
+/// the appraisal's reviewer is read, so a damaged one can still be checked.
+fn owned(s: &AppState, db: &mut dyn bmlib::db::Db, appraisal_id: i64) -> Result<i64, CommandError> {
+    let reviewer = appraising(s, db)?;
+    match appraisal_store::reviewer_of(db, appraisal_id) {
+        Ok(Some(r)) if r == reviewer => Ok(reviewer),
+        Ok(other) => {
+            log::warn!(
+                "appraisal {appraisal_id} is reviewer {other:?}'s, not {reviewer}'s: refused"
+            );
+            Err(CommandError::invalid_input(APPRAISAL_NOT_STORED))
+        }
+        Err(e) => Err(not_found_is_input(e, APPRAISAL_NOT_STORED)),
+    }
+}
+
 /// Appraisal `appraisal_id`'s view of version `version` (`None`: the
-/// editable one, else the first record). Once revealed, its paired run is
-/// marked shown (only once a RoB 2 result is there, keeping the first time)
-/// and the view read again to carry it.
+/// editable one, else the first record), served to `reviewer`, its own.
+/// Once revealed, its paired run is marked shown to them (only once a RoB 2
+/// result is there, keeping the first time) and the view read again to carry
+/// it.
 fn served(
     s: &AppState,
     db: &mut dyn bmlib::db::Db,
     appraisal_id: i64,
     version: Option<u32>,
+    reviewer: i64,
 ) -> Result<AppraisalView, StoreError> {
     let read = |db: &mut dyn bmlib::db::Db| {
         appraisal_view::appraisal_view(
@@ -76,34 +101,38 @@ fn served(
     };
     let view = read(db)?;
     match (&view.revealed_at, view.machine.run_id) {
-        (Some(_), Some(run_id)) if evidence_store::mark_shown(db, run_id)? => read(db),
+        (Some(_), Some(run_id)) if evidence_store::mark_shown(db, run_id, reviewer)? => read(db),
         _ => Ok(view),
     }
 }
 
 /// Runs `write` on appraisal `appraisal_id`, then serves its view
-/// ([`served`]); no such appraisal is `invalid_input`.
+/// ([`served`]); an appraisal that is not the reviewer's ([`owned`]), or
+/// none, is `invalid_input` before anything is written.
 fn after(
     s: &AppState,
     appraisal_id: i64,
     write: impl FnOnce(&mut dyn bmlib::db::Db) -> Result<(), StoreError>,
 ) -> Result<AppraisalView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = owned(s, &mut db, appraisal_id)?;
     write(&mut db)
-        .and_then(|()| served(s, &mut db, appraisal_id, None))
+        .and_then(|()| served(s, &mut db, appraisal_id, None, reviewer))
         .map_err(|e| not_found_is_input(e, APPRAISAL_NOT_STORED))
 }
 
 /// Appraisal `appraisal_id`'s view of `version`, its editable version
-/// re-derived under the current rules first (`refresh_editable`).
+/// re-derived under the current rules first (`refresh_editable`); one that
+/// is not the reviewer's ([`owned`]) is `invalid_input`.
 fn appraisal_with(
     s: &AppState,
     appraisal_id: i64,
     version: Option<u32>,
 ) -> Result<AppraisalView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = owned(s, &mut db, appraisal_id)?;
     appraisal_store::refresh_editable(&mut db, appraisal_id)
-        .and_then(|_| served(s, &mut db, appraisal_id, version))
+        .and_then(|_| served(s, &mut db, appraisal_id, version, reviewer))
         .map_err(|e| not_found_is_input(e, APPRAISAL_NOT_STORED))
 }
 
@@ -120,20 +149,23 @@ pub async fn appraisal<R: Runtime>(
     blocking(app, move |s| appraisal_with(s, appraisal_id, version)).await
 }
 
-/// Starts an appraisal of paper `paper_id`, refused as the evidence weight's
-/// runs are without full text (`not_full_text`), and returns its view.
+/// Starts the reviewer appraising now's appraisal of paper `paper_id`
+/// ([`appraising`]), refused as the evidence weight's runs are without full
+/// text (`not_full_text`), and returns its view.
 fn start_appraisal_with(s: &AppState, paper_id: &str) -> Result<AppraisalView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = appraising(s, &mut db)?;
     let paper = known_paper(&mut db, paper_id)?;
     // Never a chat error, so no provider to name.
     interrogate::full_text(&mut db, &paper).map_err(|e| CommandError::from_ask(e, ""))?;
-    let id = appraisal_store::start_appraisal(&mut db, &paper)?;
-    served(s, &mut db, id, None).map_err(CommandError::from)
+    let id = appraisal_store::start_appraisal(&mut db, &paper, reviewer)?;
+    served(s, &mut db, id, None, reviewer).map_err(CommandError::from)
 }
 
-/// *Appraise it yourself (first)*: starts an appraisal of the paper, blind
-/// only if no run of it was shown. Its paired run is started by
-/// [`run_appraisal`]. A paper with an open appraisal is `invalid_input`.
+/// *Appraise it yourself (first)*: starts the reviewer's appraisal of the
+/// paper, blind only if no run of it was shown to them. Its paired run is
+/// started by [`run_appraisal`]. A paper the reviewer has an open appraisal
+/// of is `invalid_input`.
 #[tauri::command]
 pub async fn start_appraisal<R: Runtime>(
     app: AppHandle<R>,
@@ -260,6 +292,8 @@ pub async fn edit_appraisal<R: Runtime>(
 ) -> Result<AppraisalView, CommandError> {
     blocking(app, move |s| {
         let mut db = s.connect()?;
+        // Before `from_webview`, which reads the appraisal's text.
+        owned(s, &mut db, appraisal_id)?;
         let edit = from_webview(&mut db, appraisal_id, edit)?;
         after(s, appraisal_id, |db| {
             appraisal_store::edit(db, appraisal_id, &edit)
@@ -313,19 +347,20 @@ pub async fn close_revision<R: Runtime>(
     .await
 }
 
-/// Sets appraisal `appraisal_id` aside, refused (`invalid_input`) while its
-/// paired run holds the slot.
+/// Sets appraisal `appraisal_id` aside, refused (`invalid_input`) when it is
+/// not the reviewer's ([`owned`]), and while its paired run holds the slot.
 fn set_aside_with(s: &AppState, appraisal_id: i64) -> Result<AppraisalView, CommandError> {
+    let mut db = s.connect()?;
+    let reviewer = owned(s, &mut db, appraisal_id)?;
     if *lock(&s.evidence_appraisal) == Some(appraisal_id) {
         log::info!("appraisal {appraisal_id}: set aside refused while its paired run goes");
         return Err(CommandError::invalid_input(STOP_FIRST));
     }
-    let mut db = s.connect()?;
     appraisal_store::set_aside(&mut db, appraisal_id)
         .map_err(|e| not_found_is_input(e, APPRAISAL_NOT_STORED))?;
     // Set aside reads only the row, so a damaged appraisal is set aside too;
     // its view may still fail, which must not read as the set aside failing.
-    served(s, &mut db, appraisal_id, None).map_err(|e| {
+    served(s, &mut db, appraisal_id, None, reviewer).map_err(|e| {
         CommandError::new(
             ErrorKind::Storage,
             format!("The appraisal was set aside but could not be shown: {e}"),
@@ -386,8 +421,9 @@ fn progress_sink(
 
 /// Runs appraisal `appraisal_id`'s paired run (`evidence::run_paired`) on
 /// [`paired_model`]'s model, its key and the paper's room checked before the
-/// provider is reached, and returns the appraisal's view. Progress reports
-/// to `on_event` as counts only.
+/// provider is reached, and returns the appraisal's view. The reviewer is
+/// taken once, at the start, and an appraisal not theirs ([`owned`]) is
+/// `invalid_input`. Progress reports to `on_event` as counts only.
 fn run_appraisal_with(
     s: &AppState,
     appraisal_id: i64,
@@ -396,6 +432,7 @@ fn run_appraisal_with(
     on_event: &Channel<AppraisalEvent>,
 ) -> Result<AppraisalView, CommandError> {
     let mut db = s.connect()?;
+    let reviewer = owned(s, &mut db, appraisal_id)?;
     let a = appraisal_rows::appraisal(&mut db, appraisal_id)?
         .ok_or_else(|| CommandError::invalid_input(APPRAISAL_NOT_STORED))?;
     if a.set_aside_at.is_some() {
@@ -424,7 +461,7 @@ fn run_appraisal_with(
         evidence::run_paired(&mut ctx, appraisal_id, again, stop)
             .map_err(|e| CommandError::from_evidence(e, &provider))?;
     }
-    stored_view(WHAT, served(s, &mut db, appraisal_id, None))
+    stored_view(WHAT, served(s, &mut db, appraisal_id, None, reviewer))
 }
 
 /// Clears the appraisal holding the slot when dropped, a panic's unwind
@@ -472,7 +509,7 @@ pub async fn run_appraisal<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::tests::{mock_app, temp_state};
+    use crate::commands::tests::{mock_app, reviewer, temp_state};
     use crate::state::Release;
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown, TextSpan};
     use bmlib::quality::Domain;
@@ -507,6 +544,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        reviewer(&mut db);
         let p = paper(&mut db);
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         let events = Channel::new(|_| Ok(()));
@@ -527,6 +565,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let p = paper(&mut db);
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         let (_app, h) = mock_app(s);
@@ -542,7 +581,7 @@ mod tests {
             (ErrorKind::InvalidInput, STOP_FIRST)
         );
         assert_eq!(
-            appraisal_store::open_appraisal(&mut db, &p).unwrap(),
+            appraisal_store::open_appraisal(&mut db, &p, me).unwrap(),
             Some(id)
         );
         assert!(!running_elsewhere(&state, id) && running_elsewhere(&state, id + 1));
@@ -622,15 +661,13 @@ mod tests {
         run
     }
 
-    /// When paired run `run` was first shown, and whether the tab's opening
-    /// view says a run of `p` was.
+    /// When paired run `run` was first shown to the reviewer, and whether the
+    /// tab's opening view says a run of `p` was.
     fn shown(s: &AppState, p: &PaperId, run: i64) -> (Option<String>, bool) {
         let mut db = s.connect().unwrap();
-        let at = evidence_store::run(&mut db, run)
-            .unwrap()
-            .unwrap()
-            .first_shown_at;
-        let any = studyanalyzer_core::evidence_view::evidence_view(&mut db, p)
+        let me = reviewer(&mut db);
+        let at = evidence_store::shown_at(&mut db, run, me).unwrap();
+        let any = studyanalyzer_core::evidence_view::evidence_view(&mut db, p, me)
             .unwrap()
             .any_shown;
         (at, any)
@@ -646,6 +683,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        reviewer(&mut db);
         let (revealed, saved) = (paper(&mut db), paper(&mut db));
         let a = start_appraisal_with(&s, revealed.as_str()).unwrap().id;
         let b = start_appraisal_with(&s, saved.as_str()).unwrap().id;
@@ -696,6 +734,203 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// Every row appraisal `id` has and its paired runs, as text, to tell
+    /// whether anything of it was written.
+    fn own_rows(db: &mut dyn bmlib::db::Db, id: i64) -> String {
+        let of_versions = "(SELECT id FROM evidence_appraisal_versions WHERE appraisal_id = ?)";
+        [
+            "SELECT * FROM evidence_appraisals WHERE id = ?".to_string(),
+            "SELECT * FROM evidence_appraisal_outcomes WHERE appraisal_id = ?".into(),
+            "SELECT * FROM evidence_appraisal_versions WHERE appraisal_id = ?".into(),
+            format!("SELECT * FROM evidence_appraisal_answers WHERE version_id IN {of_versions}"),
+            format!("SELECT * FROM evidence_appraisal_domains WHERE version_id IN {of_versions}"),
+            format!("SELECT * FROM evidence_appraisal_overalls WHERE version_id IN {of_versions}"),
+            "SELECT * FROM evidence_runs WHERE appraisal_id = ?".into(),
+        ]
+        .iter()
+        .map(|sql| {
+            format!(
+                "{:?}",
+                bmlib::db::fetch_all(db, sql, &[bmlib::db::Value::from(id)]).unwrap()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+    }
+
+    /// [`own_rows`] of appraisal `id` and every shown mark, as text, to tell
+    /// whether anything was written.
+    fn rows_of(db: &mut dyn bmlib::db::Db, id: i64) -> String {
+        let marks = bmlib::db::fetch_all(db, "SELECT * FROM evidence_shown_marks", &[]).unwrap();
+        format!("{}\n{marks:?}", own_rows(db, id))
+    }
+
+    /// With two reviewers and none chosen this launch, every command that
+    /// starts or names an appraisal is refused with `CHOOSE_REVIEWER_FIRST`
+    /// (the gate comes before the ownership check), and nothing is written.
+    #[test]
+    fn an_appraisal_needs_a_reviewer() {
+        use studyanalyzer_core::config::CHOOSE_REVIEWER_FIRST;
+        use studyanalyzer_core::reviewers::add_reviewer;
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        reviewer(&mut db);
+        let p = paper(&mut db);
+        let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        s.reviewer_confirmed
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        let before = rows_of(&mut db, id);
+        let count = |db: &mut dyn bmlib::db::Db| {
+            bmlib::db::fetch_all(db, "SELECT id FROM evidence_appraisals", &[])
+                .unwrap()
+                .len()
+        };
+        let events = Channel::new(|_| Ok(()));
+        let flag = AtomicBool::new(false);
+        for e in [
+            start_appraisal_with(&s, p.as_str()).unwrap_err(),
+            appraisal_with(&s, id, None).unwrap_err(),
+            set_aside_with(&s, id).unwrap_err(),
+            run_appraisal_with(&s, id, false, &flag, &events).unwrap_err(),
+            after(&s, id, |db| appraisal_store::set_aside(db, id)).unwrap_err(),
+        ] {
+            assert_eq!(
+                (e.kind, e.message.as_str()),
+                (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
+            );
+        }
+        let after_rows = rows_of(&mut db, id);
+        let appraisals = count(&mut db);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((after_rows, appraisals), (before, 1));
+    }
+
+    /// Two reviewers appraise one paper. What A confirms, answers and
+    /// reveals leaves B's blind appraisal as it was; and to B the tab names
+    /// B's own appraisal and none of A's paired run, whose own view is
+    /// refused as not stored and gets no mark of B's.
+    #[test]
+    fn one_reviewers_reveal_is_theirs_alone() {
+        use crate::evidence_commands::{evidence, evidence_run};
+        use bmlib::quality::Answer;
+        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let a = reviewer(&mut db);
+        let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        s.reviewer_confirmed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let p = paper(&mut db);
+        choose_reviewer(&mut db, b).unwrap();
+        let theirs = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        let before = own_rows(&mut db, theirs);
+        choose_reviewer(&mut db, a).unwrap();
+        let mine = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        let run = confirmed_with_d1(&mut db, &p, mine);
+        let (_app, h) = mock_app(s);
+        let answer = AppraisalEdit::Answer {
+            domain: Domain::D1,
+            outcome: None,
+            question_id: "1.1".into(),
+            answer: Some(Answer::Y),
+        };
+        tauri::async_runtime::block_on(edit_appraisal(h.clone(), mine, answer)).unwrap();
+        let view = tauri::async_runtime::block_on(reveal_appraisal(h.clone(), mine)).unwrap();
+        assert!(view.machine.revealed.is_some());
+        assert!(evidence_store::shown_at(&mut db, run, a).unwrap().is_some());
+        assert_eq!(own_rows(&mut db, theirs), before);
+        assert!(!evidence_store::any_shown(&mut db, &p, b).unwrap());
+
+        choose_reviewer(&mut db, b).unwrap();
+        let tab = tauri::async_runtime::block_on(evidence(h.clone(), p.as_str().into())).unwrap();
+        assert_eq!(tab.appraisal.map(|x| x.id), Some(theirs));
+        assert!(!tab.any_shown);
+        assert!(tab.current.is_none() && tab.earlier.is_empty());
+        let e = tauri::async_runtime::block_on(evidence_run(h.clone(), run)).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
+        assert_eq!(evidence_store::shown_at(&mut db, run, b).unwrap(), None);
+        assert_eq!(own_rows(&mut db, theirs), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Another reviewer's appraisal is refused as not stored by every
+    /// command that names it, before anything of it is read or written: its
+    /// rows, its paired run and the shown marks stay as they were.
+    #[test]
+    fn another_reviewers_appraisal_is_refused_before_any_write() {
+        use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        reviewer(&mut db);
+        let p = paper(&mut db);
+        let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
+        confirmed_with_d1(&mut db, &p, id);
+        let b = add_reviewer(&mut db, "Ben", "trainee").unwrap();
+        choose_reviewer(&mut db, b).unwrap();
+        s.reviewer_confirmed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let before = rows_of(&mut db, id);
+        let (_app, h) = mock_app(s);
+        let state = h.state::<AppState>();
+        let not_stored = |r: Result<AppraisalView, CommandError>, what: &str| {
+            let e = r.unwrap_err();
+            assert_eq!(
+                (e.kind, e.message.as_str()),
+                (ErrorKind::InvalidInput, APPRAISAL_NOT_STORED),
+                "{what}"
+            );
+        };
+        not_stored(appraisal_with(&state, id, None), "appraisal");
+        // A span past the text: refused as not stored, so before `from_webview`.
+        let far = AppraisalEdit::Mark {
+            domain: Domain::D1,
+            outcome: None,
+            question_id: "1.1".into(),
+            span: Some(Utf16Span {
+                start: 0,
+                end: 99_999,
+            }),
+        };
+        not_stored(
+            tauri::async_runtime::block_on(edit_appraisal(h.clone(), id, far)),
+            "edit",
+        );
+        let input = ConfirmInput {
+            design: "rct".into(),
+            rct_layout: Some("parallel".into()),
+            outcomes: vec![],
+        };
+        not_stored(
+            tauri::async_runtime::block_on(confirm_appraisal(h.clone(), id, input)),
+            "confirm",
+        );
+        not_stored(
+            tauri::async_runtime::block_on(save_appraisal(h.clone(), id)),
+            "save",
+        );
+        not_stored(
+            tauri::async_runtime::block_on(reveal_appraisal(h.clone(), id)),
+            "reveal",
+        );
+        not_stored(
+            tauri::async_runtime::block_on(close_revision(h.clone(), id)),
+            "close",
+        );
+        not_stored(set_aside_with(&state, id), "set aside");
+        let events = Channel::new(|_| Ok(()));
+        for again in [false, true] {
+            let flag = AtomicBool::new(false);
+            not_stored(run_appraisal_with(&state, id, again, &flag, &events), "run");
+        }
+        let after = rows_of(&mut db, id);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(after, before);
+    }
+
     /// A damaged appraisal leaves the Evidence tab open on its summary, and
     /// can be set aside through the command: the set aside is kept, and only
     /// the view after it reports the damage.
@@ -704,6 +939,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
         let p = paper(&mut db);
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         bmlib::db::execute(
@@ -733,7 +969,10 @@ mod tests {
             "{}",
             e.message
         );
-        assert_eq!(appraisal_store::open_appraisal(&mut db, &p).unwrap(), None);
+        assert_eq!(
+            appraisal_store::open_appraisal(&mut db, &p, me).unwrap(),
+            None
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -744,6 +983,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        reviewer(&mut db);
         let p = paper(&mut db);
         let id = start_appraisal_with(&s, p.as_str()).unwrap().id;
         let cid = store::latest_canonical_id(&mut db, &p).unwrap().unwrap();
@@ -780,6 +1020,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let mut db = s.connect().unwrap();
+        reviewer(&mut db);
         let bare = store::create_paper(&mut db, &Default::default(), None).unwrap();
         let e = start_appraisal_with(&s, bare.as_str()).unwrap_err();
         assert_eq!(e.kind, ErrorKind::NotFullText);

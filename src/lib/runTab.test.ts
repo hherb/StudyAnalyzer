@@ -70,6 +70,35 @@ describe("opening the tab", () => {
   });
 });
 
+describe("reset", () => {
+  test("reset forgets the view and the run shown", async () => {
+    const run = { id: 1, canonical_id: 2 };
+    const loadView = vi.fn(async () => ({ current: run }) as View);
+    const { t } = tab({ loadView, loadRun: async () => run });
+    await t.open(async () => {}, () => false, false);
+    t.current = "cite" as never;
+    expect(t.view).not.toBeNull();
+    // Only an idle tab may be reset: a run or a load is not idle.
+    expect(t.idle).toBe(true);
+    for (const flag of ["running", "working"] as const) {
+      t[flag] = true;
+      expect(t.idle).toBe(false);
+      t[flag] = false;
+    }
+    t.reset();
+    expect([t.view, t.shown, t.text, t.current, t.notice, t.progress]).toEqual(Array(6).fill(null));
+    let late: (r: Run) => void = () => {};
+    const pending = t.showRun(new Promise<Run>((r) => (late = r)));
+    t.reset();
+    late(run);
+    await pending;
+    expect(t.shown).toBeNull();
+    await t.open(async () => {}, () => false, false);
+    expect(loadView).toHaveBeenCalledTimes(2);
+    expect(t.view).not.toBeNull();
+  });
+});
+
 describe("a run", () => {
   test("a stored run's view replaces the old one; an earlier run shown is read-only", async () => {
     const { t } = tab();

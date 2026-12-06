@@ -159,38 +159,52 @@ pub enum AppraisalEdit<S = TextSpan> {
     },
 }
 
-/// Starts an appraisal of `paper` on its latest canonical text, with an
-/// empty first record under the current rules, and returns its id. It is
-/// blind only if no run of the paper has been shown (`first_shown_at`). A
-/// paper with an open appraisal already is [`StoreError::Invalid`]; one with
-/// no text is [`StoreError::NotFound`].
-pub fn start_appraisal(db: &mut dyn Db, paper: &PaperId) -> Result<i64, StoreError> {
+/// Starts reviewer `reviewer`'s appraisal of `paper` on its latest canonical
+/// text, with an empty first record under the current rules, and returns its
+/// id. It records the reviewer and the expertise they declare now
+/// (`expertise_at_start`), and is blind only if no run of the paper has been
+/// shown to that reviewer ([`any_shown`]). A reviewer with an open appraisal
+/// of the paper already is [`StoreError::Invalid`]; a paper with no text, or
+/// no such reviewer, is [`StoreError::NotFound`].
+pub fn start_appraisal(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<i64, StoreError> {
     transaction_with(db, |tx| {
         let canonical_id = latest_canonical_id(tx, paper)?
             .ok_or_else(|| StoreError::NotFound(format!("paper {}'s full text", paper.as_str())))?;
-        if open_appraisal(tx, paper)?.is_some() {
+        let expertise = fetch_one(
+            tx,
+            "SELECT expertise FROM reviewers WHERE id = ?",
+            &[Value::from(reviewer)],
+        )?
+        .ok_or_else(|| StoreError::NotFound(format!("reviewer {reviewer}")))?
+        .get_str("expertise")?
+        .to_string();
+        if open_appraisal(tx, paper, reviewer)?.is_some() {
             log::info!(
-                "paper {}: a second appraisal refused, one is open",
+                "paper {}: a second appraisal by reviewer {reviewer} refused, one is open",
                 paper.as_str()
             );
             return Err(StoreError::Invalid(
                 "This paper already has an open appraisal; set it aside to start another.".into(),
             ));
         }
-        let shown = any_shown(tx, paper)?;
+        let shown = any_shown(tx, paper, reviewer)?;
         execute(
             tx,
-            "INSERT INTO evidence_appraisals (paper_id, canonical_id, blind) VALUES (?, ?, ?)",
+            "INSERT INTO evidence_appraisals
+               (paper_id, canonical_id, blind, reviewer_id, expertise_at_start)
+             VALUES (?, ?, ?, ?, ?)",
             &[
                 Value::from(paper.as_str()),
                 Value::from(canonical_id),
                 Value::from(!shown),
+                Value::from(reviewer),
+                Value::from(expertise),
             ],
         )?;
         let id = last_id(tx)?;
         insert_version(tx, id, 0)?;
         log::info!(
-            "appraisal {id} started on paper {} ({})",
+            "appraisal {id} started on paper {} by reviewer {reviewer} ({})",
             paper.as_str(),
             if shown { "not blind" } else { "blind" }
         );
@@ -435,15 +449,42 @@ pub fn refresh_editable(db: &mut dyn Db, appraisal_id: i64) -> Result<bool, Stor
     })
 }
 
-/// The id of `paper`'s open (not set-aside) appraisal, if it has one.
-pub fn open_appraisal(db: &mut dyn Db, paper: &PaperId) -> Result<Option<i64>, StoreError> {
+/// The id of reviewer `reviewer`'s open (not set-aside) appraisal of
+/// `paper`, if they have one.
+pub fn open_appraisal(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: i64,
+) -> Result<Option<i64>, StoreError> {
     Ok(fetch_one(
         db,
-        "SELECT id FROM evidence_appraisals WHERE paper_id = ? AND set_aside_at IS NULL",
-        &[Value::from(paper.as_str())],
+        "SELECT id FROM evidence_appraisals
+         WHERE paper_id = ? AND reviewer_id = ? AND set_aside_at IS NULL",
+        &[Value::from(paper.as_str()), Value::from(reviewer)],
     )?
     .map(|r| r.get_i64("id"))
     .transpose()?)
+}
+
+/// The reviewer appraisal `appraisal_id` belongs to, `None` for one made
+/// before there were reviewers and not yet given one. Only that column is
+/// read, so a damaged appraisal can still be checked and set aside. No such
+/// appraisal is [`StoreError::NotFound`]; a reviewer that is not a number is
+/// [`StoreError::Corrupt`], never taken for none.
+pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i64>, StoreError> {
+    let r = fetch_one(
+        db,
+        "SELECT reviewer_id FROM evidence_appraisals WHERE id = ?",
+        &[Value::from(appraisal_id)],
+    )?
+    .ok_or_else(|| StoreError::NotFound(format!("appraisal {appraisal_id}")))?;
+    match r.get("reviewer_id")? {
+        Value::Null => Ok(None),
+        Value::Int(id) => Ok(Some(*id)),
+        other => Err(StoreError::Corrupt(format!(
+            "appraisal {appraisal_id}: reviewer_id is {other:?}"
+        ))),
+    }
 }
 
 /// The reader's record in version `v`, as completeness and conformance read
@@ -1095,6 +1136,8 @@ pub(crate) mod tests {
     use crate::evidence_store::tests::{kind_and_status, save_pending, save_step};
     use crate::evidence_store::{create_run, pending_steps, EvidenceStep};
     use crate::pico_store::tests::{count, paper_with_pmid, paper_with_text};
+    use crate::reviewers::tests::me;
+    use crate::reviewers::{add_reviewer, reviewers, update_reviewer};
     use crate::store::open_memory_store;
     use crate::view::Utf16Span;
     use bmlib::db::{execute, fetch_one, Value};
@@ -1156,8 +1199,9 @@ pub(crate) mod tests {
 
     /// A paper, its text, a started appraisal and its waiting paired run.
     fn proposed(c: &mut Connection) -> (PaperId, i64, i64, i64) {
+        let me = me(c);
         let (p, cid) = paper_with_text(c);
-        let aid = start_appraisal(c, &p).unwrap();
+        let aid = start_appraisal(c, &p, me).unwrap();
         let run = paired_run(c, &p, cid, aid);
         (p, cid, aid, run)
     }
@@ -1288,8 +1332,9 @@ pub(crate) mod tests {
     #[test]
     fn start_is_blind_only_when_nothing_was_shown() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
-        let a = start_appraisal(&mut c, &p).unwrap();
+        let a = start_appraisal(&mut c, &p, me).unwrap();
         let got = stored(&mut c, a);
         assert!(got.blind);
         assert_eq!(got.state, AppraisalState::Confirming);
@@ -1303,28 +1348,115 @@ pub(crate) mod tests {
         let run = create_run(&mut c, &p, cid, "m", None).unwrap();
         execute(
             &mut c,
-            "UPDATE evidence_runs SET first_shown_at = datetime('now') WHERE id = ?",
-            &[Value::from(run)],
+            "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+             VALUES (?, ?, datetime('now'))",
+            &[Value::from(run), Value::from(me)],
         )
         .unwrap();
-        let b = start_appraisal(&mut c, &p).unwrap();
+        let b = start_appraisal(&mut c, &p, me).unwrap();
         assert!(!stored(&mut c, b).blind);
     }
 
-    /// A second appraisal of a paper with one open is refused; another
-    /// paper has its own.
+    /// A second open appraisal of a paper by the same reviewer is refused;
+    /// another reviewer, or another paper, has their own.
     #[test]
-    fn one_open_appraisal_per_paper() {
+    fn one_open_appraisal_per_paper_and_reviewer() {
+        let mut c = open_memory_store().unwrap();
+        let a = me(&mut c);
+        let b = add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        let (p, _) = paper_with_text(&mut c);
+        let first = start_appraisal(&mut c, &p, a).unwrap();
+        let other = start_appraisal(&mut c, &p, b).unwrap();
+        assert_ne!(first, other);
+        refused(start_appraisal(&mut c, &p, a));
+        assert_eq!(count(&mut c, "evidence_appraisals"), 2);
+        assert_eq!(open_appraisal(&mut c, &p, a).unwrap(), Some(first));
+        assert_eq!(open_appraisal(&mut c, &p, b).unwrap(), Some(other));
+        let (q, _) = paper_with_pmid(&mut c, "2");
+        let third = start_appraisal(&mut c, &q, a).unwrap();
+        assert_eq!(open_appraisal(&mut c, &q, a).unwrap(), Some(third));
+        assert_eq!(open_appraisal(&mut c, &q, b).unwrap(), None);
+    }
+
+    /// Whether an appraisal starts blind is judged by what its own reviewer
+    /// was shown.
+    #[test]
+    fn blind_is_judged_per_reviewer() {
+        let mut c = open_memory_store().unwrap();
+        let a = me(&mut c);
+        let b = add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let run = create_run(&mut c, &p, cid, "m", None).unwrap();
+        execute(
+            &mut c,
+            "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+             VALUES (?, ?, datetime('now'))",
+            &[Value::from(run), Value::from(a)],
+        )
+        .unwrap();
+        let theirs = start_appraisal(&mut c, &p, a).unwrap();
+        let mine = start_appraisal(&mut c, &p, b).unwrap();
+        assert!(!stored(&mut c, theirs).blind);
+        assert!(stored(&mut c, mine).blind);
+    }
+
+    /// An appraisal keeps the expertise its reviewer declared when it
+    /// started, whatever they declare later.
+    #[test]
+    fn an_appraisal_keeps_its_reviewers_expertise_at_start() {
+        let mut c = open_memory_store().unwrap();
+        let r = add_reviewer(&mut c, "Ada", "student").unwrap();
+        let (p, _) = paper_with_text(&mut c);
+        let aid = start_appraisal(&mut c, &p, r).unwrap();
+        update_reviewer(&mut c, r, "Ada", "specialist").unwrap();
+        let row = fetch_one(
+            &mut c,
+            "SELECT reviewer_id, expertise_at_start FROM evidence_appraisals WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(row.get_i64("reviewer_id").unwrap(), r);
+        assert_eq!(row.get_str("expertise_at_start").unwrap(), "student");
+        // The update itself is stored, and the next appraisal starts with it.
+        assert_eq!(reviewers(&mut c).unwrap()[0].expertise, "specialist");
+        set_aside(&mut c, aid).unwrap();
+        let next = start_appraisal(&mut c, &p, r).unwrap();
+        let row = fetch_one(
+            &mut c,
+            "SELECT expertise_at_start FROM evidence_appraisals WHERE id = ?",
+            &[Value::from(next)],
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(row.get_str("expertise_at_start").unwrap(), "specialist");
+    }
+
+    /// `reviewer_of` names the appraisal's reviewer; no such appraisal is
+    /// `NotFound`.
+    #[test]
+    fn reviewer_of() {
         let mut c = open_memory_store().unwrap();
         let (p, _) = paper_with_text(&mut c);
-        let a = start_appraisal(&mut c, &p).unwrap();
-        refused(start_appraisal(&mut c, &p));
-        assert_eq!(count(&mut c, "evidence_appraisals"), 1);
-        assert_eq!(open_appraisal(&mut c, &p).unwrap(), Some(a));
-        let (q, _) = paper_with_pmid(&mut c, "2");
-        let b = start_appraisal(&mut c, &q).unwrap();
-        assert_ne!(a, b);
-        assert_eq!(open_appraisal(&mut c, &q).unwrap(), Some(b));
+        let me = me(&mut c);
+        let aid = start_appraisal(&mut c, &p, me).unwrap();
+        assert_eq!(super::reviewer_of(&mut c, aid).unwrap(), Some(me));
+        assert!(matches!(
+            super::reviewer_of(&mut c, 99),
+            Err(StoreError::NotFound(_))
+        ));
+        // A reviewer that is not a number is damage, not "no reviewer".
+        execute(&mut c, "PRAGMA foreign_keys = OFF", &[]).unwrap();
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET reviewer_id = 'x' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        assert!(matches!(
+            super::reviewer_of(&mut c, aid),
+            Err(StoreError::Corrupt(_))
+        ));
     }
 
     /// A set-aside appraisal is kept, readable, and makes room for a new one;
@@ -1332,15 +1464,16 @@ pub(crate) mod tests {
     #[test]
     fn set_aside_allows_a_new_one() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, _) = paper_with_text(&mut c);
-        let a = start_appraisal(&mut c, &p).unwrap();
+        let a = start_appraisal(&mut c, &p, me).unwrap();
         set_aside(&mut c, a).unwrap();
         refused(set_aside(&mut c, a));
-        assert_eq!(open_appraisal(&mut c, &p).unwrap(), None);
+        assert_eq!(open_appraisal(&mut c, &p, me).unwrap(), None);
         assert!(stored(&mut c, a).set_aside_at.is_some());
-        let b = start_appraisal(&mut c, &p).unwrap();
+        let b = start_appraisal(&mut c, &p, me).unwrap();
         assert_ne!(a, b);
-        assert_eq!(open_appraisal(&mut c, &p).unwrap(), Some(b));
+        assert_eq!(open_appraisal(&mut c, &p, me).unwrap(), Some(b));
         assert_eq!(count(&mut c, "evidence_appraisals"), 2);
     }
 
@@ -1349,8 +1482,9 @@ pub(crate) mod tests {
     #[test]
     fn confirm_needs_the_proposals() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
-        let a = start_appraisal(&mut c, &p).unwrap();
+        let a = start_appraisal(&mut c, &p, me).unwrap();
         refused(confirm(&mut c, a, &input(2)));
         let run = pair(&mut c, &p, cid, a);
         refused(confirm(&mut c, a, &input(2)));

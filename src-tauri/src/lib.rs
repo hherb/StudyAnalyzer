@@ -11,9 +11,11 @@ mod error;
 mod evidence_commands;
 mod grants;
 mod handoff;
+mod reviewer_commands;
 mod state;
 
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 
 use bmlib::secrets::KeyBundle;
@@ -109,6 +111,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         prisma_stop: StopSlot::default(),
         evidence_stop: StopSlot::default(),
         evidence_appraisal: Mutex::new(None),
+        reviewer_confirmed: AtomicBool::new(false),
         download_stop: StopSlot::default(),
         secrets: Box::new(KeyBundle::keyring(KEYCHAIN_SERVICE)),
         limits: Mutex::new(HashMap::new()),
@@ -218,6 +221,10 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         evidence_commands::evidence_run,
         evidence_commands::run_evidence,
         evidence_commands::stop_evidence,
+        reviewer_commands::reviewers,
+        reviewer_commands::add_reviewer,
+        reviewer_commands::choose_reviewer,
+        reviewer_commands::update_reviewer,
         appraisal_commands::appraisal,
         appraisal_commands::start_appraisal,
         appraisal_commands::confirm_appraisal,

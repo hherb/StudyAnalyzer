@@ -148,6 +148,26 @@ export function tabMode(view: EvidenceView): TabMode {
   return view.any_shown ? "machine" : "choice";
 }
 
+/**
+ * Which side of the Evidence tab shows: `tabMode`, turned to the machine's
+ * runs by *Show the machine's verdict* on the choice (`machineChosen`) or by
+ * *Machine runs* beside an appraisal already `revealed` (`machineRuns`). An
+ * appraisal not yet revealed stays on the appraisal whatever the switches
+ * hold, and the choice stays the choice until it is made: the opening view
+ * carries a run this reviewer was never shown, and only this keeps it off
+ * the screen.
+ */
+export function shownMode(
+  view: EvidenceView,
+  machineChosen: boolean,
+  machineRuns: boolean,
+  revealed: boolean,
+): TabMode {
+  const mode = tabMode(view);
+  if (mode === "appraisal") return machineRuns && revealed ? "machine" : mode;
+  return mode === "choice" && machineChosen ? "machine" : mode;
+}
+
 /** Appraisal `a` as the tab's opening view names it. */
 export function summaryOf(a: AppraisalView): AppraisalSummary {
   return { id: a.id, state: a.state, blind: a.blind, set_aside: a.set_aside_at !== null };

@@ -706,7 +706,7 @@ export interface EvidenceRunView {
   model: string;
   /** When it was started (stored text, UTC). */
   created_at: string;
-  /** When the tab first showed it with a RoB 2 result. */
+  /** When the tab first showed it with a RoB 2 result to the reviewer appraising now. */
   first_shown_at: string | null;
   /** `incomplete` or `complete`. */
   status: (typeof RUN_STATUSES)[number];
@@ -746,21 +746,41 @@ export interface EvidenceRunSummary {
   /** `incomplete` or `complete`. */
   status: (typeof RUN_STATUSES)[number];
 }
+/** One reviewer of this install, as the Evidence weight tab names who is appraising. */
+export interface Reviewer {
+  /** The reviewer's id. */
+  id: number;
+  /** The name as typed, trimmed. */
+  name: string;
+  /** The declared expertise. */
+  expertise: string;
+  /** When the reviewer was added (stored text, UTC). */
+  created_at: string;
+}
+/** The reviewers, who is current, and whether to ask the reader to choose. */
+export interface ReviewersView {
+  /** Every reviewer, oldest first. */
+  reviewers: Reviewer[];
+  /** The current reviewer's id (appraising once this launch's choice is made), if the setting names one. */
+  current: number | null;
+  /** Whether the reader must choose who is appraising before the tab opens. */
+  ask: boolean;
+}
 /** Everything the Evidence weight tab opens with. */
 export interface EvidenceView {
   /** The paper's latest text, the one a run goes to. */
   canonical_id: number;
-  /** The newest run on that text, if there is one and it can be read. */
+  /** The newest run on that text the reviewer may be served, if there is one and it can be read. */
   current: EvidenceRunView | null;
   /** Why the newest run on that text cannot be read (`current` is then null); the run stays stored. */
   current_error: string | null;
-  /** Every other run, newest first. */
+  /** Every other run in the reviewer's list, newest first. */
   earlier: EvidenceRunSummary[];
-  /** The paper's newest appraisal by the reader (open, or set aside when none is open). */
+  /** The reviewer's newest appraisal of the paper (open, or set aside when none is open). */
   appraisal: AppraisalSummary | null;
-  /** The paper's open appraisal whose row cannot be read (`appraisal` is then null): it can still be set aside. */
+  /** The reviewer's open appraisal of the paper whose row cannot be read (`appraisal` is then null): it can still be set aside. */
   appraisal_error: DamagedAppraisal | null;
-  /** Whether any run of the paper was shown with a RoB 2 result: then no blind appraisal is offered. */
+  /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
 }
 /** What arrives while an evidence weight run works. */
@@ -786,7 +806,7 @@ export interface AppraisalSummary {
   /** Whether it was set aside. */
   set_aside: boolean;
 }
-/** The paper's newest appraisal when its row cannot be read (a design bmlib no longer knows, a mistyped value). */
+/** The reviewer's newest appraisal of the paper when its row cannot be read (a design bmlib no longer knows, a mistyped value). */
 export interface DamagedAppraisal {
   /** The appraisal's id, so it can still be set aside. */
   id: number;
@@ -1312,6 +1332,16 @@ export const runEvidence = (paperId: string, continueRun: number | null, onEvent
  * `runEvidence` then rejects with `cancelled`. Resolves to whether a run was going (see `stopWhilePending`).
  */
 export const stopEvidence = () => invoke<boolean>("stop_evidence");
+/** The reviewers of this install, who is current, and whether to ask who is appraising. */
+export const reviewers = () => invoke<ReviewersView>("reviewers");
+/** Adds a reviewer; `choose` makes them the one appraising (the first ever always is). Refused while an evidence run goes if that would change who is. */
+export const addReviewer = (name: string, expertise: string, choose: boolean) =>
+  invoke<ReviewersView>("add_reviewer", { name, expertise, choose });
+/** Makes a stored reviewer the one appraising now; refused while an evidence run goes unless they already are. */
+export const chooseReviewer = (reviewerId: number) => invoke<ReviewersView>("choose_reviewer", { reviewerId });
+/** Renames a stored reviewer and sets their declared expertise. */
+export const updateReviewer = (reviewerId: number, name: string, expertise: string) =>
+  invoke<ReviewersView>("update_reviewer", { reviewerId, name, expertise });
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });

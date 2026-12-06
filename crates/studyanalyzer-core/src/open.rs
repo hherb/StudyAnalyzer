@@ -2833,13 +2833,15 @@ mod tests {
     #[test]
     fn text_with_appraisal_marks_not_rederived() {
         use crate::appraisal_store::start_appraisal;
+        use crate::reviewers::tests::me;
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let src = FakeSource::new(vec![]);
         let id = open_file(&mut c, &src, "article.xml", JATS);
         let paper = PaperId(id.clone());
         age_canonical(&mut c, SourceKind::Jats);
         let before = latest_canonical(&mut c, &paper).unwrap().unwrap();
-        start_appraisal(&mut c, &paper).unwrap();
+        start_appraisal(&mut c, &paper, me).unwrap();
         execute(
             &mut c,
             "INSERT INTO evidence_appraisal_answers (version_id, domain, question_id, mark_start,

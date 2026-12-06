@@ -115,6 +115,68 @@ describe("opening", () => {
   });
 });
 
+describe("reset", () => {
+  test("reset forgets the appraisal shown", async () => {
+    api.appraisal.mockResolvedValue(confirming);
+    const { t } = tab();
+    await t.open(confirming.id);
+    t.current = { number: 1 } as never;
+    t.marking = { domain: "D1", outcome: null, question_id: "1.1" };
+    t.confirmDraft!.outcomes[0].name = "edited";
+    t.reset();
+    expect([t.view, t.text, t.current, t.progress, t.notice, t.marking, t.confirmDraft]).toEqual(Array(7).fill(null));
+    // The draft is kept by its appraisal's id: opened again, it is as the reader left it.
+    await t.open(confirming.id);
+    expect(t.confirmDraft!.outcomes[0].name).toBe("edited");
+    api.appraisal.mockResolvedValue({ ...done, id: 2 });
+    t.reset();
+    await t.open(2);
+    expect(t.view?.id).toBe(2);
+  });
+
+  test("a write pending across reset leaves no view", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const { t, views } = tab();
+    await t.open(1);
+    let release = () => {};
+    api.editAppraisal.mockImplementationOnce(() => new Promise((r) => (release = () => r({ ...done, started_at: "late" }))));
+    const note = t.edit({ kind: "note", domain: "D1", outcome: null, note: "a" });
+    await new Promise((r) => setTimeout(r, 5));
+    t.reset();
+    release();
+    expect(await note).toBe(true);
+    expect(t.view).toBeNull();
+    expect(views.at(-1)?.started_at).not.toBe("late");
+    expect(t.writing).toBe(false);
+  });
+
+  test("writing is true while a write is queued", async () => {
+    api.appraisal.mockResolvedValue(done);
+    const { t } = tab();
+    expect(t.writing).toBe(false);
+    await t.open(1);
+    expect(t.writing).toBe(false);
+    let release = () => {};
+    api.editAppraisal.mockImplementationOnce(() => new Promise((r) => (release = () => r(done))));
+    const note = t.edit({ kind: "note", domain: "D1", outcome: null, note: "a" });
+    expect(t.writing).toBe(true);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(t.writing).toBe(true);
+    // A queued write is not idle: the reviewer may not change until it is stored.
+    expect(t.idle).toBe(false);
+    release();
+    await note;
+    expect(t.writing).toBe(false);
+    expect(t.idle).toBe(true);
+    for (const flag of ["running", "working", "settingAside"] as const) {
+      t[flag] = true;
+      expect(t.idle).toBe(false);
+      t[flag] = false;
+    }
+    expect(t.idle).toBe(true);
+  });
+});
+
 describe("the reader's steps", () => {
   test("starting one runs its paired run", async () => {
     api.startAppraisal.mockResolvedValue({ ...confirming, machine: { ...confirming.machine, run_id: null } });

@@ -80,6 +80,11 @@ export class RunTab<
     this.opts = opts;
   }
 
+  /** Whether nothing runs or loads, so the host may change who the tab is for (`reset`). */
+  get idle(): boolean {
+    return !this.running && !this.working;
+  }
+
   /** Whether the run shown is an earlier one, not the view's current run. */
   get readOnly(): boolean {
     return this.shown !== null && this.shown.id !== this.view?.current?.id;
@@ -100,6 +105,23 @@ export class RunTab<
     this.shown = run;
     this.text = text;
     this.current = null;
+  }
+
+  /**
+   * Forgets the view and the run shown (`view`, `shown`, `text`, `current`,
+   * `notice`, `progress` become null), and drops a run still being fetched
+   * when it arrives. It leaves `running`, `stopping` and `working` alone: it
+   * is only called when `idle`, after the reviewer changed. `attempted` stays
+   * so the tab still auto-runs at most once per mount.
+   */
+  reset(): void {
+    this.showCount++;
+    this.view = null;
+    this.shown = null;
+    this.text = null;
+    this.current = null;
+    this.notice = null;
+    this.progress = null;
   }
 
   /** Runs a load, marking the tab busy and reporting any failure as `where`. */

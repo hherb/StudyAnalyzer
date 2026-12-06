@@ -4,19 +4,22 @@
    * from the provider's listing or typed — and the context window it is
    * given), each provider's API key (kept in the OS keychain; only whether
    * one is there is ever shown), the shared paper library
-   * (`LibrarySetting`, which reads and stores its own setting), the contact
+   * (`LibrarySetting`, which reads and stores its own setting), the
+   * reviewers of this install (`Reviewers`, read here on mount), the contact
    * email for the full-text sources, and the debugging switch. The model
    * part reads and stores its settings itself and passes every failure to
    * `onerror`, already logged.
    * `email`: the stored contact email; `onsave` stores a new one.
    * `keepMismatched`: the stored debugging setting, `null` while unknown (the
    *   switch is then disabled); `onkeepmismatched` stores a new value.
-   * `onerror`: shows a failure of the model or library settings.
+   * `onerror`: shows a failure of the model, library or reviewer settings.
    * `onback`: leaves Settings.
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
   import LibrarySetting from "./LibrarySetting.svelte";
+  import Reviewers from "./Reviewers.svelte";
+  import { REVIEWER_LABELS } from "../lib/reviewers";
   import { keyStatus, modelChoices, parseContextTokens } from "../lib/interrogator";
 
   let {
@@ -177,7 +180,14 @@
     await Promise.all([readWindow(llm?.model ?? null), readModels(provider)]);
   }
 
+  /** The reviewers of this install; null until read. */
+  let reviewers = $state<api.ReviewersView | null>(null);
+
   onMount(async () => {
+    api.reviewers().then(
+      (v) => (reviewers = v),
+      (e) => report("reviewers", e),
+    );
     try {
       const s = await api.llmSettings();
       const at = s.model?.indexOf(":") ?? -1;
@@ -287,6 +297,10 @@
   {/each}
   <h3>Paper library</h3>
   <LibrarySetting {onerror} bind:busy={libraryBusy} />
+  <h3>{REVIEWER_LABELS.heading}</h3>
+  {#if reviewers}
+    <Reviewers view={reviewers} edit={true} busy={false} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
+  {/if}
   <h3>Full-text sources</h3>
   <form
     onsubmit={(e) => {

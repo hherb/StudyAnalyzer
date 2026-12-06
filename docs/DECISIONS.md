@@ -251,12 +251,13 @@ in flight and what is owed stays in `HANDOVER.md`.
   outcomes (it is what bmlib's `paper_weight` is), shown only for a complete
   `assessed` run with every step done. The view never calls `ladders()`; a
   test pins the equality with bmlib on a current run.
-- **`first_shown_at`** is set only if still empty, when a run with a done
-  domain step is served: by `evidence`, `evidence_run` and also by
-  `run_evidence` on the view it returns (what the tab renders), so a run
-  shown straight after finishing is marked too. It is stamped then even if
-  the user switched tabs meanwhile: this errs towards "not blind", the
-  strict-evidence side.
+- **`first_shown_at`** (since 4b a mark per reviewer in
+  `evidence_shown_marks`; see *Evidence weight reviewers*) is set only if
+  still empty, when a run with a done domain step is served: by `evidence`,
+  `evidence_run` and also by `run_evidence` on the view it returns (what the
+  tab renders), so a run shown straight after finishing is marked too. It is
+  stamped then even if the user switched tabs meanwhile: this errs towards
+  "not blind", the strict-evidence side.
 - **Continue sizes its budget with the run's stored outcomes first**, so a
   window too small is `TooLong` with nothing set back.
 - **A run stopped as too long for its window is marked `too_long`**
@@ -315,10 +316,11 @@ in flight and what is owed stays in `HANDOVER.md`.
   `appraisal_store.rs`. `derived` returns
   `Result<Option<Judgement>, Rob2Error>`; `appraisal_view` takes
   `running_elsewhere: bool`.
-- **Blind is decided at start**: only if no run of the paper has
-  `first_shown_at`. `save` and `reveal_now` set `revealed_at`; a reveal
-  before a save also clears `blind`, and so does an unpaired run marked
-  shown (`mark_shown`) while the appraisal is open and not revealed.
+- **Blind is decided at start**: only if no run of the paper was shown to
+  its reviewer (`first_shown_at`; since 4b a mark per reviewer in
+  `evidence_shown_marks`). `save` and `reveal_now` set `revealed_at`; a
+  reveal before a save also clears `blind`, and so does an unpaired run
+  marked shown (`mark_shown`) while the appraisal is open and not revealed.
 - **A hidden run** (paired, no `revealed_at`, a set-aside one too) is left
   out of the view, `latest_run` and `runs`, and refused by `evidence_run`
   and phase 2's Continue. Neutrality holds at three layers: errors
@@ -331,12 +333,13 @@ in flight and what is owed stays in `HANDOVER.md`.
   failed run's stop, and its pace (a not-needed escalation step finishes
   at once), can hint whether the machine asked the escalation question for
   an outcome.
-- **When a run counts as shown** (`first_shown_at`, so a later appraisal is
-  not blind): the opening view marks the current run only when something
-  was already shown and no appraisal is open; a run the reader started is
-  marked whether it finished, stopped or failed; *Show the machine's
-  verdict* serves, and so marks, the run; a paired run is marked only at
-  its appraisal's reveal or save.
+- **When a run counts as shown** (`first_shown_at`, since 4b a mark per
+  reviewer in `evidence_shown_marks`, so a later appraisal is not blind):
+  the opening view marks the current run only when something was already
+  shown and no appraisal is open; a run the reader started is marked whether
+  it finished, stopped or failed; *Show the machine's verdict* serves, and
+  so marks, the run; a paired run is marked only at its appraisal's reveal
+  or save.
 - **`AppraisalSummary` comes from the appraisal row only.** A damaged row is
   held apart as `appraisal_error`, and the tab offers *set aside*, as
   `current_error` does for a run. Set aside is refused while the paired run
@@ -356,6 +359,94 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **Awaiting the maintainer's sign-off:** compare shows the open revision
   by default while one is open (Rust's `pick(None)`); design §6 says the
   first record.
+
+## Evidence weight reviewers (plan `2026-12-05-evidence-tab-4b-reviewers.md`)
+
+- **Reviewers** (migration 18, `reviewers.rs`) have a name (trimmed, 1 to 80
+  characters, unique without case by `name_key`), a UUID made once and never
+  sent to the webview, and an expertise slug (`EXPERTISE_LEVELS`, bmlib's
+  file has the same four; text, no enum, shown as stored; the contract
+  fixture pins the webview's list to it). None is ever deleted. The current
+  one is the setting `current_reviewer`; one that names no reviewer reads as
+  none, and the tab asks.
+- **The gate is in Rust.** `reviewers::appraising(db, confirmed)` gives the
+  current reviewer's id, or refuses when there is none, or two or more and
+  none was chosen this launch (`AppState::reviewer_confirmed`). `evidence`,
+  `evidence_run`, `run_evidence` and every appraisal command call it first.
+  `ReviewersView.ask` is the same rule, so the webview shows the prompt
+  and never meets the refusal.
+- **Shown marks.** `evidence_runs.first_shown_at` is gone;
+  `evidence_shown_marks` holds run, reviewer and first shown at. A run
+  view's `first_shown_at` is the reviewer's own mark. Marking an unpaired
+  run clears `blind` only on that reviewer's open, unrevealed appraisal.
+- **Today's rows.** Appraisals and marks from before this phase have no
+  reviewer until the first one is added, who takes them all in that
+  transaction. Every core function that writes one takes a reviewer's id.
+- **Servable and listed.** A run is *servable* to a reviewer (the tab's
+  current run, `evidence_run`) when it is unpaired, or paired with a
+  revealed appraisal of theirs. It is *listed* (earlier runs, and what
+  *Continue* accepts) when it is paired with a revealed appraisal of
+  theirs; or unpaired and either no domain step is done, or the reviewer
+  has a mark on any run of that paper. Once any verdict of a paper was
+  shown to a reviewer they are never blind on it again, so its other
+  unpaired runs unblind nothing. Design §4.3 says *only if shown to this
+  reviewer*: read to the letter, a run nobody was marked on could never be
+  reached again.
+- **Ownership.** Every command that names an appraisal checks, before any
+  read of it or write, that it is the current reviewer's
+  (`appraisal_store::reviewer_of`); any other is *That appraisal is not
+  stored.* One open appraisal is per paper and reviewer, and each stores
+  its reviewer's expertise at its start.
+- **Switching waits for a run.** *Switch* is disabled while anything runs
+  or loads, and `choose_reviewer` (or an add that chooses) is refused
+  while the evidence slot is busy and the current reviewer would change.
+  So a run is never marked shown to, or served to, a reviewer who did not
+  start it. Design §3 lets a run go on across a switch.
+- **A switch forgets the tab.** After a choice the host clears its side
+  flags, `AppraisalTab.reset()` and `RunTab.reset()`, then opens the tab as
+  on first open. Nothing of the previous reviewer's stays if that load
+  fails, and a view that arrives after a reset is dropped (`AppraisalTab`'s
+  generation counter, `RunTab`'s `showCount`). The step 1–2 draft is kept:
+  it is keyed by its appraisal's id, so it shows only for its own reviewer.
+  It is one slot, lost when another appraisal is drafted or the paper is
+  left, as in phase 3.
+- **Idle includes pending writes.** A choice is offered only when nothing
+  runs or loads and no appraisal write is queued (`AppraisalTab.writing`),
+  so the note that *Switch* flushes is stored for its own reviewer first.
+- **An add that chooses is one transaction** (`add_chosen_reviewer`), and
+  each reviewer command reads the view it returns on the connection it wrote
+  with; a failure of that read says the change was stored. Only the first
+  reviewer ever, or one added with `choose`, becomes current and confirmed:
+  with a setting that names no reviewer, an add from Settings chooses nobody
+  and the tab goes on asking.
+- **The tab checks who Rust serves.** Each open of the Evidence tab, and the
+  prompt's *Cancel*, reads the reviewers again. If the current one is not
+  the one the tab's runs and appraisal were read for (a switch Rust stored
+  but could not answer), the tab is reset as after a choice. If the read
+  fails, what was read stays behind the prompt.
+- **Which side shows is `shownMode`** (`src/lib/appraisal.ts`, tested): the
+  choice stays the choice until it is made, and an appraisal not yet
+  revealed shows no machine run. The opening view still carries a run the
+  reviewer was never shown, so this is what keeps it off the screen (#176
+  proposes sending only its id).
+- **`is_hidden` is the driver's** (`pub(crate)`): it asks for no reviewer.
+  What a reviewer may be served is `is_hidden_from`. A `reviewer_id` that is
+  not a number is `Corrupt`, never read as no reviewer.
+- **Left open by the final review:** #176 (the opening view's unshown run)
+  and #177 (a reviewer id type, `appraisal_view` taking the reviewer, a
+  generation guard in `RunTab.reset()`, a switch made in Settings while an
+  appraisal write is queued).
+- **While the prompt shows, the paper is bare:** no marks, nothing
+  outlined, no sentence to mark, until someone is chosen.
+- **Appraising now.** A row reads *appraising now* only for the current
+  reviewer once the launch's choice is made (`appraisingNow`); at the
+  launch prompt every reviewer has *Choose*, the last one too.
+- **Settings edits any reviewer** (rename, expertise): there are no
+  accounts to stop it.
+- **Consent is 4c's**, with the export; migration 18 already has its
+  columns (`consented_at`, `consent_version`, `name_in_export`).
+- **Awaiting the maintainer's sign-off:** *Switching waits for a run*, and
+  the *listed* rule, both against the design's letter.
 
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 

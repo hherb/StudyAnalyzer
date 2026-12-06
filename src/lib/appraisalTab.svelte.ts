@@ -64,6 +64,13 @@ export class AppraisalTab {
   private queue: Promise<void> = Promise.resolve();
   /** Counts the reader's edits, so a run's view older than one is read again. */
   private edits = 0;
+  /**
+   * The writes (and set asides, and loads) queued and not yet settled: raised when one is queued, lowered
+   * when it ends, so the host can wait for them before the reviewer changes.
+   */
+  private pending = $state(0);
+  /** Counts resets, so a view asked for before the last one (the previous reviewer's) is never shown. */
+  private generation = 0;
 
   /** The host hooks this state works with. */
   private readonly opts: AppraisalTabOptions;
@@ -71,6 +78,35 @@ export class AppraisalTab {
   /** Builds the state over `opts`. */
   constructor(opts: AppraisalTabOptions) {
     this.opts = opts;
+  }
+
+  /**
+   * Forgets the appraisal shown: its view, text, focus, counts, notice and
+   * mark, and drops a view still being fetched or written when it arrives.
+   * Only called when idle (no run, load, write or set aside), after the
+   * reviewer changed, so nothing of the previous reviewer's appraisal stays.
+   * The draft of steps 1 and 2 is kept: it is shown only with its own
+   * appraisal (`confirmDraft`), which another reviewer is never served, so
+   * keeping it loses nothing a reviewer typed and shows it to no one else.
+   */
+  reset(): void {
+    this.generation++;
+    this.view = null;
+    this.text = null;
+    this.current = null;
+    this.progress = null;
+    this.notice = null;
+    this.marking = null;
+  }
+
+  /** Whether nothing runs, loads, is written or is set aside, so the host may change the reviewer (`reset`). */
+  get idle(): boolean {
+    return !this.running && !this.working && !this.writing && !this.settingAside;
+  }
+
+  /** Whether a write, a set aside or a load is queued or under way. */
+  get writing(): boolean {
+    return this.pending > 0;
   }
 
   /**
@@ -86,10 +122,12 @@ export class AppraisalTab {
    * Shows `view`, with the text its spans point into fetched when it is not
    * the latest. The draft of steps 1 and 2 starts from its proposals the
    * first time it waits for confirmation; later views of it keep the draft.
+   * A view asked for in generation `gen` is dropped when a reset came since.
    */
-  private async apply(view: api.AppraisalView): Promise<void> {
+  private async apply(view: api.AppraisalView, gen: number): Promise<void> {
     const text =
       view.canonical_id === this.opts.latestCanonicalId() ? null : await this.opts.paperAt(view.canonical_id);
+    if (gen !== this.generation) return;
     if (this.view?.id !== view.id) this.current = null;
     if (view.proposals && waitingForConfirmation(view) && this.draft?.id !== view.id)
       this.draft = { id: view.id, draft: confirmDraft(view.proposals) };
@@ -102,17 +140,21 @@ export class AppraisalTab {
 
   /**
    * Sends `fn` once every earlier write is done and shows the view it
-   * returns; a failure is reported as `where`. Resolves to whether it
-   * succeeded.
+   * returns, unless a reset came since generation `gen` (by default, now);
+   * a failure is reported as `where`. Counted in `writing` until it settles.
+   * Resolves to whether it succeeded.
    */
-  private write(where: string, fn: () => Promise<api.AppraisalView>): Promise<boolean> {
+  private write(where: string, fn: () => Promise<api.AppraisalView>, gen = this.generation): Promise<boolean> {
+    this.pending++;
     const next = this.queue.then(async () => {
       try {
-        await this.apply(await fn());
+        await this.apply(await fn(), gen);
         return true;
       } catch (e) {
         this.opts.report(where, e);
         return false;
+      } finally {
+        this.pending--;
       }
     });
     this.queue = next.then(() => {});
@@ -227,18 +269,22 @@ export class AppraisalTab {
         await this.runDone;
       }
       // In the write queue, so no edit lands between it and the view it returns.
+      const gen = this.generation;
+      this.pending++;
       const sent = this.queue.then(() => api.setAsideAppraisal(id));
       this.queue = sent.then(
         () => {},
         () => {},
       );
       try {
-        await this.apply(await sent);
+        await this.apply(await sent, gen);
         return;
       } catch (e) {
         if (attempt === 0 && this.running && api.toCommandError(e).kind === "invalid_input") continue;
         this.opts.report("set appraisal aside", e);
         return;
+      } finally {
+        this.pending--;
       }
     }
   }
@@ -267,11 +313,13 @@ export class AppraisalTab {
    * missing model or key as a notice, as `RunTab` does; a stop shows nothing;
    * any other failure is shown. After it, the view it returned is shown, or
    * read again when it failed (its failed steps are stored) or when an edit
-   * was made while it ran (its view may be older).
+   * was made while it ran (its view may be older); neither is shown after a
+   * reset came while it ran.
    */
   async run(again: boolean, auto = false): Promise<void> {
     const id = this.view?.id;
     if (id === undefined || this.running) return;
+    const gen = this.generation;
     this.running = true;
     this.stopping = false;
     this.progress = null;
@@ -297,7 +345,7 @@ export class AppraisalTab {
       ended();
     }
     const known = this.edits === edits ? next : null;
-    await this.write("appraisal", async () => known ?? api.appraisal(id, null));
+    await this.write("appraisal", async () => known ?? api.appraisal(id, null), gen);
   }
 
   /** Asks Rust to stop the paired run before its next model call, sent again until it lands. */

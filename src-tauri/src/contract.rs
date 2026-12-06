@@ -12,7 +12,7 @@ use studyanalyzer_core::appraisal_store::{
 use studyanalyzer_core::appraisal_view::{
     appraisal_view, AppraisalEvent, AppraisalView, DamagedAppraisal,
 };
-use studyanalyzer_core::config::EMBEDDING_MODEL;
+use studyanalyzer_core::config::{EMBEDDING_MODEL, EXPERTISE_LEVELS};
 use studyanalyzer_core::conversations::{
     create_conversation, save_turn, ConversationSummary, Mode, NewQuote, NewTurn, TurnStatus,
 };
@@ -40,6 +40,7 @@ use studyanalyzer_core::prisma_store::{
     PrismaCheck,
 };
 use studyanalyzer_core::prisma_view::{prisma_run_view, prisma_view, PrismaRunView, PrismaView};
+use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer, reviewers_view, ReviewersView};
 use studyanalyzer_core::store::{
     create_paper, open_memory_store, save_canonical, save_source, NewSource, PaperSummary,
     PlaceCounts, SourcePlace, StoredCanonical,
@@ -177,6 +178,10 @@ fn commands() -> Value {
         "evidence_run": {"runId": "number"},
         "run_evidence": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
         "stop_evidence": {},
+        "reviewers": {},
+        "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
+        "choose_reviewer": {"reviewerId": "number"},
+        "update_reviewer": {"reviewerId": "number", "name": "string", "expertise": "string"},
         "appraisal": {"appraisalId": "number", "version": "number"},
         "start_appraisal": {"paperId": "string"},
         "confirm_appraisal": {"appraisalId": "number", "input": "object"},
@@ -208,7 +213,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 27] = [
+const RETURN_TYPES: [(&str, &str); 28] = [
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
     ("PaperView", "PaperView"),
@@ -223,6 +228,7 @@ const RETURN_TYPES: [(&str, &str); 27] = [
     ("PrismaView", "PrismaView"),
     ("PrismaRunView", "PrismaRunView"),
     ("EvidenceView", "EvidenceView"),
+    ("ReviewersView", "ReviewersView"),
     ("EvidenceRunView", "EvidenceRunView"),
     ("AppraisalView", "AppraisalView"),
     ("LlmSettings", "LlmSettings"),
@@ -239,8 +245,9 @@ const RETURN_TYPES: [(&str, &str); 27] = [
 ];
 
 /// The `Ok` type the handler `name` declares in `commands.rs`,
-/// `evidence_commands.rs` or `appraisal_commands.rs`, read from its signature as written: `()` when it
-/// returns nothing, the `T` of `Result<T, CommandError>` otherwise.
+/// `evidence_commands.rs`, `reviewer_commands.rs` or `appraisal_commands.rs`,
+/// read from its signature as written: `()` when it returns nothing, the `T`
+/// of `Result<T, CommandError>` otherwise.
 fn declared_return(src: &str, name: &str) -> String {
     let at = [format!("pub async fn {name}<"), format!("pub fn {name}<")]
         .iter()
@@ -266,6 +273,7 @@ fn returns() -> Value {
     let src = concat!(
         include_str!("commands.rs"),
         include_str!("evidence_commands.rs"),
+        include_str!("reviewer_commands.rs"),
         include_str!("appraisal_commands.rs")
     );
     registered_commands()
@@ -281,6 +289,22 @@ fn returns() -> Value {
         })
         .collect::<serde_json::Map<_, _>>()
         .into()
+}
+
+/// Two reviewers, the second chosen and confirmed this launch (so no ask),
+/// their times set by SQL so the fixture is stable.
+fn reviewers_fixture() -> ReviewersView {
+    let mut db = open_memory_store().unwrap();
+    add_reviewer(&mut db, "Ada", "trainee").unwrap();
+    let second = add_reviewer(&mut db, "Bo", "specialist").unwrap();
+    choose_reviewer(&mut db, second).unwrap();
+    bmlib::db::execute(
+        &mut db,
+        "UPDATE reviewers SET created_at = '2026-12-05 09:00:00'",
+        &[],
+    )
+    .unwrap();
+    reviewers_view(&mut db, true).unwrap()
 }
 
 /// A library status with every field set: a folder that cannot be reached,
@@ -620,14 +644,14 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
 /// Outcome 0 is weighed: every domain answered, its D5 with a claimed fact, a
 /// failed and a made second look and an analysis check, its escalation asked.
 /// Outcome 1 has no result, a failed D3, its D4 and escalation pending. The
-/// view on them (the assessed run current, and the paper's appraisal named),
-/// and each run's own view. Then that appraisal through its states, its paired
-/// run hidden until the save: *confirming* (the proposals stored), *answering*
-/// (D1's 1.1 answered, marked, a source ticked and a note; the machine's D1
-/// done and outcome 1's D4 failed) and *saved* (every question answered, D1
-/// overridden to high; the machine done but for that D4 and outcome 1's
-/// overall, its outcome 0 overall stored as some concerns against its high
-/// domains, so a machine departure shows). Times are pinned.
+/// view on them (the assessed run current, and the reviewer's appraisal
+/// named), and each run's own view. Then that appraisal through its states,
+/// its paired run hidden until the save: *confirming* (the proposals stored),
+/// *answering* (D1's 1.1 answered, marked, a source ticked and a note; the
+/// machine's D1 done and outcome 1's D4 failed) and *saved* (every question
+/// answered, D1 overridden to high; the machine done but for that D4 and
+/// outcome 1's overall, its outcome 0 overall stored as some concerns against
+/// its high domains, so a machine departure shows). Times are pinned.
 fn evidence() -> (
     (
         EvidenceView,
@@ -648,6 +672,7 @@ fn evidence() -> (
         Rob2Step, StudyDesign, DESIGN_PROMPT_VERSION, OUTCOME_PROMPT_VERSION,
     };
     let mut db = open_memory_store().unwrap();
+    let me = crate::commands::tests::reviewer(&mut db);
     let p = create_paper(&mut db, &Default::default(), Some("Trial 😀")).unwrap();
     let source = NewSource {
         kind: SourceKind::PlainText,
@@ -897,19 +922,20 @@ fn evidence() -> (
     .unwrap();
     bmlib::db::execute(
         &mut db,
-        "UPDATE evidence_runs SET first_shown_at = '2026-11-25 09:05:00' WHERE id = ?",
-        &[bmlib::db::Value::from(run)],
+        "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+         VALUES (?, ?, '2026-11-25 09:05:00')",
+        &[bmlib::db::Value::from(run), bmlib::db::Value::from(me)],
     )
     .unwrap();
     // The reader's appraisal, not blind (a run was shown), so the tab's view
     // names it; its paired run is hidden until the save, so the views of the
     // runs above are unchanged.
-    let aid = start_appraisal(&mut db, &p).unwrap();
+    let aid = start_appraisal(&mut db, &p, me).unwrap();
     let views = (
-        evidence_view(&mut db, &p).unwrap(),
-        evidence_run_view(&mut db, run).unwrap(),
-        evidence_run_view(&mut db, not_covered).unwrap(),
-        evidence_run_view(&mut db, no_outcome).unwrap(),
+        evidence_view(&mut db, &p, me).unwrap(),
+        evidence_run_view(&mut db, run, me).unwrap(),
+        evidence_run_view(&mut db, not_covered, me).unwrap(),
+        evidence_run_view(&mut db, no_outcome, me).unwrap(),
     );
     let paired = create_evidence_run(&mut db, &p, cid, "anthropic:claude", Some(aid)).unwrap();
     // Every time is pinned before a view is taken.
@@ -1216,6 +1242,8 @@ fn contract() -> Value {
         "evidence_run_assessed": evidence_run_assessed,
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
+        "reviewers_view": reviewers_fixture(),
+        "expertise_levels": EXPERTISE_LEVELS,
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,
