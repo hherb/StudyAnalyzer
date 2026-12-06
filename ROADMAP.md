@@ -116,9 +116,10 @@ Phase 3, the reader's own blinded appraisal, compare and conformance (EW
 fixed. Phase 4, reviewers and the appraisal file (no import into
 StudyAnalyzer; a separate senior reviewer app reads the files), is designed
 in `2026-12-04-evidence-reviewers-export-design.md`: 4a bmlib's format
-(built, bmlib PR #827, open), 4b reviewers and per-reviewer blinding
-(built, PR #175, open), 4c consent and export on the re-pinned bmlib
-(not planned yet). Marking a sentence by touch
+(merged, bmlib PR #827), 4b reviewers and per-reviewer blinding (merged,
+PR #175), 4c consent and export on the re-pinned bmlib (built, PR #178,
+open). The senior reviewer app that reads the files is a project of its
+own, not started. Marking a sentence by touch
 (which likely catches only the first word) needs a device check in the
 main design's phase 4. Then (5) later: the agreement view,
 ROBINS-I and other tools, registry checks, and a study-type classifier

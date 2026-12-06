@@ -273,7 +273,10 @@ pub(crate) mod tests {
     /// A paper with a full text (confirmed) and an evidence run on it by
     /// `model`, its design a parallel-group trial and its one outcome saved,
     /// so RoB 2's steps are pending; returns the paper and the run's id.
-    fn paper_with_evidence_run(db: &mut dyn bmlib::db::Db, model: &str) -> (PaperId, i64) {
+    pub(crate) fn paper_with_evidence_run(
+        db: &mut dyn bmlib::db::Db,
+        model: &str,
+    ) -> (PaperId, i64) {
         let p = store::create_paper(db, &Default::default(), None).unwrap();
         let source = store::NewSource {
             kind: SourceKind::PlainText,

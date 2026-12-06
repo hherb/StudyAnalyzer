@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
-import { EXPERTISE_LEVELS } from "./reviewers";
+import { EXPERTISE_LEVELS, exportNotice } from "./reviewers";
 import {
   APPRAISAL_STATES,
   ERROR_KINDS,
@@ -47,6 +47,7 @@ import {
   type EvidenceRunSummary,
   type EvidenceRunView,
   type EvidenceView,
+  type ExportOutcome,
   type Reviewer,
   type ReviewersView,
   type FactView,
@@ -189,6 +190,9 @@ const keysMatch: [
   SameKeys<typeof fixture.evidence_view, EvidenceView>,
   SameKeys<typeof fixture.reviewers_view, ReviewersView>,
   SameKeys<(typeof fixture.reviewers_view.reviewers)[number], Reviewer>,
+  SameKeys<typeof fixture.export_nothing_new, Extract<ExportOutcome, { status: "nothing_new" }>>,
+  SameKeys<typeof fixture.export_cancelled, Extract<ExportOutcome, { status: "cancelled" }>>,
+  SameKeys<typeof fixture.export_written, Extract<ExportOutcome, { status: "written" }>>,
   SameKeys<NonNullable<typeof fixture.evidence_view.current>, EvidenceRunView>,
   SameKeys<(typeof fixture.evidence_view.earlier)[number], EvidenceRunSummary>,
   SameKeys<typeof fixture.evidence_run_assessed, EvidenceRunView>,
@@ -260,6 +264,7 @@ const keysMatch: [
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true,
   true, true,
+  true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -415,6 +420,13 @@ describe("the Rust↔TS contract", () => {
   test("the open outcomes carry the tags the frontend branches on", () => {
     const tags: OpenOutcome["status"][] = ["ready", "needs_full_text"];
     expect([fixture.open_ready.status, fixture.open_needs_full_text.status]).toEqual(tags);
+  });
+
+  test("the export outcomes carry the tags the frontend branches on", () => {
+    const tags: ExportOutcome["status"][] = ["nothing_new", "cancelled", "written"];
+    const outcomes = [fixture.export_nothing_new, fixture.export_cancelled, fixture.export_written];
+    expect(outcomes.map((o) => o.status)).toEqual(tags);
+    expect(exportNotice(fixture.export_written as ExportOutcome)).toEqual(expect.any(String));
   });
 
   test("the source kinds are Rust's names", () => {
@@ -653,6 +665,9 @@ describe("the Rust↔TS contract", () => {
       api.addReviewer("Ada", "trainee", true),
       api.chooseReviewer(1),
       api.updateReviewer(1, "Ada", "trainee"),
+      api.giveConsent(true),
+      api.withdrawConsent(),
+      api.exportAppraisals(false),
       api.appraisal(1, 0),
       api.startAppraisal("p1"),
       api.confirmAppraisal(1, { design: "rct", rct_layout: "parallel", outcomes: [] }),

@@ -1,15 +1,31 @@
 import { describe, expect, test } from "vitest";
 import type { Reviewer, ReviewersView } from "./api";
-import { EXPERTISE_LEVELS, appraisingNow, canSwitch, currentReviewer, expertiseLabel } from "./reviewers";
+import {
+  EXPERTISE_LEVELS,
+  appraisingNow,
+  canSwitch,
+  consentLine,
+  currentReviewer,
+  expertiseLabel,
+  exportNotice,
+} from "./reviewers";
 
 /** A reviewer named `name`, with id `id`. */
-const person = (id: number, name: string): Reviewer => ({ id, name, expertise: "student", created_at: "t" });
+const person = (id: number, name: string): Reviewer => ({
+  id,
+  name,
+  expertise: "student",
+  created_at: "t",
+  consented_at: null,
+  name_in_export: false,
+});
 
 /** A view of `reviewers` with `current` appraising. */
 const viewOf = (reviewers: Reviewer[], current: number | null): ReviewersView => ({
   reviewers,
   current,
   ask: false,
+  consent_text: "c",
 });
 
 describe("expertiseLabel", () => {
@@ -47,5 +63,42 @@ describe("appraisingNow", () => {
     expect(appraisingNow(viewOf([a, b], 1), a)).toBe(true);
     expect(appraisingNow({ ...viewOf([a, b], 1), ask: true }, a)).toBe(false);
     expect(appraisingNow(viewOf([a, b], 1), b)).toBe(false);
+  });
+});
+
+describe("exportNotice", () => {
+  test("says a closed dialog wrote nothing", () => {
+    expect(exportNotice({ status: "cancelled" })).toBe("Export cancelled: nothing was written.");
+  });
+
+  test("names the last export's day, or that there is nothing yet", () => {
+    expect(exportNotice({ status: "nothing_new", last: "2026-12-06T10:05:00Z" })).toBe(
+      "Nothing new since your last export (2026-12-06).",
+    );
+    expect(exportNotice({ status: "nothing_new", last: null })).toBe("Nothing to export yet.");
+  });
+
+  test("counts what was written, one or several", () => {
+    expect(exportNotice({ status: "written", appraisals: 1, runs: 2, left_out: 0 })).toBe(
+      "Exported 1 appraisal and 2 machine runs.",
+    );
+    expect(exportNotice({ status: "written", appraisals: 0, runs: 1, left_out: 0 })).toBe(
+      "Exported 0 appraisals and 1 machine run.",
+    );
+  });
+
+  test("says what was left out, never silently", () => {
+    expect(exportNotice({ status: "written", appraisals: 1, runs: 0, left_out: 1 })).toBe(
+      "Exported 1 appraisal and 0 machine runs. 1 answer the rules no longer allow was left out of the file; it stays in the app.",
+    );
+    expect(exportNotice({ status: "written", appraisals: 1, runs: 0, left_out: 2 })).toContain(
+      "2 answers the rules no longer allow were left out of the file; they stay in the app.",
+    );
+  });
+});
+
+describe("consentLine", () => {
+  test("names the reviewer and the day of a stored time", () => {
+    expect(consentLine("Ada", "2026-12-06 10:00:00")).toBe("Ada agreed to the export on 2026-12-06.");
   });
 });

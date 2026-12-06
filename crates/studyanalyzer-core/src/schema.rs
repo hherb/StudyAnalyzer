@@ -2,6 +2,7 @@
 
 use bmlib::db::{execute, fetch_all, fetch_one, Db, DbError, Migration, Value};
 use bmlib::library::sha256_hex;
+use uuid::Uuid;
 
 /// The DDL of migration 1: papers, their original sources, canonical texts, settings.
 const SCHEMA_V1: [&str; 4] = [
@@ -293,7 +294,8 @@ const SCHEMA_V17: [&str; 10] = [
 /// reviewer has a private `uuid` (never sent to the webview), a name kept as
 /// typed but trimmed, and `name_key`, its lower case, which must be unique.
 /// The consent columns (`consented_at`, `consent_version`, `name_in_export`)
-/// are for the export's consent (phase 4c); nothing writes them yet. An
+/// hold the export's consent, written by `reviewers::give_consent` and
+/// `withdraw_consent`. An
 /// appraisal belongs to a reviewer and records the expertise they declared
 /// when it started; one reviewer may have one open appraisal per paper. A
 /// run's first showing is kept per reviewer in `evidence_shown_marks`; the
@@ -319,6 +321,54 @@ const SCHEMA_V18: [&str; 8] = [
   SELECT id, first_shown_at FROM evidence_runs WHERE first_shown_at IS NOT NULL",
     "ALTER TABLE evidence_runs DROP COLUMN first_shown_at",
 ];
+
+/// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
+/// each get a `uuid`, the name they keep in every exported file (design
+/// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
+/// column without a default; `start_appraisal` and `insert_run` always set it.
+const SCHEMA_V19_BEFORE: [&str; 2] = [
+    "ALTER TABLE evidence_appraisals ADD COLUMN uuid TEXT",
+    "ALTER TABLE evidence_runs ADD COLUMN uuid TEXT",
+];
+
+/// The tables migration 19 gives a `uuid`.
+const UUID_TABLES: [&str; 2] = ["evidence_appraisals", "evidence_runs"];
+
+/// The DDL of migration 19 after the UUIDs are made: they are unique, and
+/// the record of each export (design §7). `evidence_exports` is one file a
+/// reviewer wrote; `evidence_export_records` holds, for each appraisal and
+/// run in it, the digest of the form it was sent in, so the next incremental
+/// export sends only what changed (`appraisal_export`).
+const SCHEMA_V19_AFTER: [&str; 4] = [
+    "CREATE UNIQUE INDEX evidence_appraisals_uuid ON evidence_appraisals(uuid)",
+    "CREATE UNIQUE INDEX evidence_runs_uuid ON evidence_runs(uuid)",
+    "CREATE TABLE evidence_exports (id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE,
+  reviewer_id INTEGER NOT NULL REFERENCES reviewers(id),
+  kind TEXT NOT NULL CHECK (kind IN ('incremental', 'full')), exported_at TEXT NOT NULL)",
+    "CREATE TABLE evidence_export_records (
+  export_id INTEGER NOT NULL REFERENCES evidence_exports(id) ON DELETE CASCADE,
+  record TEXT NOT NULL CHECK (record IN ('appraisal', 'run')),
+  uuid TEXT NOT NULL, digest TEXT NOT NULL, UNIQUE (export_id, record, uuid))",
+];
+
+/// Migration 19 (see [`SCHEMA_V19_BEFORE`]): every appraisal and run stored
+/// so far gets a random UUID, made here once.
+fn migrate_v19(db: &mut dyn Db) -> Result<(), DbError> {
+    run_all(db, &SCHEMA_V19_BEFORE)?;
+    for table in UUID_TABLES {
+        for row in fetch_all(db, &format!("SELECT id FROM {table}"), &[])? {
+            execute(
+                db,
+                &format!("UPDATE {table} SET uuid = ? WHERE id = ?"),
+                &[
+                    Value::from(Uuid::new_v4().to_string()),
+                    Value::from(row.get_i64("id")?),
+                ],
+            )?;
+        }
+    }
+    run_all(db, &SCHEMA_V19_AFTER)
+}
 
 /// Migration 11 (see [`SCHEMA_V11_BEFORE`]): every stored source's SHA-256
 /// is computed here, one row at a time, so memory holds one source's bytes
@@ -403,6 +453,11 @@ pub fn migrations() -> Vec<Migration> {
         Migration::new(18, "reviewers, and what each was shown", |db| {
             run_all(db, &SCHEMA_V18)
         }),
+        Migration::new(
+            19,
+            "a UUID on appraisals and runs, and the exports",
+            migrate_v19,
+        ),
     ]
 }
 
@@ -424,7 +479,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
         );
     }
 }

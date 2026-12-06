@@ -1,19 +1,28 @@
 //! The four commands that list, add, rename and choose the reviewers of this
 //! install (design 2026-12-04). Each returns the whole [`ReviewersView`] after
-//! its write, so the webview never patches a copy.
+//! its write, so the webview never patches a copy. Three more are the
+//! export's (design §5, §7): a reviewer's consent given and withdrawn, and
+//! the export itself, whose save dialog and write happen here, in Rust, so
+//! the webview never holds a path.
 //!
 //! Choosing a reviewer (alone or while adding one) also sets
 //! `reviewer_confirmed`, the "a reviewer was chosen this launch" flag the
 //! appraising gate reads. Who is appraising cannot change while the machine's
 //! evidence run goes, because that run was started for the one appraising.
 
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
+use serde::Serialize;
+use studyanalyzer_core::appraisal_export::{build_export, record_export, Built};
+use studyanalyzer_core::config::{EXPORT_FILE_EXTENSION, EXPORT_FILE_PREFIX};
 use studyanalyzer_core::reviewers::{self as core, ReviewersView};
 use studyanalyzer_core::store::StoreError;
 use tauri::{AppHandle, Runtime};
 
-use crate::commands::{blocking, not_found_is_input};
+use crate::commands::{appraising, blocking, not_found_is_input};
 use crate::error::CommandError;
 use crate::state::AppState;
 
@@ -159,6 +168,209 @@ pub async fn update_reviewer<R: Runtime>(
     .await
 }
 
+/// Records that the reviewer appraising now agrees to the consent text, and
+/// whether their name may be in an exported file.
+fn give_consent_with(s: &AppState, name_included: bool) -> Result<ReviewersView, CommandError> {
+    let mut db = s.connect()?;
+    let who = appraising(s, &mut db)?;
+    core::give_consent(&mut db, who, name_included)?;
+    stored(s, &mut db)
+}
+
+/// The reviewer appraising now agrees to the consent text shown to them;
+/// `name_included` is their tick *My display name may be included*.
+#[tauri::command]
+pub async fn give_consent<R: Runtime>(
+    app: AppHandle<R>,
+    name_included: bool,
+) -> Result<ReviewersView, CommandError> {
+    blocking(app, move |s| give_consent_with(s, name_included)).await
+}
+
+/// Withdraws the consent of the reviewer appraising now.
+fn withdraw_consent_with(s: &AppState) -> Result<ReviewersView, CommandError> {
+    let mut db = s.connect()?;
+    let who = appraising(s, &mut db)?;
+    core::withdraw_consent(&mut db, who)?;
+    stored(s, &mut db)
+}
+
+/// The reviewer appraising now withdraws their consent: nothing more is
+/// exported until they agree again. Files already sent stay sent.
+#[tauri::command]
+pub async fn withdraw_consent<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<ReviewersView, CommandError> {
+    blocking(app, withdraw_consent_with).await
+}
+
+/// What an export came to, as the webview is told. It never names the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ExportOutcome {
+    /// There was nothing to send, so no dialog was shown.
+    NothingNew {
+        /// When the reviewer last exported (`YYYY-MM-DDTHH:MM:SSZ`), if ever.
+        last: Option<String>,
+    },
+    /// The reviewer closed the save dialog; nothing was written or recorded.
+    Cancelled,
+    /// The file is written and the export recorded.
+    Written {
+        /// How many appraisals the file holds.
+        appraisals: usize,
+        /// How many machine runs the file holds.
+        runs: usize,
+        /// How many answers were left out because the rules no longer allow
+        /// them.
+        left_out: usize,
+    },
+}
+
+/// Writes `bytes` to a new file at `path` (replacing one there, as the save
+/// dialog asked the reader) and waits until they are on disk. A file that
+/// was opened but not written whole is removed, so that no cut-off file is
+/// left to be sent; if that fails too, the error says the file is there. A
+/// file it replaced is gone by then, and the error says so. A file that
+/// could not be opened is left as it was.
+fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let replaced = path.exists();
+    let mut file = File::create(path)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let Err(e) = written else {
+        return Ok(());
+    };
+    let e = if replaced {
+        log::error!("an export's failed write replaced an earlier file at its place");
+        std::io::Error::new(
+            e.kind(),
+            format!(
+                "{e}; the file it replaced is gone too: if that one was not sent yet, \
+                 use Export all"
+            ),
+        )
+    } else {
+        e
+    };
+    match std::fs::remove_file(path) {
+        Ok(()) => Err(e),
+        Err(left) => {
+            log::error!("an export's unfinished file could not be removed: {left}");
+            Err(std::io::Error::new(
+                e.kind(),
+                format!(
+                    "{e}; an unfinished file is left there and could not be removed ({left}): \
+                     do not send it"
+                ),
+            ))
+        }
+    }
+}
+
+/// Exports the appraisals of the reviewer appraising now: builds the file
+/// (everything with `full`, else what changed since their last export), asks
+/// `save` where it goes (given the suggested name; `None` when the reader
+/// cancels), writes it, and only then records the export. With nothing to
+/// send `save` is never asked. A write that fails records nothing, so the
+/// next export holds the same records; a record that fails after the write
+/// says the file is written.
+fn export_with(
+    s: &AppState,
+    full: bool,
+    save: impl FnOnce(&str) -> Result<Option<PathBuf>, CommandError>,
+) -> Result<ExportOutcome, CommandError> {
+    let mut db = s.connect()?;
+    let who = appraising(s, &mut db)?;
+    let pending = match build_export(&mut db, who, full)? {
+        Built::Nothing { last } => return Ok(ExportOutcome::NothingNew { last }),
+        Built::File(pending) => pending,
+    };
+    // `YYYY-MM-DDTHHMMSSZ`: the time keeps a second export that day from
+    // suggesting the first one's name; colons are not allowed in Windows names.
+    let stamp = pending.exported_at.replace(':', "");
+    let Some(path) = save(&format!(
+        "{EXPORT_FILE_PREFIX}{stamp}.{EXPORT_FILE_EXTENSION}"
+    ))?
+    else {
+        log::info!("an export by reviewer {who} got no place from the save dialog (cancelled, or it could not open)");
+        return Ok(ExportOutcome::Cancelled);
+    };
+    write_whole(&path, &pending.bytes).map_err(|e| {
+        log::error!("an export by reviewer {who} could not be written: {e}");
+        CommandError::internal(format!(
+            "The file could not be written: {e}. Nothing was recorded as exported."
+        ))
+    })?;
+    record_export(&mut db, &pending).map_err(|e| {
+        log::error!("export {} was written but not recorded: {e}", pending.uuid);
+        let e = CommandError::from(e);
+        CommandError::new(
+            e.kind,
+            format!(
+                "The file was written ({} appraisals, {} machine runs, {} answers left out), \
+                 but the export could not be recorded, so the next export will hold the same \
+                 appraisals again: {}",
+                pending.appraisals, pending.runs, pending.left_out, e.message
+            ),
+        )
+    })?;
+    Ok(ExportOutcome::Written {
+        appraisals: pending.appraisals,
+        runs: pending.runs,
+        left_out: pending.left_out,
+    })
+}
+
+/// Shows the save dialog with `name` suggested; the place chosen, or `None`
+/// when cancelled.
+#[cfg(desktop)]
+fn save_path<R: Runtime>(app: &AppHandle<R>, name: &str) -> Result<Option<PathBuf>, CommandError> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_title(studyanalyzer_core::config::EXPORT_DIALOG_TITLE)
+        .set_file_name(name)
+        .add_filter("JSON", &[EXPORT_FILE_EXTENSION])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    chosen.into_path().map(Some).map_err(|e| {
+        log::error!("the place chosen for the export has no usable path: {e}");
+        CommandError::internal(format!("The place chosen could not be located: {e}"))
+    })
+}
+
+/// Always refuses with `InvalidInput`: phones get the share sheet in the
+/// main design's phase 4 (reviewers design §2, a non-goal here).
+#[cfg(not(desktop))]
+fn save_path<R: Runtime>(
+    _app: &AppHandle<R>,
+    _name: &str,
+) -> Result<Option<PathBuf>, CommandError> {
+    log::warn!("appraisals cannot be exported on this device yet");
+    Err(CommandError::invalid_input(
+        "Appraisals cannot be exported on this device yet.",
+    ))
+}
+
+/// Exports the appraisals of the reviewer appraising now to a file they
+/// choose in the save dialog: with `full` everything, otherwise what is new
+/// or changed since their last export. Refused without their consent.
+#[tauri::command]
+pub async fn export_appraisals<R: Runtime>(
+    app: AppHandle<R>,
+    full: bool,
+) -> Result<ExportOutcome, CommandError> {
+    let handle = app.clone();
+    blocking(app, move |s| {
+        export_with(s, full, |name| save_path(&handle, name))
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,6 +510,115 @@ mod tests {
             assert_eq!(
                 (e.kind, e.message.as_str()),
                 (ErrorKind::InvalidInput, REVIEWER_NOT_STORED)
+            );
+        }
+    }
+    /// A state whose only reviewer has consented and was shown one run, the
+    /// least an export can hold; returns it with a folder that exists.
+    fn exportable() -> (AppState, PathBuf) {
+        use bmlib::db::{execute, Value};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let who = crate::commands::tests::reviewer(&mut db);
+        give_consent_with(&s, false).unwrap();
+        let (_, run) = crate::evidence_commands::tests::paper_with_evidence_run(&mut db, "m");
+        execute(
+            &mut db,
+            "INSERT INTO evidence_shown_marks (run_id, reviewer_id, first_shown_at)
+             VALUES (?, ?, datetime('now'))",
+            &[Value::from(run), Value::from(who)],
+        )
+        .unwrap();
+        (s, dir)
+    }
+
+    /// A save closure for an export that must not reach the dialog.
+    fn no_dialog(_: &str) -> Result<Option<PathBuf>, CommandError> {
+        panic!("the save dialog was shown");
+    }
+
+    /// An export is written under the suggested name (date and time, never the
+    /// reviewer), bmlib reads it, and it is recorded: the next one has
+    /// nothing new and shows no dialog, while *Export all* writes again.
+    #[test]
+    fn an_export_is_written_and_recorded() {
+        use bmlib::quality::appraisal_file::read_appraisal_file;
+        let (s, dir) = exportable();
+        let mut written = None;
+        let outcome = export_with(&s, false, |name| {
+            assert!(name.starts_with("studyanalyzer-appraisals-20"), "{name}");
+            assert!(name.ends_with("Z.json") && !name.contains(':'), "{name}");
+            assert!(!name.contains("Ada"), "{name}");
+            written = Some(dir.join(name));
+            Ok(written.clone())
+        })
+        .unwrap();
+        let wrote = ExportOutcome::Written {
+            appraisals: 0,
+            runs: 1,
+            left_out: 0,
+        };
+        assert_eq!(outcome, wrote);
+        let read = read_appraisal_file(&std::fs::read(written.unwrap()).unwrap()).unwrap();
+        assert_eq!(read.file.machine_runs.len(), 1);
+        assert!(matches!(
+            export_with(&s, false, no_dialog).unwrap(),
+            ExportOutcome::NothingNew { last: Some(_) }
+        ));
+        let all = export_with(&s, true, |name| Ok(Some(dir.join(format!("all-{name}")))));
+        assert_eq!(all.unwrap(), wrote);
+    }
+
+    /// A cancelled dialog and a write that fails record nothing: the next
+    /// export still holds the run. The failure says nothing was recorded.
+    #[test]
+    fn an_export_not_written_records_nothing() {
+        let (s, dir) = exportable();
+        assert_eq!(
+            export_with(&s, false, |_| Ok(None)).unwrap(),
+            ExportOutcome::Cancelled
+        );
+        let gone = dir.join("no-such-folder").join("x.json");
+        let e = export_with(&s, false, |_| Ok(Some(gone))).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::Internal);
+        assert!(
+            e.message.starts_with("The file could not be written: ")
+                && e.message.ends_with("Nothing was recorded as exported."),
+            "{}",
+            e.message
+        );
+        assert!(matches!(
+            export_with(&s, false, |name| Ok(Some(dir.join(name)))).unwrap(),
+            ExportOutcome::Written { runs: 1, .. }
+        ));
+    }
+
+    /// Without a consent, after it is withdrawn, and while the tab would ask
+    /// who is appraising, nothing is exported and no dialog is shown.
+    #[test]
+    fn an_export_needs_consent_and_a_chosen_reviewer() {
+        use studyanalyzer_core::config::{CHOOSE_REVIEWER_FIRST, CONSENT_FIRST};
+        let (s, _) = exportable();
+        let v = withdraw_consent_with(&s).unwrap();
+        assert_eq!(v.reviewers[0].consented_at, None);
+        let e = export_with(&s, false, no_dialog).unwrap_err();
+        assert_eq!(
+            (e.kind, e.message.as_str()),
+            (ErrorKind::InvalidInput, CONSENT_FIRST)
+        );
+        let v = give_consent_with(&s, true).unwrap();
+        assert!(v.reviewers[0].consented_at.is_some() && v.reviewers[0].name_in_export);
+        add_reviewer_with(&s, "Bo", "trainee", false).unwrap();
+        s.reviewer_confirmed.store(false, Ordering::SeqCst);
+        for e in [
+            export_with(&s, true, no_dialog).unwrap_err(),
+            give_consent_with(&s, true).unwrap_err(),
+            withdraw_consent_with(&s).unwrap_err(),
+        ] {
+            assert_eq!(
+                (e.kind, e.message.as_str()),
+                (ErrorKind::InvalidInput, CHOOSE_REVIEWER_FIRST)
             );
         }
     }

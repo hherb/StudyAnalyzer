@@ -147,17 +147,17 @@ const OWNER_MEASUREMENT: &str = "measurement";
 /// A D5 analysis check's citations; the owner id is the D5 step's.
 const OWNER_ANALYSIS: &str = "analysis";
 /// A quote backing a design, outcome, answer or fact.
-const ROLE_QUOTE: &str = "quote";
+pub(crate) const ROLE_QUOTE: &str = "quote";
 /// A passage naming an other measurement.
-const ROLE_NAMED: &str = "named";
+pub(crate) const ROLE_NAMED: &str = "named";
 /// A passage giving an other measurement's result.
-const ROLE_RESULT: &str = "result";
+pub(crate) const ROLE_RESULT: &str = "result";
 /// What an other measurement's second look found.
-const ROLE_SECOND_LOOK: &str = "second_look";
+pub(crate) const ROLE_SECOND_LOOK: &str = "second_look";
 /// A passage naming the planned main analysis.
-const ROLE_PLANNED: &str = "planned";
+pub(crate) const ROLE_PLANNED: &str = "planned";
 /// A passage giving the result with the analysis reported.
-const ROLE_REPORTED: &str = "reported";
+pub(crate) const ROLE_REPORTED: &str = "reported";
 
 /// One stored citation: a span of the run's canonical text, its wording
 /// re-read from there.

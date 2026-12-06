@@ -1,15 +1,18 @@
 //! Named reviewers (design 2026-12-04): who is appraising, with the
 //! expertise they declare. The first reviewer added takes the appraisals and
 //! first-shown marks made before there were reviewers, and becomes current.
-//! The current reviewer is the `current_reviewer` setting.
+//! The current reviewer is the `current_reviewer` setting. A reviewer's consent
+//! to the export of their appraisals (design §5) is kept with them.
 
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Row, Value};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::config::{
-    CHOOSE_REVIEWER_FIRST, CURRENT_REVIEWER_KEY, EXPERTISE_LEVELS, REVIEWER_NAME_MAX_CHARS,
+    CHOOSE_REVIEWER_FIRST, CONSENT_TEXT, CONSENT_VERSION, CURRENT_REVIEWER_KEY, EXPERTISE_LEVELS,
+    REVIEWER_NAME_MAX_CHARS,
 };
+use crate::pico_store::{optional, text_of};
 use crate::store::{get_setting, last_id, set_setting, StoreError};
 
 /// One reviewer as the webview sees them. The UUID stays in the core.
@@ -26,6 +29,11 @@ pub struct Reviewer {
     pub expertise: String,
     /// When the reviewer was added (UTC, SQLite's text form).
     pub created_at: String,
+    /// When they agreed to the current consent text ([`CONSENT_TEXT`]);
+    /// `None` when they have not, withdrew, or agreed to an earlier text.
+    pub consented_at: Option<String>,
+    /// Whether their name may be written into an exported file.
+    pub name_in_export: bool,
 }
 
 /// The reviewers, who is current, and whether to ask who is appraising.
@@ -37,16 +45,30 @@ pub struct ReviewersView {
     pub current: Option<i64>,
     /// Whether the reader must choose before appraising.
     pub ask: bool,
+    /// What a reviewer agrees to before an export ([`CONSENT_TEXT`]).
+    pub consent_text: &'static str,
 }
+
+/// The columns [`reviewer_of`] reads.
+const REVIEWER_COLUMNS: &str =
+    "id, uuid, name, expertise, created_at, consented_at, consent_version, name_in_export";
 
 /// Reads a reviewer from a row of `reviewers`.
 fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
+    let consented_at = if r.get("consent_version")?.as_i64() == Some(i64::from(CONSENT_VERSION)) {
+        optional(r, "consented_at", text_of).map_err(StoreError::Corrupt)?
+    } else {
+        None
+    };
     Ok(Reviewer {
         id: r.get_i64("id")?,
         uuid: r.get_str("uuid")?.to_string(),
         name: r.get_str("name")?.to_string(),
         expertise: r.get_str("expertise")?.to_string(),
         created_at: r.get_str("created_at")?.to_string(),
+        // A tick given with an earlier text is no tick: it was not agreed with this one.
+        name_in_export: consented_at.is_some() && r.get_i64("name_in_export")? != 0,
+        consented_at,
     })
 }
 
@@ -190,12 +212,64 @@ fn exists(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
 pub fn reviewers(db: &mut dyn Db) -> Result<Vec<Reviewer>, StoreError> {
     fetch_all(
         db,
-        "SELECT id, uuid, name, expertise, created_at FROM reviewers ORDER BY id",
+        &format!("SELECT {REVIEWER_COLUMNS} FROM reviewers ORDER BY id"),
         &[],
     )?
     .iter()
     .map(reviewer_of)
     .collect()
+}
+
+/// Reviewer `id`, or [`StoreError::NotFound`].
+pub fn reviewer(db: &mut dyn Db, id: i64) -> Result<Reviewer, StoreError> {
+    fetch_one(
+        db,
+        &format!("SELECT {REVIEWER_COLUMNS} FROM reviewers WHERE id = ?"),
+        &[Value::from(id)],
+    )?
+    .map(|r| reviewer_of(&r))
+    .transpose()?
+    .ok_or_else(|| StoreError::NotFound(format!("reviewer {id}")))
+}
+
+/// Records that reviewer `id` agrees now to the current consent text
+/// ([`CONSENT_VERSION`]), and whether their name may be in an exported file.
+/// Called again to change that tick, it stamps the time again: the time is
+/// when this text and this tick were agreed. No such reviewer is
+/// [`StoreError::NotFound`].
+pub fn give_consent(db: &mut dyn Db, id: i64, name_in_export: bool) -> Result<(), StoreError> {
+    transaction_with(db, |tx| {
+        exists(tx, id)?;
+        execute(
+            tx,
+            "UPDATE reviewers SET consented_at = datetime('now'), consent_version = ?,
+                                  name_in_export = ? WHERE id = ?",
+            &[
+                Value::from(i64::from(CONSENT_VERSION)),
+                Value::from(name_in_export),
+                Value::from(id),
+            ],
+        )?;
+        log::info!("reviewer {id} consented to text {CONSENT_VERSION} (name: {name_in_export})");
+        Ok(())
+    })
+}
+
+/// Withdraws reviewer `id`'s consent, and their name's with it: no export
+/// until they agree again. Files already written stay where they were sent.
+/// No such reviewer is [`StoreError::NotFound`].
+pub fn withdraw_consent(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
+    transaction_with(db, |tx| {
+        exists(tx, id)?;
+        execute(
+            tx,
+            "UPDATE reviewers SET consented_at = NULL, consent_version = NULL, name_in_export = 0
+             WHERE id = ?",
+            &[Value::from(id)],
+        )?;
+        log::info!("reviewer {id} withdrew their consent");
+        Ok(())
+    })
 }
 
 /// The current reviewer's id when the setting names a stored reviewer;
@@ -236,6 +310,7 @@ pub fn reviewers_view(db: &mut dyn Db, confirmed: bool) -> Result<ReviewersView,
         reviewers,
         current,
         ask,
+        consent_text: CONSENT_TEXT,
     })
 }
 
@@ -278,6 +353,42 @@ pub(crate) mod tests {
         assert_eq!(all[0].uuid.len(), 36);
         assert_eq!(all[0].uuid, all[0].uuid.to_lowercase());
         assert_ne!(all[0].uuid, all[1].uuid);
+    }
+
+    /// A reviewer has not consented until they do; giving it again changes
+    /// the name tick, and withdrawing clears both. A consent to an earlier
+    /// text reads as none, its name tick too, and no such reviewer is
+    /// `NotFound`.
+    #[test]
+    fn consent_is_given_changed_and_withdrawn() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let read = |c: &mut Connection| {
+            let r = reviewer(c, a).unwrap();
+            (r.consented_at.is_some(), r.name_in_export)
+        };
+        assert_eq!(read(&mut c), (false, false));
+        give_consent(&mut c, a, false).unwrap();
+        assert_eq!(read(&mut c), (true, false));
+        give_consent(&mut c, a, true).unwrap();
+        assert_eq!(read(&mut c), (true, true));
+        assert_eq!(reviewers(&mut c).unwrap()[0], reviewer(&mut c, a).unwrap());
+        execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
+        assert_eq!(read(&mut c), (false, false));
+        give_consent(&mut c, a, true).unwrap();
+        withdraw_consent(&mut c, a).unwrap();
+        assert_eq!(read(&mut c), (false, false));
+        for refused in [
+            give_consent(&mut c, 99, true),
+            withdraw_consent(&mut c, 99),
+            reviewer(&mut c, 99).map(|_| ()),
+        ] {
+            assert!(matches!(refused, Err(StoreError::NotFound(_))));
+        }
+        assert_eq!(
+            reviewers_view(&mut c, true).unwrap().consent_text,
+            CONSENT_TEXT
+        );
     }
 
     /// Bad names and expertise are refused and store nothing; edge sizes pass.

@@ -439,6 +439,50 @@ pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
 /// chosen first.
 pub const CHOOSE_REVIEWER_FIRST: &str = "Choose who is appraising first.";
 
+/// The version of [`CONSENT_TEXT`]. A change to the text bumps it, and every
+/// reviewer is then asked again before their next export.
+pub const CONSENT_VERSION: u32 = 1;
+
+/// What a reviewer agrees to before their appraisals are exported (design
+/// 2026-12-04, §5).
+pub const CONSENT_TEXT: &str = "Your appraisals, and the machine's runs paired with them, are \
+written to a file you choose and send yourself. They are used to compare human and machine \
+judgements of trial quality, and to improve the method. The file names you by a random ID, not \
+your name, unless you tick below. It holds no paper text, only identifiers, your answers and \
+short quotes. You can stop exporting at any time; files already sent cannot be recalled by this \
+app.";
+
+/// What an export is refused with while its reviewer has not agreed to the
+/// current [`CONSENT_TEXT`].
+pub const CONSENT_FIRST: &str = "Agree to the consent text before exporting.";
+
+/// What the suggested name of an exported file starts with; the export's
+/// date and time (`YYYY-MM-DDTHHMMSSZ`) and [`EXPORT_FILE_EXTENSION`]
+/// follow. Never the reviewer's name.
+pub const EXPORT_FILE_PREFIX: &str = "studyanalyzer-appraisals-";
+
+/// The extension of an exported appraisal file (plain JSON).
+pub const EXPORT_FILE_EXTENSION: &str = "json";
+
+/// The title of the dialog that asks where an exported file goes.
+pub const EXPORT_DIALOG_TITLE: &str = "Export my appraisals";
+
+/// The workspace manifest, which pins bmlib by git revision.
+const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
+
+/// The git revision bmlib is pinned to, as the root `Cargo.toml` names it:
+/// what an exported file gives as the producer's bmlib version, since a
+/// pinned bmlib has no release number of its own. Empty if the manifest
+/// stops naming one (`the_pinned_bmlib_is_named` fails first).
+pub fn bmlib_rev() -> &'static str {
+    WORKSPACE_MANIFEST
+        .lines()
+        .find(|line| line.starts_with("bmlib = "))
+        .and_then(|line| line.split("rev = \"").nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,6 +498,14 @@ mod tests {
         for ext in all {
             assert!(PAPER_FILE_EXTENSIONS.contains(ext), "{ext}");
         }
+    }
+
+    /// The manifest names the pinned bmlib by a git revision.
+    #[test]
+    fn the_pinned_bmlib_is_named() {
+        let rev = bmlib_rev();
+        assert!(rev.len() >= 8, "{rev:?}");
+        assert!(rev.chars().all(|c| c.is_ascii_hexdigit()), "{rev:?}");
     }
 
     /// The product name is the one the bundle and the UI use.

@@ -5,7 +5,8 @@
    * given), each provider's API key (kept in the OS keychain; only whether
    * one is there is ever shown), the shared paper library
    * (`LibrarySetting`, which reads and stores its own setting), the
-   * reviewers of this install (`Reviewers`, read here on mount), the contact
+   * reviewers of this install (`Reviewers`, read here on mount) with the
+   * export of the current one's appraisals (`ReviewerExport`), the contact
    * email for the full-text sources, and the debugging switch. The model
    * part reads and stores its settings itself and passes every failure to
    * `onerror`, already logged.
@@ -19,6 +20,7 @@
   import * as api from "../lib/api";
   import LibrarySetting from "./LibrarySetting.svelte";
   import Reviewers from "./Reviewers.svelte";
+  import ReviewerExport from "./ReviewerExport.svelte";
   import { REVIEWER_LABELS } from "../lib/reviewers";
   import { keyStatus, modelChoices, parseContextTokens } from "../lib/interrogator";
 
@@ -300,6 +302,7 @@
   <h3>{REVIEWER_LABELS.heading}</h3>
   {#if reviewers}
     <Reviewers view={reviewers} edit={true} busy={false} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
+    <ReviewerExport view={reviewers} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
   {/if}
   <h3>Full-text sources</h3>
   <form

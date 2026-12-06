@@ -40,7 +40,9 @@ use studyanalyzer_core::prisma_store::{
     PrismaCheck,
 };
 use studyanalyzer_core::prisma_view::{prisma_run_view, prisma_view, PrismaRunView, PrismaView};
-use studyanalyzer_core::reviewers::{add_reviewer, choose_reviewer, reviewers_view, ReviewersView};
+use studyanalyzer_core::reviewers::{
+    add_reviewer, choose_reviewer, give_consent, reviewers_view, ReviewersView,
+};
 use studyanalyzer_core::store::{
     create_paper, open_memory_store, save_canonical, save_source, NewSource, PaperSummary,
     PlaceCounts, SourcePlace, StoredCanonical,
@@ -54,6 +56,7 @@ use crate::commands::{DownloadProgress, EmbedderStatus};
 use crate::error::{CommandError, ErrorKind};
 use crate::grants::GrantedFile;
 use crate::handoff::{FILES_DROPPED_EVENT, HANDOFF_EVENT};
+use crate::reviewer_commands::ExportOutcome;
 use crate::{LibrarySettled, LIBRARY_SETTLED_EVENT};
 
 /// The fixture both sides read.
@@ -182,6 +185,9 @@ fn commands() -> Value {
         "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
         "choose_reviewer": {"reviewerId": "number"},
         "update_reviewer": {"reviewerId": "number", "name": "string", "expertise": "string"},
+        "give_consent": {"nameIncluded": "boolean"},
+        "withdraw_consent": {},
+        "export_appraisals": {"full": "boolean"},
         "appraisal": {"appraisalId": "number", "version": "number"},
         "start_appraisal": {"paperId": "string"},
         "confirm_appraisal": {"appraisalId": "number", "input": "object"},
@@ -213,7 +219,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 28] = [
+const RETURN_TYPES: [(&str, &str); 29] = [
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
     ("PaperView", "PaperView"),
@@ -229,6 +235,7 @@ const RETURN_TYPES: [(&str, &str); 28] = [
     ("PrismaRunView", "PrismaRunView"),
     ("EvidenceView", "EvidenceView"),
     ("ReviewersView", "ReviewersView"),
+    ("ExportOutcome", "ExportOutcome"),
     ("EvidenceRunView", "EvidenceRunView"),
     ("AppraisalView", "AppraisalView"),
     ("LlmSettings", "LlmSettings"),
@@ -291,16 +298,19 @@ fn returns() -> Value {
         .into()
 }
 
-/// Two reviewers, the second chosen and confirmed this launch (so no ask),
-/// their times set by SQL so the fixture is stable.
+/// Two reviewers, the second chosen and confirmed this launch (so no ask)
+/// and consenting to the export with their name, their times set by SQL so
+/// the fixture is stable.
 fn reviewers_fixture() -> ReviewersView {
     let mut db = open_memory_store().unwrap();
     add_reviewer(&mut db, "Ada", "trainee").unwrap();
     let second = add_reviewer(&mut db, "Bo", "specialist").unwrap();
     choose_reviewer(&mut db, second).unwrap();
+    give_consent(&mut db, second, true).unwrap();
     bmlib::db::execute(
         &mut db,
-        "UPDATE reviewers SET created_at = '2026-12-05 09:00:00'",
+        "UPDATE reviewers SET created_at = '2026-12-05 09:00:00',
+           consented_at = CASE WHEN consented_at IS NULL THEN NULL ELSE '2026-12-06 10:00:00' END",
         &[],
     )
     .unwrap();
@@ -1244,6 +1254,11 @@ fn contract() -> Value {
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
+        "export_nothing_new": ExportOutcome::NothingNew {
+            last: Some("2026-12-06T10:05:00Z".into()),
+        },
+        "export_cancelled": ExportOutcome::Cancelled,
+        "export_written": ExportOutcome::Written { appraisals: 2, runs: 3, left_out: 1 },
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,

@@ -29,6 +29,7 @@ use bmlib::quality::{
     LADDER_VERSION, OUTCOME_PROMPT_VERSION, ROB2_ALGORITHM_VERSION,
 };
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::appraisal_rows::{appraisal, AppraisalState};
 use crate::evidence_rows::{
@@ -233,7 +234,9 @@ pub(crate) const STEP_DOMAIN: &str = "domain";
 pub(crate) const STEP_ESCALATION: &str = "escalation";
 
 /// A step as `evidence_steps` stores it: its kind, domain and outcome index.
-fn step_columns(step: EvidenceStep) -> (&'static str, Option<&'static str>, Option<usize>) {
+pub(crate) fn step_columns(
+    step: EvidenceStep,
+) -> (&'static str, Option<&'static str>, Option<usize>) {
     match step {
         EvidenceStep::Design => (STEP_DESIGN, None, None),
         EvidenceStep::Outcomes => (STEP_OUTCOMES, None, None),
@@ -436,7 +439,8 @@ pub fn create_run(
 
 /// Inserts an `incomplete` run on canonical text `canonical_id` of `paper`
 /// by `model` under [`RunVersions::current`], paired with `appraisal` if
-/// given, with no step, and returns its id.
+/// given, with no step and the UUID it keeps in every exported file, and
+/// returns its id.
 fn insert_run(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -450,8 +454,8 @@ fn insert_run(
         "INSERT INTO evidence_runs (paper_id, canonical_id, model, design_prompt_version,
                                     outcome_prompt_version, rob2_prompt_version,
                                     algorithm_version, ladder_version, ladder_settings_json,
-                                    status, appraisal_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                    status, appraisal_id, uuid)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         &[
             Value::from(paper.as_str()),
             Value::from(canonical_id),
@@ -464,6 +468,7 @@ fn insert_run(
             Value::from(v.ladder_settings_json.as_str()),
             Value::from(RunStatus::Incomplete.as_str()),
             Value::from(appraisal),
+            Value::from(Uuid::new_v4().to_string()),
         ],
     )?;
     last_id(db)
@@ -2366,6 +2371,53 @@ pub(crate) mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(row.get_i64("blind").unwrap(), 0);
+    }
+
+    /// The runs and the appraisal stored before migration 19 each get a UUID
+    /// in it, and every run and appraisal made after it gets its own.
+    #[test]
+    fn appraisals_and_runs_have_uuids() {
+        let mut c = bmlib::db::open_memory().unwrap();
+        bmlib::db::run_migrations(
+            &mut c,
+            crate::schema::migrations().into_iter().take(18).collect(),
+        )
+        .unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        // As version 18's code stored them: no uuid column yet.
+        for _ in 0..2 {
+            execute(
+                &mut c,
+                "INSERT INTO evidence_runs (paper_id, canonical_id, model, design_prompt_version,
+                   outcome_prompt_version, rob2_prompt_version, algorithm_version, ladder_version,
+                   ladder_settings_json, status)
+                 VALUES (?, ?, 'm', 1, 1, 1, 'a', 'l', '{}', 'incomplete')",
+                &[Value::from(p.as_str()), Value::from(cid)],
+            )
+            .unwrap();
+        }
+        execute(
+            &mut c,
+            "INSERT INTO evidence_appraisals (paper_id, canonical_id, blind, set_aside_at)
+             VALUES (?, ?, 1, datetime('now'))",
+            &[Value::from(p.as_str()), Value::from(cid)],
+        )
+        .unwrap();
+        bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
+        let me = me(&mut c);
+        create_run(&mut c, &p, cid, "m", None).unwrap();
+        crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
+        let uuids: BTreeSet<String> = fetch_all(
+            &mut c,
+            "SELECT uuid FROM evidence_runs UNION ALL SELECT uuid FROM evidence_appraisals",
+            &[],
+        )
+        .unwrap()
+        .iter()
+        .map(|r| r.get_str("uuid").unwrap().to_string())
+        .collect();
+        assert_eq!(uuids.len(), 5);
+        assert!(uuids.iter().all(|u| Uuid::parse_str(u).is_ok()));
     }
 
     /// The rows that exist when migration 18 runs have no reviewer; the

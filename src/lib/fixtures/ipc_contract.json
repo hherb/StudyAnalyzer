@@ -4059,8 +4059,14 @@
     "evidence_run": {
       "runId": "number"
     },
+    "export_appraisals": {
+      "full": "boolean"
+    },
     "get_contact_email": {},
     "get_keep_mismatched": {},
+    "give_consent": {
+      "nameIncluded": "boolean"
+    },
     "interrogator": {
       "paperId": "string"
     },
@@ -4183,7 +4189,8 @@
       "expertise": "string",
       "name": "string",
       "reviewerId": "number"
-    }
+    },
+    "withdraw_consent": {}
   },
   "conversation_view": {
     "canonical_id": 1,
@@ -6925,6 +6932,19 @@
     "specialist",
     "methodologist"
   ],
+  "export_cancelled": {
+    "status": "cancelled"
+  },
+  "export_nothing_new": {
+    "last": "2026-12-06T10:05:00Z",
+    "status": "nothing_new"
+  },
+  "export_written": {
+    "appraisals": 2,
+    "left_out": 1,
+    "runs": 3,
+    "status": "written"
+  },
   "files_dropped_event": "files-dropped",
   "granted_file": {
     "id": 1,
@@ -10193,8 +10213,10 @@
     "embedder_status": "EmbedderStatus",
     "evidence": "EvidenceView",
     "evidence_run": "EvidenceRunView",
+    "export_appraisals": "ExportOutcome",
     "get_contact_email": "string | null",
     "get_keep_mismatched": "boolean",
+    "give_consent": "ReviewersView",
     "interrogator": "InterrogatorView",
     "library_papers": "LibraryListing",
     "library_settle_listening": "LibrarySettled | null",
@@ -10239,23 +10261,29 @@
     "stop_evidence": "boolean",
     "stop_pico": "boolean",
     "stop_prisma": "boolean",
-    "update_reviewer": "ReviewersView"
+    "update_reviewer": "ReviewersView",
+    "withdraw_consent": "ReviewersView"
   },
   "reviewers_view": {
     "ask": false,
+    "consent_text": "Your appraisals, and the machine's runs paired with them, are written to a file you choose and send yourself. They are used to compare human and machine judgements of trial quality, and to improve the method. The file names you by a random ID, not your name, unless you tick below. It holds no paper text, only identifiers, your answers and short quotes. You can stop exporting at any time; files already sent cannot be recalled by this app.",
     "current": 2,
     "reviewers": [
       {
+        "consented_at": null,
         "created_at": "2026-12-05 09:00:00",
         "expertise": "trainee",
         "id": 1,
-        "name": "Ada"
+        "name": "Ada",
+        "name_in_export": false
       },
       {
+        "consented_at": "2026-12-06 10:00:00",
         "created_at": "2026-12-05 09:00:00",
         "expertise": "specialist",
         "id": 2,
-        "name": "Bo"
+        "name": "Bo",
+        "name_in_export": true
       }
     ]
   },
