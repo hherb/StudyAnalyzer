@@ -299,14 +299,22 @@ fn returns() -> Value {
 }
 
 /// Two reviewers, the second chosen and confirmed this launch (so no ask)
-/// and consenting to the export with their name, their times set by SQL so
-/// the fixture is stable.
+/// and consenting to the export with their name, the first having agreed to
+/// an earlier consent text (#180), their times set by SQL so the fixture is
+/// stable.
 fn reviewers_fixture() -> ReviewersView {
     let mut db = open_memory_store().unwrap();
-    add_reviewer(&mut db, "Ada", "trainee").unwrap();
+    let first = add_reviewer(&mut db, "Ada", "trainee").unwrap();
     let second = add_reviewer(&mut db, "Bo", "specialist").unwrap();
     choose_reviewer(&mut db, second).unwrap();
+    give_consent(&mut db, first, false).unwrap();
     give_consent(&mut db, second, true).unwrap();
+    bmlib::db::execute(
+        &mut db,
+        "UPDATE reviewers SET consent_version = 0 WHERE id = ?",
+        &[bmlib::db::Value::from(first)],
+    )
+    .unwrap();
     bmlib::db::execute(
         &mut db,
         "UPDATE reviewers SET created_at = '2026-12-05 09:00:00',
@@ -314,7 +322,7 @@ fn reviewers_fixture() -> ReviewersView {
         &[],
     )
     .unwrap();
-    reviewers_view(&mut db, true).unwrap()
+    reviewers_view(&mut db, Some(second)).unwrap()
 }
 
 /// A library status with every field set: a folder that cannot be reached,
@@ -964,7 +972,7 @@ fn evidence() -> (
     };
     let viewed = |db: &mut rusqlite::Connection| {
         pin(db);
-        appraisal_view(db, aid, None, false).unwrap()
+        appraisal_view(db, aid, me, None, false).unwrap()
     };
     while let Some(step) = pending_steps(&mut db, paired).unwrap().into_iter().next() {
         match step.step {

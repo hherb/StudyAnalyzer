@@ -40,7 +40,15 @@
   import { onMount } from "svelte";
   import * as api from "../lib/api";
   import { applyEvent, paperMarks, type LiveAnswer } from "../lib/chat";
-  import { appraisalMarks, machineChoice, readerMarks, shownMode, summaryOf, versionEditable } from "../lib/appraisal";
+  import {
+    appraisalMarks,
+    machineChoice,
+    readerMarks,
+    shownMode,
+    summaryOf,
+    unshownToServe,
+    versionEditable,
+  } from "../lib/appraisal";
   import Reviewers from "./Reviewers.svelte";
   import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
@@ -50,6 +58,7 @@
   import {
     continueOffered as evidenceContinueOffered,
     evidenceMarks,
+    offerEvidenceRun,
     shouldAutoRun as evidenceAutoRun,
     type EvidenceCite,
   } from "../lib/evidence";
@@ -406,10 +415,20 @@
     if (!v.ask) await openEvidenceView();
   }
 
-  /** Reads the Evidence tab's opening view again, its current run shown. */
+  /**
+   * Reads the Evidence tab's opening view again, its current run shown. When
+   * the machine's side is to show and the view sends a run by its id alone
+   * (`unshownToServe`), that run is served first, which records it shown,
+   * and the view is read again to hold it as the current run.
+   */
   function reloadEvidence() {
     return evidence.load("evidence", async () => {
-      const v = await api.evidence(view.paper_id);
+      let v = await api.evidence(view.paper_id);
+      const unshown = unshownToServe(v, shownMode(v, machineChosen, machineRuns, !!appraisal.view?.revealed_at));
+      if (unshown !== null) {
+        await api.evidenceRun(unshown);
+        v = await api.evidence(view.paper_id);
+      }
       await evidence.showRun(v.current);
       evidence.view = v;
     });
@@ -424,8 +443,10 @@
   /**
    * *Show the machine's verdict*: phase 2's tab. The current run is served
    * through its own view, which records it shown (the opening view did not,
-   * beside the choice), and only that view is shown (`serveRun`); with none,
-   * the first run starts as on opening.
+   * beside the choice), and only that view is shown (`serveRun`); a run sent
+   * by its id alone is served by reading the view again (`reloadEvidence`),
+   * so it becomes the current run; with neither, the first run starts as on
+   * opening.
    */
   function showMachine() {
     machineChosen = true;
@@ -433,6 +454,7 @@
     if (!v) return;
     const step = machineChoice(v, askable && evidenceAutoRun(v, evidence.attempted, modelChosen, true));
     if (step === "run") evidence.run(null);
+    else if (step !== null && v.current === null) reloadEvidence();
     else if (step !== null) evidence.serveRun(step.serve);
   }
 
@@ -607,7 +629,7 @@
           needsModel={!modelChosen}
           {chosenModel}
           notice={evidence.notice}
-          offer={evidence.view !== null && offerRun(evidence.view, askable, evidence.running)}
+          offer={evidence.view !== null && offerEvidenceRun(evidence.view, askable, evidence.running)}
           currentError={evidence.view?.current_error ?? null}
           offerContinue={evidenceContinueOffered(evidence.shown, evidence.running)}
           earlier={(evidence.view?.earlier ?? []).filter((r) => r.id !== evidence.shown?.id)}

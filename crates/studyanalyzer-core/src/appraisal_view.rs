@@ -41,6 +41,7 @@ use crate::evidence_view::{
     LadderView, NamedErrorView, QuotesView, ResultView, RunText,
 };
 use crate::pico_store::{optional, text_of};
+use crate::reviewers::ReviewerId;
 use crate::store::{PaperId, StoreError};
 use crate::view::{span_to_utf16, utf16_offsets, Utf16Span};
 
@@ -420,7 +421,7 @@ pub fn progress(db: &mut dyn Db, appraisal_id: i64) -> Result<AppraisalEvent, St
 pub fn appraisal_summary(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<Option<AppraisalSummary>, StoreError> {
     // A reviewer has at most one open appraisal of a paper, and a new one
     // starts only once the last is set aside, so the newest is the open one
@@ -469,7 +470,7 @@ pub fn appraisal_summary(
 pub fn opening_appraisal(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<(Option<AppraisalSummary>, Option<DamagedAppraisal>), StoreError> {
     let why = match appraisal_summary(db, paper, reviewer) {
         Ok(summary) => return Ok((summary, None)),
@@ -497,27 +498,29 @@ pub fn opening_appraisal(
     Ok((None, Some(DamagedAppraisal { id, error: why })))
 }
 
-/// Appraisal `appraisal_id` as the pane shows it, read in one transaction:
-/// version `version` (`None`: the editable version if there is one, else the
-/// first record), its paired run, and `running_elsewhere` (another evidence
-/// run holds the slot, as the command knows) passed through. Once revealed,
-/// the run is read for the appraisal's own reviewer, with their first-shown
-/// mark.
+/// Appraisal `appraisal_id` as the pane shows it to `reviewer`, read in one
+/// transaction: version `version` (`None`: the editable version if there is
+/// one, else the first record), its paired run, and `running_elsewhere`
+/// (another evidence run holds the slot, as the command knows) passed
+/// through. Once revealed, the run is read for `reviewer`, with their
+/// first-shown mark.
 ///
 /// # Errors
 ///
-/// [`StoreError::NotFound`] when there is no such appraisal;
+/// [`StoreError::NotFound`] when there is no such appraisal, or it is not
+/// `reviewer`'s (another's, or one with no reviewer);
 /// [`StoreError::Invalid`] when it has no version `version`; a damaged row,
-/// or a revealed appraisal with a paired run and no reviewer, as
+/// or a revealed appraisal with a paired run that cannot be read, as
 /// [`StoreError::Corrupt`]; any other store failure as [`StoreError`].
 pub fn appraisal_view(
     db: &mut dyn Db,
     appraisal_id: i64,
+    reviewer: ReviewerId,
     version: Option<u32>,
     running_elsewhere: bool,
 ) -> Result<AppraisalView, StoreError> {
     transaction_with(db, |tx| {
-        read_view(tx, appraisal_id, version, running_elsewhere)
+        read_view(tx, appraisal_id, reviewer, version, running_elsewhere)
     })
 }
 
@@ -525,9 +528,17 @@ pub fn appraisal_view(
 fn read_view(
     db: &mut dyn Db,
     appraisal_id: i64,
+    reviewer: ReviewerId,
     version: Option<u32>,
     running_elsewhere: bool,
 ) -> Result<AppraisalView, StoreError> {
+    let owner = reviewer_of(db, appraisal_id)?;
+    if owner != Some(reviewer) {
+        log::warn!(
+            "appraisal {appraisal_id} is reviewer {owner:?}'s, not {reviewer}'s: not served"
+        );
+        return Err(StoreError::NotFound(format!("appraisal {appraisal_id}")));
+    }
     let a = existing(db, appraisal_id)?;
     let offsets = utf16_offsets(&a.text.text);
     let v = pick(&a, version)?;
@@ -536,13 +547,7 @@ fn read_view(
     let run = run_id.map(|id| existing_run(db, id)).transpose()?;
     // Before the reveal nothing the machine judged is even read.
     let shown = match (revealed, run_id) {
-        (true, Some(id)) => {
-            // The appraisal's own reviewer: the command lets only them in.
-            let reviewer = reviewer_of(db, appraisal_id)?.ok_or_else(|| {
-                StoreError::Corrupt(format!("appraisal {appraisal_id} has no reviewer"))
-            })?;
-            Some(read_run_view(db, id, reviewer)?)
-        }
+        (true, Some(id)) => Some(read_run_view(db, id, reviewer)?),
         _ => None,
     };
     let machine_departures = match (&shown, &run) {
@@ -1084,7 +1089,8 @@ mod tests {
 
     /// The view of appraisal `aid`'s default version, nothing running elsewhere.
     fn view(c: &mut Connection, aid: i64) -> AppraisalView {
-        appraisal_view(c, aid, None, false).unwrap()
+        let me = me(c);
+        appraisal_view(c, aid, me, None, false).unwrap()
     }
 
     /// A new appraisal of `p` (text `cid`) with its paired run's proposals
@@ -1458,7 +1464,7 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            appraisal_view(&mut c, aid, None, false),
+            appraisal_view(&mut c, aid, me, None, false),
             Err(StoreError::Corrupt(_))
         ));
         let v = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
@@ -1501,12 +1507,64 @@ mod tests {
         }
     }
 
+    /// With two reviewers, a damaged row held apart is the reviewer's own:
+    /// another reviewer's newer appraisal of the paper is neither taken for
+    /// it nor touched by it.
+    #[test]
+    fn a_damaged_appraisal_is_held_apart_for_its_own_reviewer() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let (aid, _) = confirmed(&mut c, &p, cid, 1);
+        let ben = crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        let theirs = crate::appraisal_store::start_appraisal(&mut c, &p, ben).unwrap();
+        assert!(theirs > aid);
+        bmlib::db::execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET design = 'renamed_design' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let mine = crate::evidence_view::evidence_view(&mut c, &p, me).unwrap();
+        assert_eq!(mine.appraisal, None);
+        assert_eq!(mine.appraisal_error.map(|d| d.id), Some(aid));
+        let bens = crate::evidence_view::evidence_view(&mut c, &p, ben).unwrap();
+        assert_eq!(bens.appraisal.map(|a| a.id), Some(theirs));
+        assert_eq!(bens.appraisal_error, None);
+    }
+
+    /// Another reviewer's appraisal, and one with no reviewer, is not served
+    /// (#177): the core checks whose it is, not only the command.
+    #[test]
+    fn another_reviewers_appraisal_is_not_served() {
+        let mut c = open_memory_store().unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let (aid, _) = confirmed(&mut c, &p, cid, 1);
+        let ben = crate::reviewers::add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        assert!(matches!(
+            appraisal_view(&mut c, aid, ben, None, false),
+            Err(StoreError::NotFound(_))
+        ));
+        bmlib::db::execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET reviewer_id = NULL",
+            &[],
+        )
+        .unwrap();
+        let me = me(&mut c);
+        assert!(matches!(
+            appraisal_view(&mut c, aid, me, None, false),
+            Err(StoreError::NotFound(_))
+        ));
+    }
+
     /// An answer to a question today's rules lack is shown after D1's
     /// questions as not known, with no wording and nothing allowed, and not
     /// applicable; asking for a version not stored is refused.
     #[test]
     fn an_unknown_question_is_shown_as_not_known() {
         let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         let (aid, _) = confirmed(&mut c, &p, cid, 1);
         edit(&mut c, aid, &answer(Domain::D1, None, "1.1", Answer::Y)).unwrap();
@@ -1526,11 +1584,11 @@ mod tests {
         assert!(first.known && first.applicable && !first.headline.is_empty());
         assert_eq!(first.allowed, ["Y", "PY", "PN", "N", "NI"]);
         assert!(matches!(
-            appraisal_view(&mut c, aid, Some(3), false),
+            appraisal_view(&mut c, aid, me, Some(3), false),
             Err(StoreError::Invalid(_))
         ));
         assert_eq!(
-            appraisal_view(&mut c, aid, Some(0), true)
+            appraisal_view(&mut c, aid, me, Some(0), true)
                 .unwrap()
                 .version
                 .number,

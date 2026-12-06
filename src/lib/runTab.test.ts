@@ -99,6 +99,28 @@ describe("reset", () => {
   });
 });
 
+describe("a reset during a load", () => {
+  test("a view or a run's view read before a reset never lands after it", async () => {
+    const run = { id: 1, canonical_id: 2 };
+    let land: (v: View) => void = () => {};
+    const { t } = tab({ loadView: () => new Promise<View>((r) => (land = r)) });
+    const opening = t.open(async () => {}, () => false, false);
+    await settle();
+    t.reset();
+    land({ current: run });
+    await opening;
+    expect([t.view, t.shown]).toEqual([null, null]);
+    let finish: (v: View) => void = () => {};
+    const second = tab({ start: () => new Promise<View>((r) => (finish = r)) }).t;
+    const running = second.run(false);
+    await settle();
+    second.reset();
+    finish({ current: run });
+    await running;
+    expect([second.view, second.shown]).toEqual([null, null]);
+  });
+});
+
 describe("a run", () => {
   test("a stored run's view replaces the old one; an earlier run shown is read-only", async () => {
     const { t } = tab();

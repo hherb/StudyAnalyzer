@@ -31,6 +31,7 @@ use crate::evidence_store::{
     StoredStep,
 };
 use crate::prisma_view::PrismaCitationView;
+use crate::reviewers::ReviewerId;
 use crate::store::{latest_canonical_id, PaperId, StoreError};
 use crate::view::{span_to_utf16, utf16_offsets, ContradictedQuoteView};
 
@@ -326,6 +327,12 @@ pub struct EvidenceView {
     /// Whether any run of the paper was shown to the reviewer with a RoB 2
     /// result ([`any_shown`]): then the tab offers them no blind appraisal.
     pub any_shown: bool,
+    /// The id of the newest run, sent in place of `current` when the tab
+    /// opens beside the choice or an appraisal and that run holds a RoB 2
+    /// result the reviewer was never shown (#176): the webview gets no
+    /// judgement until it asks for the run, which marks it shown. Always
+    /// `None` here; the command that opens the tab sets it.
+    pub unshown_run: Option<i64>,
 }
 
 /// The wording of `domain`'s question `id`: bmlib's for one of its ids, the
@@ -648,7 +655,7 @@ fn outcome_view(
 pub fn evidence_run_view(
     db: &mut dyn Db,
     run_id: i64,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceRunView, StoreError> {
     transaction_with(db, |tx| read_run_view(tx, run_id, reviewer))
 }
@@ -657,7 +664,7 @@ pub fn evidence_run_view(
 pub(crate) fn read_run_view(
     db: &mut dyn Db,
     run_id: i64,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceRunView, StoreError> {
     if is_hidden_from(db, run_id, reviewer)? {
         log::warn!("evidence run {run_id} is hidden from reviewer {reviewer}: not shown");
@@ -761,13 +768,17 @@ pub(crate) fn read_run_view(
 pub fn evidence_view(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<EvidenceView, StoreError> {
     transaction_with(db, |tx| read_view(tx, paper, reviewer))
 }
 
 /// [`evidence_view`]'s reads, on a transaction it opened.
-fn read_view(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<EvidenceView, StoreError> {
+fn read_view(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: ReviewerId,
+) -> Result<EvidenceView, StoreError> {
     let canonical_id = latest_canonical_id(db, paper)?
         .ok_or_else(|| StoreError::NotFound(format!("full text of paper {}", paper.as_str())))?;
     let current_id = latest_run(db, paper, canonical_id, reviewer)?;
@@ -802,6 +813,7 @@ fn read_view(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<Evidence
         appraisal,
         appraisal_error,
         any_shown: any_shown(db, paper, reviewer)?,
+        unshown_run: None,
     })
 }
 

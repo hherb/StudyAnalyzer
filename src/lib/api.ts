@@ -758,6 +758,8 @@ export interface Reviewer {
   created_at: string;
   /** When they agreed to the current consent text (stored text, UTC); null when they have not, withdrew, or agreed to an earlier text. */
   consented_at: string | null;
+  /** Whether the consent they gave was to an earlier text, so the next export asks again. */
+  consent_outdated: boolean;
   /** Whether their name may be written into an exported file. */
   name_in_export: boolean;
 }
@@ -810,6 +812,11 @@ export interface EvidenceView {
   appraisal_error: DamagedAppraisal | null;
   /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
+  /**
+   * The newest run's id, sent in place of `current` beside the choice or an appraisal when it holds a RoB 2 result
+   * this reviewer was never shown: it is fetched (`evidenceRun`, which records it shown) only once the machine's side shows.
+   */
+  unshown_run: number | null;
 }
 /** What arrives while an evidence weight run works. */
 export type EvidenceEvent =

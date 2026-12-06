@@ -35,6 +35,7 @@ use crate::appraisal_rows::{
 use crate::config::APPRAISAL_NOTE_MAX_CHARS;
 use crate::evidence_rows::{ladder_step_view, wire};
 use crate::evidence_store::{any_shown, domain_name, plan_paired, StepStatus, STEP_OUTCOMES};
+use crate::reviewers::ReviewerId;
 use crate::store::{last_id, latest_canonical_id, PaperId, StoreError};
 use crate::view::WebviewSpan;
 
@@ -168,7 +169,11 @@ pub enum AppraisalEdit<S = TextSpan> {
 /// ([`any_shown`]). A reviewer with an open appraisal
 /// of the paper already is [`StoreError::Invalid`]; a paper with no text, or
 /// no such reviewer, is [`StoreError::NotFound`].
-pub fn start_appraisal(db: &mut dyn Db, paper: &PaperId, reviewer: i64) -> Result<i64, StoreError> {
+pub fn start_appraisal(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    reviewer: ReviewerId,
+) -> Result<i64, StoreError> {
     transaction_with(db, |tx| {
         let canonical_id = latest_canonical_id(tx, paper)?
             .ok_or_else(|| StoreError::NotFound(format!("paper {}'s full text", paper.as_str())))?;
@@ -457,7 +462,7 @@ pub fn refresh_editable(db: &mut dyn Db, appraisal_id: i64) -> Result<bool, Stor
 pub fn open_appraisal(
     db: &mut dyn Db,
     paper: &PaperId,
-    reviewer: i64,
+    reviewer: ReviewerId,
 ) -> Result<Option<i64>, StoreError> {
     Ok(fetch_one(
         db,
@@ -474,7 +479,7 @@ pub fn open_appraisal(
 /// read, so a damaged appraisal can still be checked and set aside. No such
 /// appraisal is [`StoreError::NotFound`]; a reviewer that is not a number is
 /// [`StoreError::Corrupt`], never taken for none.
-pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i64>, StoreError> {
+pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<ReviewerId>, StoreError> {
     let r = fetch_one(
         db,
         "SELECT reviewer_id FROM evidence_appraisals WHERE id = ?",
@@ -483,7 +488,7 @@ pub fn reviewer_of(db: &mut dyn Db, appraisal_id: i64) -> Result<Option<i64>, St
     .ok_or_else(|| StoreError::NotFound(format!("appraisal {appraisal_id}")))?;
     match r.get("reviewer_id")? {
         Value::Null => Ok(None),
-        Value::Int(id) => Ok(Some(*id)),
+        Value::Int(id) => Ok(Some(ReviewerId(*id))),
         other => Err(StoreError::Corrupt(format!(
             "appraisal {appraisal_id}: reviewer_id is {other:?}"
         ))),
@@ -1419,7 +1424,7 @@ pub(crate) mod tests {
         )
         .unwrap()
         .unwrap();
-        assert_eq!(row.get_i64("reviewer_id").unwrap(), r);
+        assert_eq!(ReviewerId(row.get_i64("reviewer_id").unwrap()), r);
         assert_eq!(row.get_str("expertise_at_start").unwrap(), "student");
         // The update itself is stored, and the next appraisal starts with it.
         assert_eq!(reviewers(&mut c).unwrap()[0].expertise, "specialist");

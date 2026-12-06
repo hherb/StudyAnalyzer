@@ -5,7 +5,8 @@
 //! to the export of their appraisals (design §5) is kept with them.
 
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Row, Value};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::sync::Once;
 use uuid::Uuid;
 
 use crate::config::{
@@ -15,11 +16,40 @@ use crate::config::{
 use crate::pico_store::{optional, text_of};
 use crate::store::{get_setting, last_id, set_setting, StoreError};
 
+/// A reviewer's row id, kept apart from run, appraisal and other row ids so
+/// that swapping them is a compile error. Only the core builds one, from a
+/// stored row or a new reviewer; the webview's JSON gives a bare number
+/// (`serde(transparent)`), which every command checks is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ReviewerId(pub(crate) i64);
+
+impl ReviewerId {
+    /// The row id as a number, for logs and SQL built outside the core.
+    pub fn get(self) -> i64 {
+        self.0
+    }
+}
+
+impl std::fmt::Display for ReviewerId {
+    /// The bare row id, as logs have always shown it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl From<ReviewerId> for Value {
+    /// Binds the row id in SQL.
+    fn from(id: ReviewerId) -> Value {
+        Value::from(id.0)
+    }
+}
+
 /// One reviewer as the webview sees them. The UUID stays in the core.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Reviewer {
     /// The row id.
-    pub id: i64,
+    pub id: ReviewerId,
     /// The private identifier; never sent to the webview.
     #[serde(skip)]
     pub uuid: String,
@@ -32,6 +62,9 @@ pub struct Reviewer {
     /// When they agreed to the current consent text ([`CONSENT_TEXT`]);
     /// `None` when they have not, withdrew, or agreed to an earlier text.
     pub consented_at: Option<String>,
+    /// Whether the consent they gave was to an earlier text, so the next
+    /// export asks again (and `consented_at` is `None`).
+    pub consent_outdated: bool,
     /// Whether their name may be written into an exported file.
     pub name_in_export: bool,
 }
@@ -42,7 +75,7 @@ pub struct ReviewersView {
     /// Every reviewer, oldest first.
     pub reviewers: Vec<Reviewer>,
     /// The current reviewer's id, if the setting names a stored reviewer.
-    pub current: Option<i64>,
+    pub current: Option<ReviewerId>,
     /// Whether the reader must choose before appraising.
     pub ask: bool,
     /// What a reviewer agrees to before an export ([`CONSENT_TEXT`]).
@@ -53,15 +86,28 @@ pub struct ReviewersView {
 const REVIEWER_COLUMNS: &str =
     "id, uuid, name, expertise, created_at, consented_at, consent_version, name_in_export";
 
+/// Logs the first consent to an earlier text read this launch.
+static OUTDATED_LOGGED: Once = Once::new();
+
 /// Reads a reviewer from a row of `reviewers`.
 fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
-    let consented_at = if r.get("consent_version")?.as_i64() == Some(i64::from(CONSENT_VERSION)) {
+    let version = r.get("consent_version")?.as_i64();
+    let current = version == Some(i64::from(CONSENT_VERSION));
+    let consented_at = if current {
         optional(r, "consented_at", text_of).map_err(StoreError::Corrupt)?
     } else {
         None
     };
+    let consent_outdated = version.is_some() && !current;
+    if consent_outdated {
+        OUTDATED_LOGGED.call_once(|| {
+            log::info!(
+                "a reviewer agreed to consent text {version:?}, not {CONSENT_VERSION}: asked again"
+            )
+        });
+    }
     Ok(Reviewer {
-        id: r.get_i64("id")?,
+        id: ReviewerId(r.get_i64("id")?),
         uuid: r.get_str("uuid")?.to_string(),
         name: r.get_str("name")?.to_string(),
         expertise: r.get_str("expertise")?.to_string(),
@@ -69,6 +115,7 @@ fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
         // A tick given with an earlier text is no tick: it was not agreed with this one.
         name_in_export: consented_at.is_some() && r.get_i64("name_in_export")? != 0,
         consented_at,
+        consent_outdated,
     })
 }
 
@@ -78,7 +125,7 @@ fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
 /// message for the user; nothing is cut.
 fn checked(
     db: &mut dyn Db,
-    own_id: Option<i64>,
+    own_id: Option<ReviewerId>,
     name: &str,
     expertise: &str,
 ) -> Result<(String, String), StoreError> {
@@ -108,7 +155,7 @@ fn checked(
         &[Value::from(key.as_str())],
     )?;
     if let Some(row) = held {
-        if Some(row.get_i64("id")?) != own_id {
+        if Some(ReviewerId(row.get_i64("id")?)) != own_id {
             return refuse(format!(
                 "There is already a reviewer named {}.",
                 row.get_str("name")?
@@ -121,7 +168,11 @@ fn checked(
 /// Adds a reviewer and returns their id. The first reviewer also takes every
 /// appraisal and shown mark that has none, and becomes current, in the same
 /// transaction. A refused name or expertise is [`StoreError::Invalid`].
-pub fn add_reviewer(db: &mut dyn Db, name: &str, expertise: &str) -> Result<i64, StoreError> {
+pub fn add_reviewer(
+    db: &mut dyn Db,
+    name: &str,
+    expertise: &str,
+) -> Result<ReviewerId, StoreError> {
     add(db, name, expertise, false)
 }
 
@@ -132,13 +183,18 @@ pub fn add_chosen_reviewer(
     db: &mut dyn Db,
     name: &str,
     expertise: &str,
-) -> Result<i64, StoreError> {
+) -> Result<ReviewerId, StoreError> {
     add(db, name, expertise, true)
 }
 
 /// [`add_reviewer`]'s write; with `choose` the new reviewer becomes current
 /// even when they are not the first.
-fn add(db: &mut dyn Db, name: &str, expertise: &str, choose: bool) -> Result<i64, StoreError> {
+fn add(
+    db: &mut dyn Db,
+    name: &str,
+    expertise: &str,
+    choose: bool,
+) -> Result<ReviewerId, StoreError> {
     transaction_with(db, |tx| {
         let (name, key) = checked(tx, None, name, expertise)?;
         let first = fetch_all(tx, "SELECT id FROM reviewers LIMIT 1", &[])?.is_empty();
@@ -152,7 +208,7 @@ fn add(db: &mut dyn Db, name: &str, expertise: &str, choose: bool) -> Result<i64
                 Value::from(expertise),
             ],
         )?;
-        let id = last_id(tx)?;
+        let id = ReviewerId(last_id(tx)?);
         if first {
             for table in ["evidence_appraisals", "evidence_shown_marks"] {
                 execute(
@@ -171,16 +227,20 @@ fn add(db: &mut dyn Db, name: &str, expertise: &str, choose: bool) -> Result<i64
 }
 
 /// Renames a reviewer and sets their expertise; the same checks as
-/// [`add_reviewer`]. No such reviewer is [`StoreError::NotFound`].
+/// [`add_reviewer`]. A consent that lets their name into an exported file
+/// covers the name shown when it was given (#179), so a change of the
+/// trimmed name (case included) withdraws it whole: the next export asks
+/// again. No such reviewer is [`StoreError::NotFound`].
 pub fn update_reviewer(
     db: &mut dyn Db,
-    id: i64,
+    id: ReviewerId,
     name: &str,
     expertise: &str,
 ) -> Result<(), StoreError> {
     transaction_with(db, |tx| {
-        exists(tx, id)?;
+        let before = reviewer(tx, id)?;
         let (name, key) = checked(tx, Some(id), name, expertise)?;
+        let renamed = name != before.name;
         execute(
             tx,
             "UPDATE reviewers SET name = ?, name_key = ?, expertise = ? WHERE id = ?",
@@ -191,13 +251,17 @@ pub fn update_reviewer(
                 Value::from(id),
             ],
         )?;
+        if renamed && before.name_in_export {
+            withdraw(tx, id)?;
+            log::info!("reviewer {id} renamed: the consent with their name is withdrawn");
+        }
         log::info!("reviewer {id} updated");
         Ok(())
     })
 }
 
 /// Fails with [`StoreError::NotFound`] unless reviewer `id` is stored.
-fn exists(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
+fn exists(db: &mut dyn Db, id: ReviewerId) -> Result<(), StoreError> {
     match fetch_one(
         db,
         "SELECT id FROM reviewers WHERE id = ?",
@@ -221,7 +285,7 @@ pub fn reviewers(db: &mut dyn Db) -> Result<Vec<Reviewer>, StoreError> {
 }
 
 /// Reviewer `id`, or [`StoreError::NotFound`].
-pub fn reviewer(db: &mut dyn Db, id: i64) -> Result<Reviewer, StoreError> {
+pub fn reviewer(db: &mut dyn Db, id: ReviewerId) -> Result<Reviewer, StoreError> {
     fetch_one(
         db,
         &format!("SELECT {REVIEWER_COLUMNS} FROM reviewers WHERE id = ?"),
@@ -237,7 +301,11 @@ pub fn reviewer(db: &mut dyn Db, id: i64) -> Result<Reviewer, StoreError> {
 /// Called again to change that tick, it stamps the time again: the time is
 /// when this text and this tick were agreed. No such reviewer is
 /// [`StoreError::NotFound`].
-pub fn give_consent(db: &mut dyn Db, id: i64, name_in_export: bool) -> Result<(), StoreError> {
+pub fn give_consent(
+    db: &mut dyn Db,
+    id: ReviewerId,
+    name_in_export: bool,
+) -> Result<(), StoreError> {
     transaction_with(db, |tx| {
         exists(tx, id)?;
         execute(
@@ -258,28 +326,35 @@ pub fn give_consent(db: &mut dyn Db, id: i64, name_in_export: bool) -> Result<()
 /// Withdraws reviewer `id`'s consent, and their name's with it: no export
 /// until they agree again. Files already written stay where they were sent.
 /// No such reviewer is [`StoreError::NotFound`].
-pub fn withdraw_consent(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
+pub fn withdraw_consent(db: &mut dyn Db, id: ReviewerId) -> Result<(), StoreError> {
     transaction_with(db, |tx| {
         exists(tx, id)?;
-        execute(
-            tx,
-            "UPDATE reviewers SET consented_at = NULL, consent_version = NULL, name_in_export = 0
-             WHERE id = ?",
-            &[Value::from(id)],
-        )?;
+        withdraw(tx, id)?;
         log::info!("reviewer {id} withdrew their consent");
         Ok(())
     })
 }
 
+/// Clears reviewer `id`'s consent and name tick; the caller holds the
+/// transaction and has checked they exist.
+fn withdraw(db: &mut dyn Db, id: ReviewerId) -> Result<(), StoreError> {
+    execute(
+        db,
+        "UPDATE reviewers SET consented_at = NULL, consent_version = NULL, name_in_export = 0
+         WHERE id = ?",
+        &[Value::from(id)],
+    )?;
+    Ok(())
+}
+
 /// The current reviewer's id when the setting names a stored reviewer;
 /// otherwise `None`, with a warning if the setting held anything. A failure
 /// to read the database is returned, never taken for "no such reviewer".
-pub fn current_reviewer(db: &mut dyn Db) -> Result<Option<i64>, StoreError> {
+pub fn current_reviewer(db: &mut dyn Db) -> Result<Option<ReviewerId>, StoreError> {
     let Some(value) = get_setting(db, CURRENT_REVIEWER_KEY)? else {
         return Ok(None);
     };
-    if let Ok(id) = value.parse::<i64>() {
+    if let Ok(id) = value.parse::<i64>().map(ReviewerId) {
         match exists(db, id) {
             Ok(()) => return Ok(Some(id)),
             Err(StoreError::NotFound(_)) => {}
@@ -291,7 +366,7 @@ pub fn current_reviewer(db: &mut dyn Db) -> Result<Option<i64>, StoreError> {
 }
 
 /// Makes reviewer `id` current. No such reviewer is [`StoreError::NotFound`].
-pub fn choose_reviewer(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
+pub fn choose_reviewer(db: &mut dyn Db, id: ReviewerId) -> Result<(), StoreError> {
     transaction_with(db, |tx| {
         exists(tx, id)?;
         set_setting(tx, CURRENT_REVIEWER_KEY, &id.to_string())?;
@@ -300,23 +375,33 @@ pub fn choose_reviewer(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
     })
 }
 
-/// The reviewers and who is current. `ask` is true when none is current, or
-/// when there are several and the reader has not `confirmed` the choice.
-pub fn reviewers_view(db: &mut dyn Db, confirmed: bool) -> Result<ReviewersView, StoreError> {
-    let reviewers = reviewers(db)?;
-    let current = current_reviewer(db)?;
-    let ask = current.is_none() || (reviewers.len() > 1 && !confirmed);
-    Ok(ReviewersView {
-        reviewers,
-        current,
-        ask,
-        consent_text: CONSENT_TEXT,
+/// The reviewers and who is current, read in one transaction so `current`
+/// is always one of them. `ask` is true when none is current, or when there
+/// are several and the reviewer `confirmed` this launch (the one chosen in
+/// it, if any) is not the current one.
+pub fn reviewers_view(
+    db: &mut dyn Db,
+    confirmed: Option<ReviewerId>,
+) -> Result<ReviewersView, StoreError> {
+    transaction_with(db, |tx| {
+        let reviewers = reviewers(tx)?;
+        let current = current_reviewer(tx)?;
+        let ask = current.is_none() || (reviewers.len() > 1 && confirmed != current);
+        Ok(ReviewersView {
+            reviewers,
+            current,
+            ask,
+            consent_text: CONSENT_TEXT,
+        })
     })
 }
 
 /// The id of the reviewer appraising now, or
 /// `Invalid(CHOOSE_REVIEWER_FIRST)` exactly when [`reviewers_view`] would ask.
-pub fn appraising(db: &mut dyn Db, confirmed: bool) -> Result<i64, StoreError> {
+pub fn appraising(
+    db: &mut dyn Db,
+    confirmed: Option<ReviewerId>,
+) -> Result<ReviewerId, StoreError> {
     let view = reviewers_view(db, confirmed)?;
     match view.current {
         Some(id) if !view.ask => Ok(id),
@@ -332,7 +417,7 @@ pub(crate) mod tests {
     use crate::store::{open_memory_store, set_setting};
 
     /// The first reviewer's id, adding Ada (a trainee) when there is none.
-    pub(crate) fn me(c: &mut Connection) -> i64 {
+    pub(crate) fn me(c: &mut Connection) -> ReviewerId {
         match reviewers(c).unwrap().first() {
             Some(r) => r.id,
             None => add_reviewer(c, "Ada", "trainee").unwrap(),
@@ -379,14 +464,14 @@ pub(crate) mod tests {
         withdraw_consent(&mut c, a).unwrap();
         assert_eq!(read(&mut c), (false, false));
         for refused in [
-            give_consent(&mut c, 99, true),
-            withdraw_consent(&mut c, 99),
-            reviewer(&mut c, 99).map(|_| ()),
+            give_consent(&mut c, ReviewerId(99), true),
+            withdraw_consent(&mut c, ReviewerId(99)),
+            reviewer(&mut c, ReviewerId(99)).map(|_| ()),
         ] {
             assert!(matches!(refused, Err(StoreError::NotFound(_))));
         }
         assert_eq!(
-            reviewers_view(&mut c, true).unwrap().consent_text,
+            reviewers_view(&mut c, None).unwrap().consent_text,
             CONSENT_TEXT
         );
     }
@@ -435,7 +520,7 @@ pub(crate) mod tests {
             Err(StoreError::Invalid(_))
         ));
         assert!(matches!(
-            update_reviewer(&mut c, 99, "Zed", "student"),
+            update_reviewer(&mut c, ReviewerId(99), "Zed", "student"),
             Err(StoreError::NotFound(_))
         ));
     }
@@ -479,32 +564,87 @@ pub(crate) mod tests {
         for value in ["x", "99"] {
             set_setting(&mut c, CURRENT_REVIEWER_KEY, value).unwrap();
             assert_eq!(current_reviewer(&mut c).unwrap(), None);
-            assert!(reviewers_view(&mut c, true).unwrap().ask);
+            assert!(reviewers_view(&mut c, Some(ReviewerId(99))).unwrap().ask);
         }
     }
 
-    /// `appraising` refuses exactly when the view asks.
+    /// `appraising` refuses exactly when the view asks: with several
+    /// reviewers, unless the one confirmed this launch is the current one.
     #[test]
     fn the_gate() {
         let mut c = open_memory_store().unwrap();
-        assert!(matches!(
-            appraising(&mut c, true),
-            Err(StoreError::Invalid(m)) if m == CHOOSE_REVIEWER_FIRST
-        ));
+        let refused = |r: Result<ReviewerId, StoreError>| matches!(r, Err(StoreError::Invalid(m)) if m == CHOOSE_REVIEWER_FIRST);
+        assert!(refused(appraising(&mut c, Some(ReviewerId(1)))));
         let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
-        assert_eq!(appraising(&mut c, false).unwrap(), a);
-        assert!(!reviewers_view(&mut c, false).unwrap().ask);
+        assert_eq!(appraising(&mut c, None).unwrap(), a);
+        assert!(!reviewers_view(&mut c, None).unwrap().ask);
         let b = add_reviewer(&mut c, "Ben", "trainee").unwrap();
-        assert!(matches!(
-            appraising(&mut c, false),
-            Err(StoreError::Invalid(m)) if m == CHOOSE_REVIEWER_FIRST
-        ));
-        assert_eq!(appraising(&mut c, true).unwrap(), a);
+        assert!(refused(appraising(&mut c, None)));
+        assert_eq!(appraising(&mut c, Some(a)).unwrap(), a);
         choose_reviewer(&mut c, b).unwrap();
-        assert_eq!(appraising(&mut c, true).unwrap(), b);
+        assert_eq!(appraising(&mut c, Some(b)).unwrap(), b);
+        // A current reviewer set by another writer than the one confirmed asks.
+        assert!(refused(appraising(&mut c, Some(a))));
+        assert!(reviewers_view(&mut c, Some(a)).unwrap().ask);
         assert!(matches!(
-            choose_reviewer(&mut c, 99),
+            choose_reviewer(&mut c, ReviewerId(99)),
             Err(StoreError::NotFound(_))
         ));
+    }
+
+    /// A consent to an earlier text reads as outdated, not as none given;
+    /// one never given, withdrawn or current is not outdated (#180).
+    #[test]
+    fn a_consent_to_an_earlier_text_is_outdated() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let outdated = |c: &mut Connection| reviewer(c, a).unwrap().consent_outdated;
+        assert!(!outdated(&mut c));
+        give_consent(&mut c, a, true).unwrap();
+        assert!(!outdated(&mut c));
+        execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
+        assert!(outdated(&mut c));
+        assert_eq!(reviewer(&mut c, a).unwrap().consented_at, None);
+        give_consent(&mut c, a, false).unwrap();
+        assert!(!outdated(&mut c));
+        execute(&mut c, "UPDATE reviewers SET consent_version = 0", &[]).unwrap();
+        withdraw_consent(&mut c, a).unwrap();
+        assert!(!outdated(&mut c));
+    }
+
+    /// A rename withdraws a consent that lets the name into a file (#179);
+    /// an expertise change, the same name, or a consent without the name
+    /// keeps it.
+    #[test]
+    fn a_rename_withdraws_a_consent_with_the_name() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let read = |c: &mut Connection| {
+            let r = reviewer(c, a).unwrap();
+            (r.consented_at.is_some(), r.name_in_export)
+        };
+        give_consent(&mut c, a, true).unwrap();
+        update_reviewer(&mut c, a, " Ada ", "specialist").unwrap();
+        assert_eq!(read(&mut c), (true, true));
+        update_reviewer(&mut c, a, "ada", "specialist").unwrap();
+        assert_eq!(read(&mut c), (false, false));
+        give_consent(&mut c, a, false).unwrap();
+        update_reviewer(&mut c, a, "Ada Lovelace", "specialist").unwrap();
+        assert_eq!(read(&mut c), (true, false));
+    }
+
+    /// The name limit counts characters, not bytes; NFC and NFD forms of a
+    /// name are two names, as `to_lowercase` does not normalise.
+    #[test]
+    fn the_name_limit_counts_characters() {
+        let mut c = open_memory_store().unwrap();
+        add_reviewer(&mut c, &"é".repeat(80), "student").unwrap();
+        assert!(matches!(
+            add_reviewer(&mut c, &"é".repeat(81), "student"),
+            Err(StoreError::Invalid(_))
+        ));
+        add_reviewer(&mut c, "\u{c9}mile", "student").unwrap();
+        add_reviewer(&mut c, "E\u{301}mile", "student").unwrap();
+        assert_eq!(reviewers(&mut c).unwrap().len(), 3);
     }
 }

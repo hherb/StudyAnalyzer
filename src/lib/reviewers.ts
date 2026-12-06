@@ -41,6 +41,7 @@ export const EXPORT_LABELS = {
   notNow: "Not now",
   withdraw: "Withdraw consent",
   noConsent: "No consent given yet: the first export asks for it.",
+  consentChanged: "The consent text has changed: the next export asks you to agree again.",
 } as const;
 
 /** The date part of a stored or exported time (`YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SSZ`). */

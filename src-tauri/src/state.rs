@@ -18,6 +18,7 @@ use studyanalyzer_core::embedder::{load_embedder, ModelSlot};
 use studyanalyzer_core::library::{configured_with, Configured};
 use studyanalyzer_core::limit::Limit;
 use studyanalyzer_core::llm_settings::SecretStore;
+use studyanalyzer_core::reviewers::ReviewerId;
 use studyanalyzer_core::store::open_store;
 
 use crate::error::CommandError;
@@ -52,10 +53,11 @@ pub struct AppState {
     /// that appraisal aside is refused, and any other appraisal says its run
     /// waits.
     pub evidence_appraisal: Mutex<Option<i64>>,
-    /// Whether a reviewer was chosen this launch (false at launch), so an
-    /// install with several reviewers asks who is appraising before the
-    /// Evidence weight tab serves anything (`reviewers::appraising`).
-    pub reviewer_confirmed: AtomicBool,
+    /// The reviewer chosen this launch (`None` at launch), so an install
+    /// with several reviewers asks who is appraising before the Evidence
+    /// weight tab serves anything, and asks again if anything but a choice
+    /// here made someone else current (`reviewers::appraising`).
+    pub confirmed_reviewer: Mutex<Option<ReviewerId>>,
     /// The running search-model download, so `cancel_download` can stop it.
     pub download_stop: StopSlot,
     /// Where the API keys are kept (the OS keychain in the app).
@@ -340,7 +342,7 @@ impl AppState {
             prisma_stop: StopSlot::default(),
             evidence_stop: StopSlot::default(),
             evidence_appraisal: Mutex::new(None),
-            reviewer_confirmed: AtomicBool::new(false),
+            confirmed_reviewer: Mutex::new(None),
             download_stop: StopSlot::default(),
             secrets: Box::new(studyanalyzer_core::llm_settings::MemorySecrets::default()),
             limits: Mutex::new(HashMap::new()),

@@ -17,6 +17,7 @@ const person = (id: number, name: string): Reviewer => ({
   expertise: "student",
   created_at: "t",
   consented_at: null,
+  consent_outdated: false,
   name_in_export: false,
 });
 
