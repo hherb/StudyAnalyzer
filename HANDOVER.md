@@ -126,7 +126,7 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#183** (this branch, `fix/183-no-run-after-unmount`): the
+1. **#183** (PR #184): the
    Interrogator's unmount disposes its `AppraisalTab`, so a write that
    settles after *Settings* or *← Papers* (a confirm, a save) starts no
    paired run. A hand check is owed (below). The maintainer edits the
