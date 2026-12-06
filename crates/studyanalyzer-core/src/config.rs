@@ -457,6 +457,32 @@ app.";
 /// current [`CONSENT_TEXT`].
 pub const CONSENT_FIRST: &str = "Agree to the consent text before exporting.";
 
+/// What the suggested name of an exported file starts with; the export's
+/// date and [`EXPORT_FILE_EXTENSION`] follow. Never the reviewer's name.
+pub const EXPORT_FILE_PREFIX: &str = "studyanalyzer-appraisals-";
+
+/// The extension of an exported appraisal file (plain JSON).
+pub const EXPORT_FILE_EXTENSION: &str = "json";
+
+/// The title of the dialog that asks where an exported file goes.
+pub const EXPORT_DIALOG_TITLE: &str = "Export my appraisals";
+
+/// The workspace manifest, which pins bmlib by git revision.
+const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
+
+/// The git revision bmlib is pinned to, as the root `Cargo.toml` names it:
+/// what an exported file gives as the producer's bmlib version, since a
+/// pinned bmlib has no release number of its own. Empty if the manifest
+/// stops naming one (`the_pinned_bmlib_is_named` fails first).
+pub fn bmlib_rev() -> &'static str {
+    WORKSPACE_MANIFEST
+        .lines()
+        .find(|line| line.starts_with("bmlib = "))
+        .and_then(|line| line.split("rev = \"").nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -472,6 +498,14 @@ mod tests {
         for ext in all {
             assert!(PAPER_FILE_EXTENSIONS.contains(ext), "{ext}");
         }
+    }
+
+    /// The manifest names the pinned bmlib by a git revision.
+    #[test]
+    fn the_pinned_bmlib_is_named() {
+        let rev = bmlib_rev();
+        assert!(rev.len() >= 8, "{rev:?}");
+        assert!(rev.chars().all(|c| c.is_ascii_hexdigit()), "{rev:?}");
     }
 
     /// The product name is the one the bundle and the UI use.

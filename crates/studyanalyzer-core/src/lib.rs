@@ -2,6 +2,7 @@
 
 pub mod answer;
 pub mod appraisal;
+pub mod appraisal_export;
 pub mod appraisal_rows;
 pub mod appraisal_store;
 pub mod appraisal_view;
