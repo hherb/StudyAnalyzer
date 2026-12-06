@@ -95,6 +95,8 @@ export class AppraisalTab {
   private pending = $state(0);
   /** Counts resets, so a view asked for before the last one (the previous reviewer's) is never shown. */
   private generation = 0;
+  /** Set once the host has unmounted (`dispose`), so no write settling after starts the paired run. */
+  private disposed = false;
 
   /** The host hooks this state works with. */
   private readonly opts: AppraisalTabOptions;
@@ -185,9 +187,18 @@ export class AppraisalTab {
     return track(next);
   }
 
-  /** Starts the paired run when `needsRun` says so, as an automatic run. */
+  /**
+   * The host has unmounted (*Settings*, *← Papers*): writes already sent
+   * still settle, but none of them starts the paired run after, which
+   * would go on with no tab to show it or stop it (#183).
+   */
+  dispose(): void {
+    this.disposed = true;
+  }
+
+  /** Starts the paired run when `needsRun` says so, as an automatic run, unless the host is gone. */
   private async goOn(): Promise<void> {
-    if (this.view && needsRun(this.view, this.running || this.opts.slotBusy())) await this.run(false, true);
+    if (!this.disposed && this.view && needsRun(this.view, this.running || this.opts.slotBusy())) await this.run(false, true);
   }
 
   /**

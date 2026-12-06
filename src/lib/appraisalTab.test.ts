@@ -682,3 +682,20 @@ describe("writes outliving the tab (#177)", () => {
     expect(api.appraisal).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a tab whose host is gone (#183)", () => {
+  test("a confirm settling after dispose stores the confirm and starts no paired run", async () => {
+    api.appraisal.mockResolvedValue(confirming);
+    const { t } = tab();
+    await t.open(1);
+    let store!: (v: AppraisalView) => void;
+    api.confirmAppraisal.mockReturnValue(new Promise<AppraisalView>((resolve) => (store = resolve)));
+    const confirmed = t.confirm({ design: "rct", rct_layout: "parallel", outcomes: [] });
+    t.dispose();
+    store(answering);
+    await confirmed;
+    await appraisalWritesSettled();
+    expect(api.confirmAppraisal).toHaveBeenCalledTimes(1);
+    expect(api.runAppraisal).not.toHaveBeenCalled();
+  });
+});

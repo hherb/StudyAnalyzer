@@ -483,7 +483,10 @@
     // The mount point (main.ts) becomes a full-height column while this shows; a class, not `:has()`, for older WebKit.
     const app = document.getElementById("app");
     app?.classList.add("fill");
-    return () => app?.classList.remove("fill");
+    return () => {
+      app?.classList.remove("fill");
+      appraisal.dispose();
+    };
   });
 </script>
 
