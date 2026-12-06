@@ -190,6 +190,9 @@ PRISMA, the hand-off, the paper library) are in
 - **Decide #179** (from 4c's final review): whether renaming a reviewer
   clears their *My display name may be included* tick. Today the next
   export carries the new name under the tick given for the old one.
+- **#180** (from 4c's `/finalcheck`): a reviewer who agreed to an earlier
+  consent text is told *No consent given yet*; the export is gated
+  correctly. Due with the first bump of `CONSENT_VERSION`.
 - **Hand check of reviewers** (no agent has a window), with `pnpm tauri
   dev`, on a database that already holds an appraisal and a shown run:
   - [ ] the Evidence tab first asks for a name and expertise; then the
