@@ -108,6 +108,8 @@
   /** Whether a conversation is loading or being started. */
   let working = $state(false);
 
+  /** Whether *Always show at once* is storing the reviewer's setting, so the tab's actions wait. */
+  let blindingWrite = $state(false);
   /** The reviewers, read each time the Evidence tab opens; null until then. */
   let reviewers = $state<api.ReviewersView | null>(null);
   /** Whether the reviewer prompt is shown by *Switch* (or a failed read of who is appraising) although a reviewer is chosen. */
@@ -465,16 +467,21 @@
   /**
    * *Always show at once*: turns blinding off for the reviewer appraising
    * now, then does what *Show the machine's verdict* does. A failed write is
-   * reported and shows nothing, so the setting and the screen agree.
+   * reported and shows nothing, so the setting and the screen agree. The
+   * tab's actions wait while it is stored (`blindingWrite`).
    */
   async function alwaysShow() {
     const id = reviewers?.current;
+    // Cannot happen: the tab, and so its choice, shows only once Rust names a current reviewer (`reviewerPending`).
     if (id == null) return;
+    blindingWrite = true;
     try {
       reviewers = await api.setReviewerBlinding(id, false);
     } catch (e) {
       report("set reviewer blinding", e);
       return;
+    } finally {
+      blindingWrite = false;
     }
     await showMachine();
   }
@@ -657,7 +664,7 @@
           currentError={evidence.view?.current_error ?? null}
           offerContinue={evidenceContinueOffered(evidence.shown, evidence.running)}
           earlier={(evidence.view?.earlier ?? []).filter((r) => r.id !== evidence.shown?.id)}
-          busy={evidence.working}
+          busy={evidence.working || blindingWrite}
           navBusy={busy}
           onrun={() => evidence.run(null)}
           oncontinue={continueEvidence}

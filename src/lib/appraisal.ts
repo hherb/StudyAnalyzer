@@ -144,12 +144,14 @@ export type TabMode = "choice" | "appraisal" | "machine";
  * Which mode the tab opens in: `appraisal` while the paper has an open (not
  * set aside) appraisal, or one whose row cannot be read (so it can be set
  * aside); else `choice` when no run of the paper was shown (even with an
- * unshown run made before this phase); else `machine`.
+ * unshown run made before this phase) and the reviewer is blind; else
+ * `machine`: a reviewer who turned blinding off is offered no choice
+ * (design 2026-12-07, §5).
  */
 export function tabMode(view: EvidenceView): TabMode {
   if (view.appraisal_error !== null) return "appraisal";
   if (view.appraisal !== null && !view.appraisal.set_aside) return "appraisal";
-  return view.any_shown ? "machine" : "choice";
+  return view.any_shown || !view.blind ? "machine" : "choice";
 }
 
 /**

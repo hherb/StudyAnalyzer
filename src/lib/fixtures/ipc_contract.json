@@ -5658,6 +5658,7 @@
       "state": "confirming"
     },
     "appraisal_error": null,
+    "blind": true,
     "canonical_id": 1,
     "current": {
       "assessed_outcomes": 1,

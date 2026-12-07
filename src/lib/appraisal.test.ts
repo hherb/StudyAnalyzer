@@ -82,6 +82,7 @@ const tabView = (over: Partial<EvidenceView>): EvidenceView => ({
   appraisal: null,
   appraisal_error: null,
   any_shown: false,
+  blind: true,
   unshown_run: null,
   ...over,
 });
@@ -166,6 +167,14 @@ describe("which mode the tab opens in", () => {
 
   test("the machine's tab once a run was shown", () => {
     expect(tabMode(tabView({ any_shown: true }))).toBe("machine");
+  });
+
+  test("with blinding off, the machine's tab with no choice, but an open or damaged appraisal still opens on it", () => {
+    expect(tabMode(tabView({ blind: false }))).toBe("machine");
+    const open = { id: 1, state: "answering" as const, blind: true, set_aside: false };
+    expect(tabMode(tabView({ blind: false, appraisal: open }))).toBe("appraisal");
+    expect(tabMode(tabView({ blind: false, appraisal: { ...open, set_aside: true } }))).toBe("machine");
+    expect(tabMode(tabView({ blind: false, appraisal_error: fixture.damaged_appraisal }))).toBe("appraisal");
   });
 
   test("an appraisal's summary, as the tab's view names it", () => {

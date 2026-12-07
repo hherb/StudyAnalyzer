@@ -814,6 +814,8 @@ export interface EvidenceView {
   appraisal_error: DamagedAppraisal | null;
   /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
+  /** The reviewer's setting *Blind me to the machine's verdicts*: off, the tab opens on the runs with no choice offered. */
+  blind: boolean;
   /**
    * The id of what would be `current`, sent in its place beside the choice or an appraisal when it holds a RoB 2 result
    * this reviewer was never shown: it is fetched (`evidenceRun`, which records it shown) only once the machine's side shows.
