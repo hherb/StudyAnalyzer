@@ -328,6 +328,11 @@ pub struct EvidenceView {
     /// Whether any run of the paper was shown to the reviewer with a RoB 2
     /// result ([`any_shown`]): then the tab offers them no blind appraisal.
     pub any_shown: bool,
+    /// The reviewer's setting *Blind me to the machine's verdicts*
+    /// (`Reviewer::blind`, design 2026-12-07 §5). Off, the tab opens on the
+    /// runs with no choice offered, as once a run was shown; an open
+    /// appraisal still opens on the appraisal.
+    pub blind: bool,
     /// The id of what would be `current`, sent in its place when the tab
     /// opens beside the choice or an appraisal and that run holds a RoB 2
     /// result the reviewer was never shown (#176): the webview gets no
@@ -841,6 +846,7 @@ fn read_view(
         appraisal,
         appraisal_error,
         any_shown: any_shown(db, paper, reviewer)?,
+        blind: crate::reviewers::reviewer(db, reviewer)?.blind,
         unshown_run: None,
     })
 }
@@ -1626,6 +1632,11 @@ pub(crate) mod tests {
             Err(StoreError::NotFound(_))
         ));
         assert!(evidence_run_view(&mut c, paired, a).is_ok());
+        // Each view carries its own reviewer's blinding setting.
+        assert!(mine.blind);
+        crate::reviewers::set_blinding(&mut c, b, false).unwrap();
+        assert!(!evidence_view(&mut c, &p, b).unwrap().blind);
+        assert!(evidence_view(&mut c, &p, a).unwrap().blind);
     }
 
     /// `evidence_run` refuses a hidden run as not stored, even once it has a

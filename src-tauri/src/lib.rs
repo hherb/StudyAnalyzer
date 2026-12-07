@@ -11,6 +11,7 @@ mod error;
 mod evidence_commands;
 mod grants;
 mod handoff;
+mod overview_commands;
 mod reviewer_commands;
 mod state;
 
@@ -220,11 +221,13 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         evidence_commands::evidence_run,
         evidence_commands::run_evidence,
         evidence_commands::stop_evidence,
+        overview_commands::overview,
         reviewer_commands::reviewers,
         reviewer_commands::add_reviewer,
         reviewer_commands::choose_reviewer,
         reviewer_commands::update_reviewer,
         reviewer_commands::give_consent,
+        reviewer_commands::set_reviewer_blinding,
         reviewer_commands::withdraw_consent,
         reviewer_commands::export_appraisals,
         appraisal_commands::appraisal,

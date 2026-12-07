@@ -52,6 +52,7 @@ const view = (
   appraisal_error: null,
   // A run was shown: the machine's tab, which these checks are about (the choice is `appraisal.test.ts`'s).
   any_shown: true,
+  blind: true,
   unshown_run: null,
 });
 

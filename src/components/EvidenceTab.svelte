@@ -21,7 +21,8 @@
    * aside here says so (*Set aside {date}*).
    * `mode`: which side shows; null while the tab's view loads (nothing to choose yet).
    * `appraisal`: the reader's appraisal state (the tab host's), which the pane drives.
-   * `onmachine`: *Show the machine's verdict*; `onappraise`: start an appraisal;
+   * `onmachine`: *Show the machine's verdict*; `onalways`: *Always show at once*
+   *   (blinding off for the reviewer, then as `onmachine`); `onappraise`: start an appraisal;
    *   `onopenappraisal`: open the paper's appraisal again after a failed load.
    * `damaged`: the paper's open appraisal whose row cannot be read, or null;
    *   the tab says why and offers *Set this appraisal aside* (asked first).
@@ -101,6 +102,7 @@
     damaged,
     unopenedId,
     onmachine,
+    onalways,
     onappraise,
     onopenappraisal,
     onmark,
@@ -135,6 +137,7 @@
     damaged: DamagedAppraisal | null;
     unopenedId: number | null;
     onmachine: () => void;
+    onalways: () => void;
     onappraise: () => void;
     onopenappraisal: () => void;
     onmark: (at: QuestionAt | null) => void;
@@ -205,7 +208,9 @@
       <div class="actions">
         <button class="primary" onclick={onappraise} disabled={!idle}>{APPRAISAL_LABELS.appraiseFirst}</button>
         <button onclick={onmachine} disabled={!idle}>{APPRAISAL_LABELS.showMachine}</button>
+        <button class="small" onclick={onalways} disabled={!idle}>{APPRAISAL_LABELS.alwaysShow}</button>
       </div>
+      <p class="note">{APPRAISAL_LABELS.alwaysShowHelp}</p>
     {/if}
   </div>
 {:else if mode === "appraisal"}
@@ -440,6 +445,9 @@
   .failed {
     color: var(--err-ink);
     font-size: 0.85rem;
+  }
+  .small {
+    font-size: 0.8rem;
   }
   .status {
     display: flex;

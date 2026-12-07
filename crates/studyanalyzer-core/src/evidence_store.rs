@@ -32,6 +32,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::appraisal_rows::{appraisal, AppraisalState};
+use crate::appraisal_view::{AppraisalSummary, DamagedAppraisal};
 use crate::evidence_rows::{
     delete_results, insert_design, insert_domain, insert_outcome, insert_outcome_result,
     rob2_outcomes,
@@ -1446,6 +1447,99 @@ pub fn runs(
         .collect()
 }
 
+/// The SQL condition, on a row of `evidence_runs`, that the run holds a RoB 2
+/// judgement (a done domain step). Its parameters are [`STEP_DOMAIN`] and the
+/// done status.
+const JUDGED: &str = "EXISTS (SELECT 1 FROM evidence_steps s
+    WHERE s.run_id = evidence_runs.id AND s.kind = ? AND s.status = ?)";
+
+/// Whether the reviewer's newest appraisal of a paper, as
+/// [`opening_appraisal`](crate::appraisal_view::opening_appraisal) reads it,
+/// withholds every run of the paper (design 2026-12-07, §4.4): it is open
+/// (not set aside) and not saved, or its row cannot be read and it is not
+/// set aside. [`show_paper`] and the Overview both ask this, so the two never
+/// differ.
+pub(crate) fn withholds(opening: &(Option<AppraisalSummary>, Option<DamagedAppraisal>)) -> bool {
+    match opening {
+        (Some(a), _) => !a.set_aside && a.state != AppraisalState::Saved,
+        (None, damaged) => damaged.is_some(),
+    }
+}
+
+/// Shows the machine's verdict on canonical text `canonical_id` of `paper` to
+/// reviewer `reviewer`, who turned blinding off or asked for the reveal
+/// (design 2026-12-07, §4.4, §5):
+/// marks shown ([`mark_shown`]) the newest run on that text servable to them
+/// that holds a RoB 2 judgement, and returns whether it marked one. Nothing
+/// is marked while their newest appraisal of the paper is open (not set
+/// aside) and not saved, or cannot be read and is not set aside: marking
+/// would clear its `blind`, and an open appraisal withholds every run
+/// whatever the setting (§4.4).
+pub fn show_paper(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    canonical_id: i64,
+    reviewer: ReviewerId,
+) -> Result<bool, StoreError> {
+    transaction_with(db, |tx| {
+        let opening = crate::appraisal_view::opening_appraisal(tx, paper, reviewer)?;
+        if withholds(&opening) {
+            return Ok(false);
+        }
+        let row = fetch_one(
+            tx,
+            &format!(
+                "SELECT max(id) AS id FROM evidence_runs
+                 WHERE paper_id = ? AND canonical_id = ? AND {SERVABLE} AND {JUDGED}"
+            ),
+            &[
+                Value::from(paper.as_str()),
+                Value::from(canonical_id),
+                Value::from(reviewer),
+                Value::from(STEP_DOMAIN),
+                Value::from(StepStatus::Done.as_str()),
+            ],
+        )?;
+        let run_id = match row {
+            Some(r) => r.get("id")?.as_i64(),
+            None => None,
+        };
+        match run_id {
+            Some(run_id) => mark_shown(tx, run_id, reviewer),
+            None => Ok(false),
+        }
+    })
+}
+
+/// The distinct models, sorted, of the runs on canonical text `canonical_id`
+/// of `paper` that are servable to reviewer `reviewer` ([`is_hidden_from`])
+/// and hold a RoB 2 judgement (a done domain step).
+pub fn judged_models(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    canonical_id: i64,
+    reviewer: ReviewerId,
+) -> Result<Vec<String>, StoreError> {
+    let rows = fetch_all(
+        db,
+        &format!(
+            "SELECT DISTINCT model FROM evidence_runs
+             WHERE paper_id = ? AND canonical_id = ? AND {SERVABLE} AND {JUDGED}
+             ORDER BY model"
+        ),
+        &[
+            Value::from(paper.as_str()),
+            Value::from(canonical_id),
+            Value::from(reviewer),
+            Value::from(STEP_DOMAIN),
+            Value::from(StepStatus::Done.as_str()),
+        ],
+    )?;
+    rows.iter()
+        .map(|r| Ok(r.get_str("model")?.to_string()))
+        .collect()
+}
+
 /// Whether an evidence run on canonical text `canonical_id` holds a citation:
 /// whether spans point into that text, so it must not be re-derived or
 /// replaced. A run with nothing cited is no dependent.
@@ -2287,7 +2381,12 @@ pub(crate) mod tests {
     /// A new unpaired run of `p` on `cid` with its design, outcomes and D1
     /// done: a RoB 2 result on show.
     fn d1_done(c: &mut Connection, p: &PaperId, cid: i64) -> i64 {
-        let run = create_run(c, p, cid, "m", None).unwrap();
+        d1_done_by(c, p, cid, "m")
+    }
+
+    /// [`d1_done`], the run made by `model`.
+    fn d1_done_by(c: &mut Connection, p: &PaperId, cid: i64, model: &str) -> i64 {
+        let run = create_run(c, p, cid, model, None).unwrap();
         let rob2: Vec<EvidenceStep> = plan_rob2(2).into_iter().map(EvidenceStep::Rob2).collect();
         save_pending(c, p, cid, run, &rob2);
         let d1 = pending_steps(c, run).unwrap().remove(0);
@@ -2338,6 +2437,105 @@ pub(crate) mod tests {
         assert!(!listed(&mut c, &p, b).contains(&paired));
         // Each run's own mark is still its own.
         assert_eq!(shown_at(&mut c, shown, b).unwrap(), None);
+    }
+
+    /// For a reviewer who is not blind, the paper's newest run with a RoB 2
+    /// result is marked shown, passing over a newer run with none.
+    #[test]
+    fn show_paper_marks_the_newest_judged_run() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let judged = d1_done(&mut c, &p, cid);
+        let newer = create_run(&mut c, &p, cid, "m", None).unwrap();
+        assert!(show_paper(&mut c, &p, cid, me).unwrap());
+        assert!(shown_at(&mut c, judged, me).unwrap().is_some());
+        assert_eq!(shown_at(&mut c, newer, me).unwrap(), None);
+        assert!(any_shown(&mut c, &p, me).unwrap());
+    }
+
+    /// An open appraisal not yet saved withholds every run whatever the
+    /// setting: nothing is marked and the appraisal stays blind. Set aside,
+    /// it withholds nothing.
+    #[test]
+    fn show_paper_leaves_an_open_appraisal_blind() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let aid = crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
+        let run = d1_done(&mut c, &p, cid);
+        assert!(!show_paper(&mut c, &p, cid, me).unwrap());
+        assert_eq!(shown_at(&mut c, run, me).unwrap(), None);
+        let blind = fetch_one(
+            &mut c,
+            "SELECT blind FROM evidence_appraisals WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap()
+        .unwrap()
+        .get_i64("blind")
+        .unwrap();
+        assert_eq!(blind, 1);
+        crate::appraisal_store::set_aside(&mut c, aid).unwrap();
+        assert!(show_paper(&mut c, &p, cid, me).unwrap());
+    }
+
+    /// An open appraisal whose row cannot be read withholds every run as an
+    /// open one does: nothing is marked. Set aside, it withholds nothing.
+    #[test]
+    fn show_paper_leaves_a_damaged_open_appraisal_blind() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let aid = crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
+        let run = d1_done(&mut c, &p, cid);
+        // A value of the wrong type: the row cannot be read.
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET confirmed_at = x'00' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let opening = crate::appraisal_view::opening_appraisal(&mut c, &p, me).unwrap();
+        assert!(
+            matches!(&opening, (None, Some(d)) if d.id == aid),
+            "{opening:?}"
+        );
+        assert!(withholds(&opening));
+        assert!(!show_paper(&mut c, &p, cid, me).unwrap());
+        assert_eq!(shown_at(&mut c, run, me).unwrap(), None);
+        crate::appraisal_store::set_aside(&mut c, aid).unwrap();
+        assert!(show_paper(&mut c, &p, cid, me).unwrap());
+        assert!(shown_at(&mut c, run, me).unwrap().is_some());
+    }
+
+    /// A run paired with another reviewer's appraisal, revealed or not, is
+    /// never marked for this one.
+    #[test]
+    fn show_paper_skips_another_reviewers_paired_run() {
+        let mut c = open_memory_store().unwrap();
+        let (a, b) = two_reviewers(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let theirs = crate::appraisal_store::start_appraisal(&mut c, &p, b).unwrap();
+        let paired = create_run(&mut c, &p, cid, "m", Some(theirs)).unwrap();
+        save_pending(&mut c, &p, cid, paired, &[]);
+        crate::appraisal_store::reveal_now(&mut c, theirs).unwrap();
+        assert!(!show_paper(&mut c, &p, cid, a).unwrap());
+        assert!(!any_shown(&mut c, &p, a).unwrap());
+    }
+
+    /// Each model with a judged run servable to the reviewer, once and
+    /// sorted; a model whose run judged nothing yet is not one.
+    #[test]
+    fn judged_models_lists_each_model_once() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        for model in ["m2", "m1", "m1"] {
+            d1_done_by(&mut c, &p, cid, model);
+        }
+        create_run(&mut c, &p, cid, "m3", None).unwrap();
+        assert_eq!(judged_models(&mut c, &p, cid, me).unwrap(), ["m1", "m2"]);
     }
 
     /// A database at version 16 gains the appraisal tables and

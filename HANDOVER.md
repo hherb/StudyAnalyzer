@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-07 (this session: brought up to date after PR
-#182's merge; #183. Earlier sessions are in git history)._
+_Last updated: 2026-12-07 (this session: the Overview tab, step 1, on its
+branch; PR #184 merged. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -20,103 +20,55 @@ while building* / *As built*.
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
 - **The bmlib pin** (`rev` in the root `Cargo.toml`) is `3e65ade9`, bmlib
   PR #832's merge (2026-12-06: the appraisal file's reader refuses a
-  repeated member name, #828; nothing changes here), past #827's appraisal
-  file, #821's `allowed_answers`, #820 (`assess_outcome` returns a
-  `Result`; `evidence.rs` logs an unsaved escalation and returns
-  `Internal`), #817's RoB 2 steps, #810's `omlx` provider (listed in
-  `UNCAPPED_REPLY_PROVIDERS`), #805's PRISMA 2020 agent and the library
-  steps 1a–1c. What each pin brought and what our code does with it:
-  `git log -p Cargo.toml` and this file's history (the full list stood
-  here until 2026-12-06). Past the pin, bmlib PR #837 (the appraisal
-  file's reader holds records to each other, #829) needs nothing here:
-  it was checked against `export_map.rs`, so our files still read.
+  repeated member name, #828; nothing changes here). What each pin brought
+  and what our code does with it: `git log -p Cargo.toml` and this file's
+  history. Past the pin, bmlib PR #837 (the reader holds records to each
+  other, #829) needs nothing here: it was checked against `export_map.rs`.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
 - **Phase 2 is merged**: 2a (PR #10), 2b (PR #51), 2c (PR #59), the quote
   guard (PR #62) and 2d (PR #75, fixes in PR #77). Their click-throughs are
   owed (below).
-- **The PRISMA 2020 tab** (design `2026-11-18-prisma2020-tab-design.md`,
-  plans `2026-11-20-prisma-1-bmlib-agent.md` and `2026-11-20-prisma-2-tab.md`)
-  is merged (PR #151, on bmlib PR #805's agent); its hand check is owed
-  (below). PR #150 replaced the placeholder app icon for v0.1.0, a version
-  never tagged or published. v0.2.0 (PR #158) is the first tagged release,
-  a GitHub release with an unsigned macOS `.dmg`.
+- **The PRISMA 2020 tab** (design `2026-11-18-prisma2020-tab-design.md`) is
+  merged (PR #151, on bmlib PR #805's agent); its hand check is owed
+  (below). v0.2.0 (PR #158) is the first tagged release, a GitHub release
+  with an unsigned macOS `.dmg`.
 - **Phase 3 (the shared paper library)**: bmlib's steps 1a–1c and
-  StudyAnalyzer's steps 2a, 2b, 2b′ and 2c are merged (PRs #116, #117, #120,
-  #123, #125), with follow-ups #127, #128, #131, #133, #135, #136, #141,
-  #143 (the clear's users from every record; a folder bmlib refuses asks for
-  a rename) and #146 (the re-pin past bmlib #799). Steps 3 (macOS) and 4
-  (*Open in StudyAnalyzer*, lite PR #809) are merged in bmlibrarian_lite.
-- **The Evidence weight tab** (risk of bias and paper weight): the method is
-  `2026-11-09-evidence-weight-design.md` (brought onto main from the
-  unmerged branch `docs/evidence-weight-design`, which keeps the RoB 2 smoke
-  test's data; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
-  BY-NC-ND and never committed). `2026-11-24-evidence-weight-tab-design.md`
-  (approved 2026-11-25) puts the machine verdict first, unattended, with the
-  reader's blinded appraisal as a later phase; each run's first showing is
-  recorded (per reviewer since phase 4b, `evidence_shown_marks`) so a later
-  appraisal knows it was not blind. Runs are kept in our own tables as they
-  were made, never re-judged when bmlib's rules change. Plan 1
-  (`2026-11-25-evidence-tab-1-bmlib-steps.md`) is merged as bmlib PR #815
-  (`58148480`), with its *Changed while building*; #816's follow-up, bmlib
-  PR #817, is merged as `6819565a`.
-- **The Evidence weight tab is merged** (PR #164, 2026-11-25; plan 2,
-  `2026-11-25-evidence-tab-2-tab.md`, with its *Changed while building*).
-  Migration 15 and `evidence_store.rs` / `evidence_rows.rs` store runs step
-  by step; `evidence.rs` drives and resumes them; `evidence_view.rs` serves
-  them; `src-tauri/src/evidence_commands.rs` has the commands; the tab is
-  `EvidenceTab`, `EvidenceCard`, `EvidenceDomain` and `EvidenceQuotes`
-  (`src/lib/evidence.ts`). Its settled calls are in `docs/DECISIONS.md`.
-  The reader's own appraisal and later phases are in `ROADMAP.md`.
-- **Its follow-ups are merged**: #165 and #166 (PR #167, 2026-11-26: a
-  newest run that cannot be read is held apart, `current_error`; a run too
-  long for its window is marked `too_long`, migration 16), **the reader's
-  appraisal** (PR #172, 2026-11-26; plan
-  `2026-11-26-evidence-tab-3-appraisal.md`), and #170 and #171 with the
-  re-pin to bmlib #821 (PR #173, 2026-12-02: `cargo doc -D warnings` is a
-  gate; compare keeps an answer to a question the rules dropped,
-  `known: false`; `ipc_requests.json` pins the requests the webview
-  builds). Their calls are in `docs/DECISIONS.md`.
-- **Evidence tab phase 4b, reviewers and per-reviewer blinding, is merged**
-  (PR #175, 2026-12-06; plan `2026-12-05-evidence-tab-4b-reviewers.md`, with
-  its *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence
-  weight reviewers*). Its review left #176 (the opening view still sends a
-  run the reviewer was never shown; only the webview's mode keeps it off the
-  screen; closed by PR #181) and #177 (hardening, no live bug; its
-  point 4 is PR #182, merged 2026-12-06, which closed it).
-- **Phase 4a, bmlib's appraisal file, is merged** (bmlib PR #827,
-  `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib),
-  with bmlib PR #832 (a repeated member name is refused, #828).
-- **Evidence tab phase 4c, consent and the export, is merged** (PR #178,
-  2026-12-06; plan `2026-12-06-evidence-tab-4c-export.md`, with its
-  *Changed while building*; calls in `docs/DECISIONS.md`, *Evidence weight
-  export*). Phase 4 is done here.
-  Migration 19 gives appraisals and runs a UUID and adds `evidence_exports`
-  and `evidence_export_records`; `export_map.rs` turns stored rows into
-  bmlib's records; `appraisal_export.rs` chooses what a reviewer's export
-  holds and what changed since their last one; `reviewer_commands.rs` has
-  `give_consent`, `withdraw_consent` and `export_appraisals` (the save
-  dialog and the write are Rust's); Settings → *Reviewers* has
-  `ReviewerExport.svelte`.
-- **Phase 4's follow-ups are merged** (PR #181, 2026-12-06): the re-pin
-  to bmlib `3e65ade9`; #176 (beside the choice or an appraisal the opening
-  view sends a judged run the reviewer was never shown as `unshown_run`,
-  its id alone; the webview serves it once the machine's side shows);
-  #177 points 1–3 and 5–7 (`ReviewerId`, `appraisal_view` checks its
-  reviewer, `RunTab`'s `resetCount`, `reviewers_view` in one transaction,
-  `AppState::confirmed_reviewer` holds the id, the listed test gaps); #179
-  (a rename withdraws a consent with the name, the maintainer's call);
-  #180 (`consent_outdated`, *The consent text has changed*). Its finalcheck
-  closed what the review found: `ReviewerId` is no longer `Deserialize`
-  (commands check a sent number with `stored_reviewer`), the core's
-  `opening_evidence_view` withholds the unshown run, a failed *Show the
-  machine's verdict* returns to the choice, Settings says when a rename
-  withdrew a consent, and a damaged `consent_version` is `Corrupt`. Calls in
-  `docs/DECISIONS.md`. PR #182 (#177 point 4, 2026-12-06): *Choose*, the
-  tab's *Add* and a remounted tab's load wait for every appraisal write
-  still going (`appraisalWritesSettled`). Tests at head: core 826 passed
-  and 1 ignored, src-tauri 111, vitest 305 (with #183).
+  StudyAnalyzer's steps 2a, 2b, 2b′ and 2c are merged (PRs #116, #117,
+  #120, #123, #125; follow-ups #127 to #146, in git history). Steps 3
+  (macOS) and 4 (*Open in StudyAnalyzer*) are merged in bmlibrarian_lite.
+- **The Evidence weight tab** (risk of bias and paper weight) is merged in
+  phases, each with its plan's *Changed while building* and its calls in
+  `docs/DECISIONS.md`: the method (`2026-11-09-evidence-weight-design.md`;
+  the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND and
+  never committed) and the machine verdict first
+  (`2026-11-24-evidence-weight-tab-design.md`; bmlib PRs #815 and #817; PR
+  #164 and follow-ups #165, #166 in PR #167); the reader's blinded
+  appraisal (PR #172); the re-pin to bmlib #821 (PR #173: `cargo doc -D
+  warnings` is a gate, `ipc_requests.json` pins the requests the webview
+  builds); phase 4a, bmlib's appraisal file (bmlib PR #827, with #832);
+  4b, reviewers and per-reviewer blinding (PR #175); 4c, consent and the
+  export (PR #178: migration 19, `export_map.rs`, `appraisal_export.rs`,
+  `ReviewerExport.svelte`); phase 4's follow-ups (PR #181: #176, #177,
+  #179, #180 and the re-pin to bmlib `3e65ade9`; PR #182: #177 point 4;
+  PR #184: #183, the Interrogator's unmount disposes its `AppraisalTab`).
+  Each run's first showing is recorded per reviewer
+  (`evidence_shown_marks`) so a later appraisal knows it was not blind.
+  Runs are kept as they were made, never re-judged when bmlib's rules
+  change. Phase 4 is done here.
+- **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
+  plan `2026-12-07-overview-1-tab.md` with its *Changed while building*; PR
+  #185): one radar per primary outcome (D1 to D5, overall, precision,
+  certainty) and one for a review's PRISMA sections, a shape per model's run
+  and the reviewer's own saved appraisal as the bold outline. Per-reviewer
+  blinding setting (migration 20; Settings → *Reviewers*), honoured by the
+  Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
+  command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
+  in `docs/DECISIONS.md`, *Overview*. Final review fixed in the PR (see the
+  plan's *Changed while building*); deferred: #186 (an off-scale stored
+  value shows as *Not assessed*), #187 (smaller test gaps). Tests at head:
+  core 868 passed and 1 ignored, src-tauri 114, vitest 333.
 
 ## Calls later work builds on
 
@@ -126,26 +78,25 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#183** (PR #184): the Interrogator's unmount disposes its
-   `AppraisalTab`, so a write that settles after *Settings* or *← Papers*
-   (a confirm, a save) starts no paired run. A hand check is owed (below).
-   The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
-   `CONSENT_VERSION`) before the first real export; the **senior reviewer
-   app** that reads the files is a project of its own (Python, bmlib's
-   reader).
+1. **The Overview, step 2: retraction status** as a paper-level axis, on
+   bmlib's `retraction_status`. It waits for the Retraction Watch download
+   (the maintainer's decision, recorded in the design §7); its own plan
+   settles where the export lives and how often it is refreshed.
+   **Step 3: transparency**, first the port to bmlib on `condense_text`
+   (Rust and Python on par), then a tab and its axis.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
-   (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
-   word (`touchend` at the long-press lift).
-3. **Phase 3 step 3, MedicalFactChecker (macOS), merged** in
-   bmlibrarian_lite: 3a–3d as lite PRs #787, #793, #804 and #805 (the
-   clear, on `library_clear.rs`'s rules; its review's two fixes are ported
-   back here by PR #143). Their sandboxed click-throughs are owed in
-   lite's HANDOVER; leftovers are lite #796, #797, #799, #803. Lite's desktop
-   (lite #789) and Android (lite #790) follow, each with its own plan; the
-   Android spike is lite PR #807 (merged).
-4. **Phase 3 step 4, Open in StudyAnalyzer**, merged as lite PR #809
-   (the full-text viewer's button; the paper card's is left for later, the
-   maintainer's call). Its click-through is owed in lite's HANDOVER.
+   (mobile) must also check marking a sentence by touch on a phone: it likely
+   catches only the first word (`touchend` at the long-press lift).
+3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+   #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
+   bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
+   leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
+   (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
+   for later (the maintainer's call).
+4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+   bumping `CONSENT_VERSION`, before the first real export; the **senior
+   reviewer app** that reads the files is a project of its own (Python,
+   bmlib's reader).
 5. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
 6. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
@@ -157,6 +108,24 @@ PRISMA, the hand-off, the paper library) are in
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Hand check of the Overview tab** (nobody has seen a radar on screen),
+  with `pnpm tauri dev`:
+  - [ ] a paper with two models' Evidence runs and a saved appraisal shows
+    two shapes and the bold outline;
+  - [ ] blinding on, never shown: the models are listed as hidden; *Show the
+    machine's verdicts* draws them. Evidence choice → Overview *Show the
+    machine's verdicts* → back to Evidence: it opens on the runs;
+  - [ ] the Overview says *Appraising: ‹name›*, with *Switch*;
+  - [ ] an open blind appraisal: *withheld*, and it stays blind;
+  - [ ] blinding off in Settings: Evidence opens on the runs, no choice;
+  - [ ] a run with other outcomes: the note; a review with a PRISMA run: the
+    section radar; an axis click opens that run in its tab;
+  - [ ] a run stopped before its outcomes: the radar is titled *Evidence
+    weight: no outcome assessed yet* and the note names the model;
+  - [ ] never seen yet: axis label placement, the 6 shared rings on trial
+    radars (3 categories on some axes, 4 on certainty), phone width, dark
+    mode.
 
 - **Edit the consent text** (`config::CONSENT_TEXT`, the design §5 draft)
   before the first real export, and bump `CONSENT_VERSION` with it (any

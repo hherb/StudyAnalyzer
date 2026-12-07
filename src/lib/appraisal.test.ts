@@ -22,6 +22,7 @@ import {
   versionEditable,
   versionLabel,
   type QuestionAt,
+  type TabMode,
   confirmDraft,
   confirmInput,
   confirmProblems,
@@ -32,6 +33,7 @@ import {
   domainProgress,
   escalateToggle,
   machineChoice,
+  rereadsChoice,
   unshownToServe,
   overallToggle,
   overrideToggle,
@@ -81,6 +83,7 @@ const tabView = (over: Partial<EvidenceView>): EvidenceView => ({
   appraisal: null,
   appraisal_error: null,
   any_shown: false,
+  blind: true,
   unshown_run: null,
   ...over,
 });
@@ -167,6 +170,14 @@ describe("which mode the tab opens in", () => {
     expect(tabMode(tabView({ any_shown: true }))).toBe("machine");
   });
 
+  test("with blinding off, the machine's tab with no choice, but an open or damaged appraisal still opens on it", () => {
+    expect(tabMode(tabView({ blind: false }))).toBe("machine");
+    const open = { id: 1, state: "answering" as const, blind: true, set_aside: false };
+    expect(tabMode(tabView({ blind: false, appraisal: open }))).toBe("appraisal");
+    expect(tabMode(tabView({ blind: false, appraisal: { ...open, set_aside: true } }))).toBe("machine");
+    expect(tabMode(tabView({ blind: false, appraisal_error: fixture.damaged_appraisal }))).toBe("appraisal");
+  });
+
   test("an appraisal's summary, as the tab's view names it", () => {
     expect(summaryOf(answering)).toEqual({ id: 1, state: "answering", blind: false, set_aside: false });
     expect(summaryOf({ ...answering, set_aside_at: "t" }).set_aside).toBe(true);
@@ -194,6 +205,21 @@ describe("which side of the tab shows", () => {
 
   test("a paper already shown opens on the machine's runs", () => {
     expect(shownMode(tabView({ any_shown: true }), false, false, false)).toBe("machine");
+  });
+});
+
+describe("the choice read again on returning to the tab", () => {
+  const open = { id: 1, state: "answering" as const, blind: true, set_aside: false };
+
+  test("a choice held from before is read again, as a reveal elsewhere (the Overview) may have shown the paper", () => {
+    expect(rereadsChoice(tabView({}), false)).toBe(true);
+  });
+
+  test("nothing is read again once the choice is made, on a view not loaded, or on any other side", () => {
+    expect(rereadsChoice(tabView({}), true)).toBe(false);
+    expect(rereadsChoice(null, false)).toBe(false);
+    expect(rereadsChoice(tabView({ any_shown: true }), false)).toBe(false);
+    expect(rereadsChoice(tabView({ appraisal: open }), false)).toBe(false);
   });
 });
 
@@ -815,8 +841,8 @@ describe("fix wave", () => {
     }
   });
 
-  /** The Evidence tab's appraisal side, with no appraisal shown, as `damaged` and `unopenedId` leave it. */
-  function tabHtml(damaged: DamagedAppraisal | null, unopenedId: number | null): string {
+  /** The Evidence tab's `mode` side (its appraisal side by default), with no appraisal shown, as `damaged` and `unopenedId` leave it. */
+  function tabHtml(damaged: DamagedAppraisal | null, unopenedId: number | null, mode: TabMode = "appraisal"): string {
     const noop = () => {};
     const appraisal = new AppraisalTab({
       latestCanonicalId: () => 1,
@@ -854,11 +880,12 @@ describe("fix wave", () => {
         onopen: noop,
         oncurrent: noop,
         onsettings: noop,
-        mode: "appraisal",
+        mode,
         appraisal,
         damaged,
         unopenedId,
         onmachine: noop,
+        onalways: noop,
         onappraise: noop,
         onopenappraisal: noop,
         onmark: noop,
@@ -882,6 +909,12 @@ describe("fix wave", () => {
     expect(html).toContain("could not be opened");
     expect(html).toContain(APPRAISAL_LABELS.setAside);
     expect(tabHtml(null, null)).not.toContain(APPRAISAL_LABELS.setAside);
+  });
+
+  test("the choice offers to show the machine's verdict always, and says where to undo it", () => {
+    const html = tabHtml(null, null, "choice");
+    expect(html).toContain("Always show at once");
+    expect(html).toContain("You can turn blinding back on in Settings → Reviewers.");
   });
 
   test("a trial with no layout shows a placeholder in the picker, not a blank", () => {

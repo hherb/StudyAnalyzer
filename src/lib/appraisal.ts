@@ -41,6 +41,10 @@ export const APPRAISAL_LABELS = {
   appraiseFirst: "Appraise it yourself first",
   /** The choice on a paper never shown: phase 2's tab. */
   showMachine: "Show the machine's verdict",
+  /** Beside it: turns blinding off for the reviewer, then shows the verdict. */
+  alwaysShow: "Always show at once",
+  /** Under the choice: where blinding is turned back on. */
+  alwaysShowHelp: "You can turn blinding back on in Settings → Reviewers.",
   /** The machine's tab on a shown paper: a not-blind appraisal. */
   appraise: "Appraise it yourself",
   /** The header of a blind appraisal. */
@@ -140,12 +144,14 @@ export type TabMode = "choice" | "appraisal" | "machine";
  * Which mode the tab opens in: `appraisal` while the paper has an open (not
  * set aside) appraisal, or one whose row cannot be read (so it can be set
  * aside); else `choice` when no run of the paper was shown (even with an
- * unshown run made before this phase); else `machine`.
+ * unshown run made before this phase) and the reviewer is blind; else
+ * `machine`: a reviewer who turned blinding off is offered no choice
+ * (design 2026-12-07, §5).
  */
 export function tabMode(view: EvidenceView): TabMode {
   if (view.appraisal_error !== null) return "appraisal";
   if (view.appraisal !== null && !view.appraisal.set_aside) return "appraisal";
-  return view.any_shown ? "machine" : "choice";
+  return view.any_shown || !view.blind ? "machine" : "choice";
 }
 
 /**
@@ -166,6 +172,18 @@ export function shownMode(
   const mode = tabMode(view);
   if (mode === "appraisal") return machineRuns && revealed ? "machine" : mode;
   return mode === "choice" && machineChosen ? "machine" : mode;
+}
+
+/**
+ * Whether the Evidence tab, opened again on a `view` already loaded, reads
+ * its opening view again: it still holds the choice and the reader has not
+ * made it here (`machineChosen`). A reveal elsewhere (the Overview's *Show
+ * the machine's verdicts*) may have shown the paper meanwhile, and the
+ * opening view withholds every run not yet shown, so reading it again
+ * records nothing.
+ */
+export function rereadsChoice(view: EvidenceView | null, machineChosen: boolean): boolean {
+  return view !== null && !machineChosen && tabMode(view) === "choice";
 }
 
 /** Appraisal `a` as the tab's opening view names it. */

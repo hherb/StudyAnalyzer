@@ -19,7 +19,10 @@
    * appraisal and the machine's verdict on a paper never shown to them, and
    * opens on their open appraisal; the appraisal's state lives here too. For
    * a paper with a PDF (its text's source, or one kept beside its JATS), an
-   * *Original* tab shows that PDF.
+   * *Original* tab shows that PDF. *Overview*: a radar of every stored
+   * assessment of the paper (`OverviewTab`), asking who is appraising first as
+   * the Evidence tab does; a click on an axis opens the Evidence or PRISMA tab,
+   * on the run when one model's run is the radar's only shape.
    * `view`: the paper's latest text. One that neither passed the full-text check
    *   nor was confirmed shows the earlier conversations but takes no question.
    * `question`: the question box's text (bindable, so it outlives a trip to Settings).
@@ -44,6 +47,7 @@
     appraisalMarks,
     machineChoice,
     readerMarks,
+    rereadsChoice,
     shownMode,
     summaryOf,
     unshownToServe,
@@ -51,6 +55,7 @@
   } from "../lib/appraisal";
   import Reviewers from "./Reviewers.svelte";
   import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
+  import { opensMachineSide } from "../lib/overview";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
   import { conversationCaption } from "../lib/interrogator";
   import { askBlockedNote } from "../lib/paper";
@@ -67,6 +72,7 @@
   import ChatPane from "./ChatPane.svelte";
   import EmbedderDownload from "./EmbedderDownload.svelte";
   import EvidenceTab from "./EvidenceTab.svelte";
+  import OverviewTab from "./OverviewTab.svelte";
   import OriginalPdf from "./OriginalPdf.svelte";
   import PaperPane from "./PaperPane.svelte";
   import PicoTab from "./PicoTab.svelte";
@@ -88,8 +94,8 @@
     onsettings: () => void;
   } = $props();
 
-  /** Which tab shows: the Interrogator, PICO, PRISMA, Evidence, or (for a paper with a PDF) the original PDF. */
-  let tab = $state<"interrogator" | "pico" | "prisma" | "evidence" | "original">("interrogator");
+  /** Which tab shows: the Interrogator, the Overview, PICO, PRISMA, Evidence, or (for a paper with a PDF) the original PDF. */
+  let tab = $state<"interrogator" | "overview" | "pico" | "prisma" | "evidence" | "original">("interrogator");
   /** Which half shows on a phone; on an analysis tab, `"chat"` is that tab's side. */
   let pane = $state<"chat" | "paper">("chat");
   let iv = $state<api.InterrogatorView | null>(null);
@@ -108,6 +114,8 @@
   /** Whether a conversation is loading or being started. */
   let working = $state(false);
 
+  /** Whether *Always show at once* is storing the reviewer's setting, so the tab's actions wait. */
+  let blindingWrite = $state(false);
   /** The reviewers, read each time the Evidence tab opens; null until then. */
   let reviewers = $state<api.ReviewersView | null>(null);
   /** Whether the reviewer prompt is shown by *Switch* (or a failed read of who is appraising) although a reviewer is chosen. */
@@ -218,7 +226,8 @@
               ? appraisal
               : evidence
             : null;
-    older = run ? run.text !== null : otherText !== null;
+    // The Overview shows no text: it draws only runs on the latest one.
+    older = tab === "overview" ? false : run ? run.text !== null : otherText !== null;
   });
 
   /** Logs and shows a failure; the user's own cancel shows nothing, a missing search model offers the download. */
@@ -333,11 +342,11 @@
     pico.open(readModel, wantsAuto, false);
   }
 
-  /** Opens the PRISMA tab, as `openPico`. */
-  function openPrisma() {
+  /** Opens the PRISMA tab, as `openPico`; resolves once its view is loaded. */
+  function openPrisma(): Promise<void> {
     tab = "prisma";
     // An earlier run left incomplete holds the auto-run back: Continue can finish it.
-    prisma.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !earlierIncomplete(v), {
+    return prisma.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !earlierIncomplete(v), {
       force: false,
       continueRun: null,
     });
@@ -351,14 +360,13 @@
   }
 
   /**
-   * Opens the Evidence tab: reads who is appraising first and stops at the
-   * reviewer prompt when Rust asks for a choice; otherwise opens the tab's
-   * view (`openEvidenceView`). The prompt's *Cancel* comes here too, so the
-   * tab never returns on a reviewer Rust no longer serves.
+   * Reads who is appraising, as the Evidence and Overview tabs need first;
+   * resolves to whether a reviewer is chosen, so the tab may open. When Rust
+   * asks for a choice the reviewer prompt shows instead. A failed read is
+   * reported and keeps what was read behind the prompt.
    */
-  async function openEvidence() {
-    tab = "evidence";
-    // Who is appraising comes first: Rust refuses every evidence and appraisal command but `stop_evidence` until one is chosen.
+  async function readReviewers(): Promise<boolean> {
+    // Who is appraising comes first: Rust refuses every evidence, appraisal and overview command but `stop_evidence` until one is chosen.
     let v: api.ReviewersView;
     try {
       v = await api.reviewers();
@@ -366,14 +374,61 @@
       report("reviewers", e);
       // Who Rust serves is unknown, so what was read stays behind the prompt; its *Cancel* reads again.
       choosing = reviewers !== null;
-      return;
+      return false;
     }
     // A switch Rust stored but could not answer: what the tab holds was read for someone else.
-    if (readFor !== null && v.current !== readFor) return reviewerChosen(v);
+    if (readFor !== null && v.current !== readFor) {
+      await reviewerChosen(v);
+      return false;
+    }
     reviewers = v;
     choosing = false;
-    if (v.ask) return;
-    await openEvidenceView();
+    return !v.ask;
+  }
+
+  /**
+   * Opens the Evidence tab: reads who is appraising first and stops at the
+   * reviewer prompt when Rust asks for a choice; otherwise opens the tab's
+   * view (`openEvidenceView`). The prompt's *Cancel* comes here too, so the
+   * tab never returns on a reviewer Rust no longer serves. A choice held from
+   * before is read again (`rereadsChoice`): the Overview may have shown the
+   * paper meanwhile.
+   */
+  async function openEvidence() {
+    tab = "evidence";
+    if (!(await readReviewers())) return;
+    if (rereadsChoice(evidence.view, machineChosen)) await reloadEvidence();
+    else await openEvidenceView();
+  }
+
+  /**
+   * Opens the Overview tab: reads who is appraising first, as `openEvidence`
+   * does; the tab loads its own view once a reviewer is chosen.
+   */
+  async function openOverview() {
+    tab = "overview";
+    await readReviewers();
+  }
+
+  /**
+   * An Overview axis or row was clicked: opens the radar's tab and, when it
+   * names one, that run, as the tab's own history list does. An Evidence run
+   * already recorded shown to the reviewer also turns the tab to the
+   * machine's side, past the choice and beside a saved appraisal
+   * (`opensMachineSide`); one never shown leaves a blind reviewer the choice.
+   */
+  async function openFromOverview(target: "evidence" | "prisma", runId: number | null) {
+    if (target === "prisma") {
+      await openPrisma();
+      if (runId !== null) await prisma.openRun(runId);
+      return;
+    }
+    await openEvidence();
+    if (runId === null || reviewerPending) return;
+    if ((await evidence.openRun(runId)) && opensMachineSide(evidence.shown)) {
+      machineChosen = true;
+      machineRuns = true;
+    }
   }
 
   /**
@@ -412,7 +467,8 @@
     readFor = null;
     appraisal.reset();
     evidence.reset();
-    if (!v.ask) await openEvidenceView();
+    // The Overview tab loads its own view, remounted for the reviewer chosen.
+    if (!v.ask && tab === "evidence") await openEvidenceView();
   }
 
   /**
@@ -463,6 +519,31 @@
   }
 
   /**
+   * *Always show at once*: turns blinding off for the reviewer appraising
+   * now, then does what *Show the machine's verdict* does. A failed write is
+   * reported and shows nothing, so the setting and the screen agree. The
+   * tab's actions wait while it is stored (`blindingWrite`).
+   */
+  async function alwaysShow() {
+    const id = reviewers?.current;
+    // Cannot happen: the tab, and so its choice, shows only once Rust names a current reviewer (`reviewerPending`).
+    if (id == null) {
+      report("set reviewer blinding", new Error("no reviewer is appraising"));
+      return;
+    }
+    blindingWrite = true;
+    try {
+      reviewers = await api.setReviewerBlinding(id, false);
+    } catch (e) {
+      report("set reviewer blinding", e);
+      return;
+    } finally {
+      blindingWrite = false;
+    }
+    await showMachine();
+  }
+
+  /**
    * The *Your appraisal | Machine runs* switch. The machine's runs are read
    * again on the way there: the paired run, hidden until the reveal, joins
    * them only now.
@@ -490,9 +571,20 @@
   });
 </script>
 
+<!-- Whose view the Evidence and Overview tabs show, with *Switch* when another reviewer may be chosen. -->
+{#snippet appraising(r: api.ReviewersView)}
+  <p class="appraising">
+    {REVIEWER_LABELS.appraising} <strong>{currentReviewer(r)?.name}</strong>
+    {#if canSwitch(r)}
+      <button type="button" disabled={!evidenceIdle} onclick={() => (choosing = true)}>{REVIEWER_LABELS.switch}</button>
+    {/if}
+  </p>
+{/snippet}
+
 <div class="interrogator" data-pane={pane}>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected={tab === "interrogator"} onclick={() => (tab = "interrogator")}>Interrogator</button>
+    <button role="tab" aria-selected={tab === "overview"} onclick={openOverview}>Overview</button>
     <button role="tab" aria-selected={tab === "pico"} onclick={openPico}>PICO</button>
     <button role="tab" aria-selected={tab === "prisma"} onclick={openPrisma}>PRISMA</button>
     <button role="tab" aria-selected={tab === "evidence"} onclick={openEvidence}>Evidence</button>
@@ -517,6 +609,27 @@
         <OriginalPdf paperId={view.paper_id} {onerror} />
       {/key}
     </div>
+  {:else if tab === "overview"}
+    {#if reviewers === null}
+      <!-- loading, or the first read of the reviewers failed (reported): nothing of the tab shows -->
+    {:else if reviewerPending}
+      <section class="reviewer-prompt" aria-label="Overview">
+        <h3>{reviewers.reviewers.length === 0 ? REVIEWER_LABELS.first : REVIEWER_LABELS.who}</h3>
+        <Reviewers
+          view={reviewers}
+          edit={false}
+          busy={!evidenceIdle}
+          onchange={reviewerChosen}
+          {onerror}
+          oncancel={reviewers.ask ? undefined : openOverview}
+        />
+      </section>
+    {:else}
+      {@render appraising(reviewers)}
+      {#key reviewers.current}
+        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} />
+      {/key}
+    {/if}
   {:else if tab === "pico"}
     <div class="pane-switch" role="group" aria-label="Show">
       <button aria-pressed={pane === "chat"} onclick={() => (pane = "chat")}>PICO</button>
@@ -613,12 +726,7 @@
             oncancel={reviewers.ask ? undefined : openEvidence}
           />
         {:else}
-          <p class="appraising">
-            {REVIEWER_LABELS.appraising} <strong>{currentReviewer(reviewers)?.name}</strong>
-            {#if canSwitch(reviewers)}
-              <button type="button" disabled={!evidenceIdle} onclick={() => (choosing = true)}>{REVIEWER_LABELS.switch}</button>
-            {/if}
-          </p>
+          {@render appraising(reviewers)}
         <EvidenceTab
           run={evidence.shown}
           readOnly={evidence.readOnly}
@@ -640,7 +748,7 @@
           currentError={evidence.view?.current_error ?? null}
           offerContinue={evidenceContinueOffered(evidence.shown, evidence.running)}
           earlier={(evidence.view?.earlier ?? []).filter((r) => r.id !== evidence.shown?.id)}
-          busy={evidence.working}
+          busy={evidence.working || blindingWrite}
           navBusy={busy}
           onrun={() => evidence.run(null)}
           oncontinue={continueEvidence}
@@ -653,6 +761,7 @@
           damaged={evidence.view?.appraisal_error ?? null}
           unopenedId={evidence.view?.appraisal && !evidence.view.appraisal.set_aside ? evidence.view.appraisal.id : null}
           onmachine={showMachine}
+          onalways={alwaysShow}
           onappraise={() => {
             machineRuns = false;
             appraisal.start(view.paper_id);
@@ -754,6 +863,10 @@
     margin: 0;
     padding: 0.5rem;
     font-family: var(--sans);
+  }
+  .reviewer-prompt {
+    padding: 0.5rem;
+    overflow-y: auto;
   }
   .original {
     flex: 1;

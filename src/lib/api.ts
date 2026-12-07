@@ -762,6 +762,8 @@ export interface Reviewer {
   consent_outdated: boolean;
   /** Whether their name may be written into an exported file. */
   name_in_export: boolean;
+  /** Whether they are blind to the machine's verdicts. */
+  blind: boolean;
 }
 /** What an export of appraisals came to; it never names the file. */
 export type ExportOutcome =
@@ -812,11 +814,72 @@ export interface EvidenceView {
   appraisal_error: DamagedAppraisal | null;
   /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
+  /** The reviewer's setting *Blind me to the machine's verdicts*: off, the tab opens on the runs with no choice offered. */
+  blind: boolean;
   /**
    * The id of what would be `current`, sent in its place beside the choice or an appraisal when it holds a RoB 2 result
    * this reviewer was never shown: it is fetched (`evidenceRun`, which records it shown) only once the machine's side shows.
    */
   unshown_run: number | null;
+}
+/** How an Overview axis's values are placed, mirroring Rust's `AxisScale`. */
+export type AxisScale = { kind: "categories"; categories: string[] } | { kind: "share" };
+/** One axis of an Overview radar. */
+export interface AxisSpec {
+  /** `D1`, `overall`, a PRISMA section's wire string, and so on. */
+  key: string;
+  scale: AxisScale;
+}
+/** One shape's value on one axis: no point, and the polygon breaks, when `not_assessed`. */
+export type AxisValue =
+  | { kind: "category"; value: string; position: number }
+  | { kind: "share"; share: number }
+  | { kind: "not_assessed" };
+/** Where an Overview shape comes from: the reviewer's own appraisal, or a model's run. */
+export type ShapeSource =
+  | { kind: "reference" }
+  | { kind: "run"; run_id: number; model: string; earlier_rules: boolean; complete: boolean };
+/** One polygon: `values[i]` is the radar's `axes[i]`'s. */
+export interface OverviewShape {
+  source: ShapeSource;
+  values: AxisValue[];
+}
+/** The tab an Overview radar's axes belong to. */
+export type RadarTab = { kind: "evidence" } | { kind: "prisma" };
+/** The outcome a trial radar is for. */
+export interface RadarOutcome {
+  name: string;
+  timepoint: string | null;
+}
+/** One Overview radar: a trial's per outcome (`outcome` set), or the PRISMA one. */
+export interface OverviewRadar {
+  tab: RadarTab;
+  outcome: RadarOutcome | null;
+  axes: AxisSpec[];
+  shapes: OverviewShape[];
+}
+/** Something said under the radars about a run that draws no shape, or not all of one. */
+export type OverviewNote =
+  | { kind: "not_covered"; model: string; design: string | null }
+  | { kind: "no_primary_outcome"; model: string }
+  | { kind: "other_outcomes"; model: string; outcomes: RadarOutcome[] }
+  | { kind: "not_suitable"; model: string }
+  | { kind: "nothing_assessed"; model: string; tab: RadarTab }
+  | { kind: "unreadable"; model: string; tab: RadarTab; error: string }
+  | { kind: "reference_unreadable"; error: string };
+/** Everything the Overview tab opens with. */
+export interface OverviewView {
+  /** The paper's latest text: only runs on it are drawn. */
+  canonical_id: number;
+  /** The reviewer's setting *Blind me to the machine's verdicts*. */
+  blind: boolean;
+  /** Whether an open appraisal not yet saved withholds every Evidence weight run. */
+  withheld: boolean;
+  /** The models, sorted, of the judged runs hidden while the reviewer is blind on the paper: names only. */
+  hidden: string[];
+  /** The trial radars (in the reference's outcome order), then the PRISMA one. */
+  radars: OverviewRadar[];
+  notes: OverviewNote[];
 }
 /** What arrives while an evidence weight run works. */
 export type EvidenceEvent =
@@ -1367,6 +1430,8 @@ export const runEvidence = (paperId: string, continueRun: number | null, onEvent
  * `runEvidence` then rejects with `cancelled`. Resolves to whether a run was going (see `stopWhilePending`).
  */
 export const stopEvidence = () => invoke<boolean>("stop_evidence");
+/** What the Overview tab opens with; `reveal` shows a blind reviewer the machine's verdict first. Every run drawn with a RoB 2 result is recorded as shown. */
+export const overview = (paperId: string, reveal: boolean) => invoke<OverviewView>("overview", { paperId, reveal });
 /** The reviewers of this install, who is current, and whether to ask who is appraising. */
 export const reviewers = () => invoke<ReviewersView>("reviewers");
 /** Adds a reviewer; `choose` makes them the one appraising (the first ever always is). Refused while an evidence run goes if that would change who is. */
@@ -1377,6 +1442,9 @@ export const chooseReviewer = (reviewerId: number) => invoke<ReviewersView>("cho
 /** Renames a stored reviewer and sets their declared expertise. */
 export const updateReviewer = (reviewerId: number, name: string, expertise: string) =>
   invoke<ReviewersView>("update_reviewer", { reviewerId, name, expertise });
+/** Turns a reviewer's blinding to the machine's verdicts on or off. */
+export const setReviewerBlinding = (reviewerId: number, blind: boolean) =>
+  invoke<ReviewersView>("set_reviewer_blinding", { reviewerId, blind });
 /** The reviewer appraising now agrees to the consent text; `nameIncluded` is their tick that their name may be in the file. */
 export const giveConsent = (nameIncluded: boolean) => invoke<ReviewersView>("give_consent", { nameIncluded });
 /** The reviewer appraising now withdraws their consent: nothing more is exported until they agree again. */

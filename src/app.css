@@ -41,6 +41,28 @@ body {
     --warn-bg: #3a331c;
   }
 }
+
+/* The Overview's model colours (src/lib/overview.ts, MODEL_PALETTE), validated with the dataviz skill on each background. */
+:root {
+  --model-1: #257de0;
+  --model-2: #f47230;
+  --model-3: #00b894;
+  --model-4: #ec4647;
+  --model-5: #6a4ce2;
+  --model-6: #ee7fac;
+  --model-7: #008a17;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --model-1: #338ced;
+    --model-2: #e76624;
+    --model-3: #00a888;
+    --model-4: #eb6263;
+    --model-5: #9887ef;
+    --model-6: #e24d8b;
+    --model-7: #0aac23;
+  }
+}
 button {
   font: 0.9rem var(--sans);
   padding: 0.4rem 0.8rem;

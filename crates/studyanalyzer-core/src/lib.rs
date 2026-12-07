@@ -26,6 +26,8 @@ pub mod library_setting;
 pub mod limit;
 pub mod llm_settings;
 pub mod open;
+pub mod overview;
+pub mod overview_view;
 pub mod passages;
 pub mod pico;
 pub mod pico_store;
