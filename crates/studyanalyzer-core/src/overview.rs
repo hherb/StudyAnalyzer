@@ -248,7 +248,9 @@ fn category(scale_names: &[&str], name: Option<&str>) -> AxisValue {
             position: category_position(i, scale_names.len()),
         },
         None => {
-            log::warn!("overview: {name:?} is not on the scale {scale_names:?}; left as a gap");
+            log::warn!(
+                "overview: {name:?} is not on the scale {scale_names:?}; shown as unreadable"
+            );
             AxisValue::Unreadable { value: name.into() }
         }
     }
@@ -363,13 +365,16 @@ pub fn appraisal_values(version: &StoredVersion, outcome: usize) -> Result<Vec<A
 /// The values of a PRISMA run, in [`prisma_axes`] order: per section the
 /// share of applicable items reported (§4.2). A section with no applicable
 /// item, or with an item not assessed, is a gap; one with a judgement the
-/// share does not know is [`AxisValue::Unreadable`], naming it.
+/// share does not know is [`AxisValue::Unreadable`], naming the first, even
+/// when another item is not assessed.
 pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
     sections()
         .into_iter()
         .map(|section| {
             let mut credit = 0.0;
             let mut applicable = 0usize;
+            let mut unassessed = false;
+            let mut unknown: Option<&str> = None;
             for item in run.items.iter().filter(|i| i.section == section.as_str()) {
                 match item.judgement.as_deref() {
                     Some("reported") => credit += 1.0,
@@ -377,16 +382,21 @@ pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
                     Some("not_reported") => {}
                     Some("not_applicable" | "reported_elsewhere") => continue,
                     Some(other) => {
-                        log::warn!("overview: unknown PRISMA judgement {other:?}");
-                        return AxisValue::Unreadable {
-                            value: other.into(),
-                        };
+                        log::warn!(
+                            "overview: unknown PRISMA judgement {other:?}; shown as unreadable"
+                        );
+                        unknown.get_or_insert(other);
                     }
-                    None => return AxisValue::NotAssessed,
+                    None => unassessed = true,
                 }
                 applicable += 1;
             }
-            if applicable == 0 {
+            // Scan the whole section first, so an item not assessed never hides an unknown one.
+            if let Some(other) = unknown {
+                AxisValue::Unreadable {
+                    value: other.into(),
+                }
+            } else if unassessed || applicable == 0 {
                 AxisValue::NotAssessed
             } else {
                 AxisValue::Share {
@@ -752,9 +762,10 @@ mod tests {
     }
 
     /// A value the scale does not know is never a point, and never reads as
-    /// *Not assessed* (#186): an unknown domain judgement, an unknown
-    /// certainty level, and a section holding an unknown PRISMA judgement are
-    /// each [`AxisValue::Unreadable`], naming the value.
+    /// *Not assessed* (#186): an unknown domain or overall judgement, an
+    /// unknown certainty level, and a section holding an unknown PRISMA
+    /// judgement (wherever its items not assessed stand) are each
+    /// [`AxisValue::Unreadable`], naming the value.
     #[test]
     fn values_off_the_scale_are_unreadable() {
         let unreadable = |v: &str| AxisValue::Unreadable { value: v.into() };
@@ -769,11 +780,35 @@ mod tests {
             trial_values([None; 5], None, Some("certain"), None)[7],
             unreadable("certain")
         );
+        assert_eq!(
+            trial_values([None; 5], Some("unclear"), None, None)[5],
+            unreadable("unclear")
+        );
         let p = prisma_run(vec![
             item("title", Some("reported")),
             item("title", Some("maybe")),
         ]);
         assert_eq!(prisma_values(&p)[0], unreadable("maybe"));
+        // An item not assessed does not hide it, in either order.
+        let p = prisma_run(vec![item("title", None), item("title", Some("maybe"))]);
+        assert_eq!(prisma_values(&p)[0], unreadable("maybe"));
+        let p = prisma_run(vec![item("title", Some("maybe")), item("title", None)]);
+        assert_eq!(prisma_values(&p)[0], unreadable("maybe"));
+    }
+
+    /// An off-scale certainty level stored in the reviewer's own appraisal is
+    /// unreadable on the reference shape, not an error that withholds it.
+    #[test]
+    fn an_off_scale_stored_level_is_unreadable() {
+        let mut odd = overall(0, "low");
+        odd.ladder_level = Some("certain".into());
+        let v = appraisal_values(&version(3, vec![], vec![odd]), 0).unwrap();
+        assert_eq!(
+            v[7],
+            AxisValue::Unreadable {
+                value: "certain".into()
+            }
+        );
     }
 
     /// A complete PRISMA run of model `m` holding `items`.

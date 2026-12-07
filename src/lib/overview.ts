@@ -85,8 +85,9 @@ export function positionOf(value: AxisValue): number | null {
  * One shape's lines. `solid`: each run of neighbouring assessed axes, in axis
  * order and wrapping past the last axis to the first; a shape with every axis
  * assessed is one run that ends where it began (closed). `gaps`: a dashed span
- * from the end of each run to the start of the next across the axes not
- * assessed. Nothing assessed gives neither, never a point at the centre.
+ * from the end of each run to the start of the next across the axes with no
+ * point (not assessed, or unreadable). Nothing assessed gives neither, never a
+ * point at the centre.
  */
 export function shapeSegments(values: AxisValue[], radius: number): { solid: Point[][]; gaps: [Point, Point][] } {
   const n = values.length;

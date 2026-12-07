@@ -1,6 +1,7 @@
 // Who is appraising, and their export (design 2026-12-04, plans 4b and 4c): the labels of the reviewer
-// prompt and of the export, its notices, and the few pure helpers over a `ReviewersView`. Rust decides
-// everything about blinding per reviewer and what an export holds; this only names them.
+// prompt and of the export, its notices, the few pure helpers over a `ReviewersView`, and the order of
+// turning blinding off (`afterBlindingOff`). Rust decides everything about blinding per reviewer and what
+// an export holds.
 import type { ExportOutcome, Reviewer, ReviewersView } from "./api";
 
 /** What each declared expertise is called, by the slug Rust stores. */

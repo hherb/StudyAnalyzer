@@ -507,6 +507,8 @@ pub(crate) mod tests {
         )
         .unwrap();
         // As version 19's code stored it: no blind column yet.
+        let blind = "SELECT 1 AS one FROM pragma_table_info('reviewers') WHERE name = 'blind'";
+        assert!(fetch_one(&mut c, blind, &[]).unwrap().is_none());
         execute(
             &mut c,
             "INSERT INTO reviewers (uuid, name, name_key, expertise)

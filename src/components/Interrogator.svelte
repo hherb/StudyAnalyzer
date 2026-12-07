@@ -413,8 +413,8 @@
   /**
    * An Overview axis or row was clicked: opens the radar's tab, and its run
    * when it names one, through this component's tabs (`openFromOverview` in
-   * `lib/overview.ts` holds the steps and its tests). The machine's side is
-   * the Evidence tab's runs, past the choice and beside a saved appraisal.
+   * `lib/overview.ts` holds the steps, and when a click turns to the
+   * machine's side, with its tests).
    */
   function openFromOverview(target: "evidence" | "prisma", runId: number | null): Promise<void> {
     return openOverviewTarget(target, runId, {

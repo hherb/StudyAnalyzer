@@ -54,19 +54,19 @@ while building* / *As built*.
   Phase 4 is done here.
 - **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
   plan `2026-12-07-overview-1-tab.md` with its *Changed while building*;
-  merged as PR #185): one radar per primary outcome (D1 to D5, overall, precision,
-  certainty) and one for a review's PRISMA sections, a shape per model's run
-  and the reviewer's own saved appraisal as the bold outline. Per-reviewer
-  blinding setting (migration 20; Settings → *Reviewers*), honoured by the
-  Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
-  command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
-  in `docs/DECISIONS.md`, *Overview*. Its deferred follow-ups are fixed in
-  PR #188: #186 (an off-scale stored value reads *Unreadable: ‹value›*,
-  `AxisValue::Unreadable`, not *Not assessed*) and #187 (migration 20 and
-  `NoPrimaryOutcome` tested; the tab's logic moved into tested helpers:
-  `nothingToShow`, `fetchOverview`, `openFromOverview` in `overview.ts`,
-  `afterBlindingOff` in `reviewers.ts`). Tests at head: core 870 passed and
-  1 ignored, src-tauri 114, vitest 343.
+  merged as PR #185): one radar per primary outcome (D1 to D5, overall,
+  precision, certainty) and one for a review's PRISMA sections, a shape per
+  model's run and the reviewer's own saved appraisal as the bold outline.
+  Per-reviewer blinding setting (migration 20; Settings → *Reviewers*),
+  honoured by the Evidence tab too. `overview.rs` and `overview_view.rs`
+  (core), `overview` command, `OverviewTab.svelte`, `Radar.svelte`,
+  `src/lib/overview.ts`. Calls in `docs/DECISIONS.md`, *Overview*. Its
+  deferred follow-ups are fixed in PR #188: #186 (an off-scale stored value
+  reads *Unreadable: ‹value›*, `AxisValue::Unreadable`, not *Not assessed*)
+  and #187 (migration 20 and `NoPrimaryOutcome` tested; the tab's logic moved
+  into tested helpers: `nothingToShow`, `fetchOverview`, `openFromOverview`
+  in `overview.ts`, `afterBlindingOff` in `reviewers.ts`). Tests at head:
+  core 871 passed and 1 ignored, src-tauri 114, vitest 343.
 
 ## Calls later work builds on
 
