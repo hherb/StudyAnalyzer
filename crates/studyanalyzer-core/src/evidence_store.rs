@@ -32,6 +32,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::appraisal_rows::{appraisal, AppraisalState};
+use crate::appraisal_view::{AppraisalSummary, DamagedAppraisal};
 use crate::evidence_rows::{
     delete_results, insert_design, insert_domain, insert_outcome, insert_outcome_result,
     rob2_outcomes,
@@ -1452,6 +1453,19 @@ pub fn runs(
 const JUDGED: &str = "EXISTS (SELECT 1 FROM evidence_steps s
     WHERE s.run_id = evidence_runs.id AND s.kind = ? AND s.status = ?)";
 
+/// Whether the reviewer's newest appraisal of a paper, as
+/// [`opening_appraisal`](crate::appraisal_view::opening_appraisal) reads it,
+/// withholds every run of the paper (design 2026-12-07, §4.4): it is open
+/// (not set aside) and not saved, or its row cannot be read and it is not
+/// set aside. [`show_paper`] and the Overview both ask this, so the two never
+/// differ.
+pub(crate) fn withholds(opening: &(Option<AppraisalSummary>, Option<DamagedAppraisal>)) -> bool {
+    match opening {
+        (Some(a), _) => !a.set_aside && a.state != AppraisalState::Saved,
+        (None, damaged) => damaged.is_some(),
+    }
+}
+
 /// Shows the machine's verdict on canonical text `canonical_id` of `paper` to
 /// reviewer `reviewer`, who turned blinding off (design 2026-12-07, §5):
 /// marks shown ([`mark_shown`]) the newest run on that text servable to them
@@ -1467,11 +1481,8 @@ pub fn show_paper(
     reviewer: ReviewerId,
 ) -> Result<bool, StoreError> {
     transaction_with(db, |tx| {
-        let withheld = match crate::appraisal_view::opening_appraisal(tx, paper, reviewer)? {
-            (Some(a), _) => !a.set_aside && a.state != AppraisalState::Saved,
-            (None, damaged) => damaged.is_some(),
-        };
-        if withheld {
+        let opening = crate::appraisal_view::opening_appraisal(tx, paper, reviewer)?;
+        if withholds(&opening) {
             return Ok(false);
         }
         let row = fetch_one(
