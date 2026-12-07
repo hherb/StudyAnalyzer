@@ -1,8 +1,7 @@
 # HANDOVER
 
 _Last updated: 2026-12-08 (this session: the re-pin to bmlib `7af8019b`,
-and the Overview's follow-ups #186 and #187, on branch
-`fix/repin-overview-debt`. Earlier sessions are in git history)._
+and the Overview's follow-ups #186 and #187, PR #188. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -60,8 +59,8 @@ while building* / *As built*.
   blinding setting (migration 20; Settings → *Reviewers*), honoured by the
   Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
   command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
-  in `docs/DECISIONS.md`, *Overview*. Its deferred follow-ups are fixed on
-  this branch: #186 (an off-scale stored value reads *Unreadable: ‹value›*,
+  in `docs/DECISIONS.md`, *Overview*. Its deferred follow-ups are fixed in
+  PR #188: #186 (an off-scale stored value reads *Unreadable: ‹value›*,
   `AxisValue::Unreadable`, not *Not assessed*) and #187 (migration 20 and
   `NoPrimaryOutcome` tested; the tab's logic moved into tested helpers:
   `nothingToShow`, `fetchOverview`, `openFromOverview` in `overview.ts`,
