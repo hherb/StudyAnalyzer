@@ -119,12 +119,12 @@ in `2026-12-04-evidence-reviewers-export-design.md`: 4a bmlib's format
 (merged, bmlib PR #827), 4b reviewers and per-reviewer blinding (merged,
 PR #175), 4c consent and export on the re-pinned bmlib (merged, PR #178;
 its follow-ups #176, #177, #179 and #180 in PR #181, #177 point 4 in PR
-#182, #183 in PR #184). The senior reviewer app that reads the files is a project of its
-own, not started. Marking a sentence by touch (which likely catches only
-the first word) needs a device check in the main design's phase 4. Then
-(5) later: the agreement view,
-ROBINS-I and other tools, registry checks, and a study-type classifier
-trained on the collected labels.
+#182, #183 in PR #184). The senior reviewer app that reads the files is
+a project of its own, not started. Marking a sentence by touch (which
+likely catches only the first word) needs a device check in the main
+design's phase 4. Then (5) later: the agreement view, ROBINS-I and other
+tools, registry checks, and a study-type classifier trained on the
+collected labels.
 
 ## Phase 4: iPhone/iPad, then Android
 

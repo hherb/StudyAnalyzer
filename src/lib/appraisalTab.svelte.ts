@@ -198,7 +198,8 @@ export class AppraisalTab {
 
   /** Starts the paired run when `needsRun` says so, as an automatic run, unless the host is gone. */
   private async goOn(): Promise<void> {
-    if (!this.disposed && this.view && needsRun(this.view, this.running || this.opts.slotBusy())) await this.run(false, true);
+    if (this.disposed || !this.view) return;
+    if (needsRun(this.view, this.running || this.opts.slotBusy())) await this.run(false, true);
   }
 
   /**

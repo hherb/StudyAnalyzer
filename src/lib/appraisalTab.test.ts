@@ -696,6 +696,7 @@ describe("a tab whose host is gone (#183)", () => {
     await confirmed;
     await appraisalWritesSettled();
     expect(api.confirmAppraisal).toHaveBeenCalledTimes(1);
+    expect(t.view).toEqual(answering);
     expect(api.runAppraisal).not.toHaveBeenCalled();
   });
 });

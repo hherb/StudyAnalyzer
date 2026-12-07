@@ -126,13 +126,13 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#183** (PR #184): the
-   Interrogator's unmount disposes its `AppraisalTab`, so a write that
-   settles after *Settings* or *← Papers* (a confirm, a save) starts no
-   paired run. A hand check is owed (below). The maintainer edits the
-   consent text (`config::CONSENT_TEXT`, bumping `CONSENT_VERSION`) before
-   the first real export; the **senior reviewer app** that reads the files
-   is a project of its own (Python, bmlib's reader).
+1. **#183** (PR #184): the Interrogator's unmount disposes its
+   `AppraisalTab`, so a write that settles after *Settings* or *← Papers*
+   (a confirm, a save) starts no paired run. A hand check is owed (below).
+   The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
+   `CONSENT_VERSION`) before the first real export; the **senior reviewer
+   app** that reads the files is a project of its own (Python, bmlib's
+   reader).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
