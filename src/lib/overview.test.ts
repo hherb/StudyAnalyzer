@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar } from "./api";
+import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView } from "./api";
 import fixture from "./fixtures/ipc_contract.json";
 import {
   MODEL_PALETTE,
@@ -15,6 +15,7 @@ import {
   runToOpen,
   shapeSegments,
   valueLabel,
+  withheldLine,
 } from "./overview";
 
 const cat = (value: string, position = 1): AxisValue => ({ kind: "category", value, position });
@@ -77,6 +78,14 @@ describe("shapeSegments", () => {
     near(run[1], point(1, 3, 0.5, 100));
   });
 
+  test("a share of 0 is assessed: a point at the centre, not a gap", () => {
+    const s = shapeSegments([{ kind: "share", share: 0 }, cat("low"), cat("low")], 100);
+    expect(s.gaps).toEqual([]);
+    expect(s.solid).toHaveLength(1);
+    expect(s.solid[0]).toHaveLength(4);
+    near(s.solid[0][0], { x: 0, y: 0 });
+  });
+
   test("a lone assessed axis is a run of one point with no gap to itself", () => {
     const s = shapeSegments([gap, cat("low"), gap], 100);
     expect(s.solid).toHaveLength(1);
@@ -123,6 +132,9 @@ describe("labels", () => {
       "Death",
     );
     expect(radarTitle({ ...base, tab: { kind: "prisma" }, outcome: null })).toBe("PRISMA 2020");
+    expect(radarTitle({ ...base, tab: { kind: "evidence" }, outcome: null })).toBe(
+      "Evidence weight: no outcome assessed yet",
+    );
   });
 
   test("each note in words", () => {
@@ -132,6 +144,14 @@ describe("labels", () => {
         "a:m: Prospective cohort study, no method for this design yet",
       ],
       [{ kind: "no_primary_outcome", model: "a:m" }, "a:m found no primary outcome"],
+      [
+        { kind: "nothing_assessed", model: "a:m", tab: { kind: "prisma" } },
+        "a:m's newest PRISMA run has assessed nothing yet",
+      ],
+      [
+        { kind: "not_covered", model: "a:m", design: null },
+        "a:m: Unknown design, no method for this design yet",
+      ],
       [
         {
           kind: "other_outcomes",
@@ -155,6 +175,28 @@ describe("labels", () => {
       [{ kind: "reference_unreadable", error: "bad row" }, "Your appraisal cannot be read, so it is not drawn: bad row"],
     ];
     for (const [note, line] of notes) expect(noteLine(note)).toBe(line);
+  });
+});
+
+describe("withheldLine", () => {
+  const view = (withheld: boolean, notes: OverviewNote[]): OverviewView => ({
+    canonical_id: 1,
+    blind: true,
+    withheld,
+    hidden: [],
+    radars: [],
+    notes,
+  });
+
+  test("nothing when not withheld, even beside a damaged saved appraisal", () => {
+    expect(withheldLine(view(false, [{ kind: "reference_unreadable", error: "bad" }]))).toBeNull();
+  });
+
+  test("an open appraisal can be saved or set aside; a damaged one only set aside", () => {
+    expect(withheldLine(view(true, []))).toMatch(/save it or set it aside/);
+    const damaged = withheldLine(view(true, [{ kind: "reference_unreadable", error: "bad" }]));
+    expect(damaged).toMatch(/cannot be read/);
+    expect(damaged).not.toMatch(/save it/);
   });
 });
 

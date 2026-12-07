@@ -936,40 +936,48 @@ impl Shown<'_> {
             derived_overall: name(derived)?,
             override_overall: name(override_)?,
             overall: name(effective(derived, override_))?,
-            ladder: row.map(|r| self.ladder(r)).transpose()?.flatten(),
+            ladder: row
+                .map(|r| stored_ladder(self.v.id, r))
+                .transpose()?
+                .flatten(),
             ladder_error: row.and_then(|r| r.ladder_error.clone()),
             overall_departure: departure_at(self.checked, DepartureScope::Overall(index))?,
         })
     }
+}
 
-    /// Overall row `r`'s ladder, stored whole or not at all; half stored, or
-    /// steps that are not `LadderView.steps`' JSON, is [`StoreError::Corrupt`].
-    fn ladder(&self, r: &ReaderOverall) -> Result<Option<LadderView>, StoreError> {
-        let bad = |why: String| {
-            StoreError::Corrupt(format!(
-                "appraisal version {}: outcome {}'s ladder {why}",
-                self.v.id, r.outcome
-            ))
-        };
-        match (
-            &r.ladder_start,
-            &r.ladder_level,
-            r.ladder_weight,
-            &r.ladder_steps_json,
-        ) {
-            (None, None, None, None) => Ok(None),
-            (Some(start), Some(level), Some(weight), Some(json)) => {
-                let steps: Vec<LadderStepView> = serde_json::from_str(json)
-                    .map_err(|e| bad(format!("steps are not readable: {e}")))?;
-                Ok(Some(LadderView {
-                    start: start.clone(),
-                    level: level.clone(),
-                    weight,
-                    steps,
-                }))
-            }
-            _ => Err(bad("is half stored".into())),
+/// Overall row `r` of appraisal version `version_id`: its ladder, stored
+/// whole or not at all; half stored, or steps that are not `LadderView.steps`'
+/// JSON, is [`StoreError::Corrupt`]. The Evidence tab and the Overview both
+/// read a stored ladder through here, so the two call the same data damaged.
+pub(crate) fn stored_ladder(
+    version_id: i64,
+    r: &ReaderOverall,
+) -> Result<Option<LadderView>, StoreError> {
+    let bad = |why: String| {
+        StoreError::Corrupt(format!(
+            "appraisal version {version_id}: outcome {}'s ladder {why}",
+            r.outcome
+        ))
+    };
+    match (
+        &r.ladder_start,
+        &r.ladder_level,
+        r.ladder_weight,
+        &r.ladder_steps_json,
+    ) {
+        (None, None, None, None) => Ok(None),
+        (Some(start), Some(level), Some(weight), Some(json)) => {
+            let steps: Vec<LadderStepView> = serde_json::from_str(json)
+                .map_err(|e| bad(format!("steps are not readable: {e}")))?;
+            Ok(Some(LadderView {
+                start: start.clone(),
+                level: level.clone(),
+                weight,
+                steps,
+            }))
         }
+        _ => Err(bad("is half stored".into())),
     }
 }
 

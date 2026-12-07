@@ -864,6 +864,7 @@ export type OverviewNote =
   | { kind: "no_primary_outcome"; model: string }
   | { kind: "other_outcomes"; model: string; outcomes: RadarOutcome[] }
   | { kind: "not_suitable"; model: string }
+  | { kind: "nothing_assessed"; model: string; tab: RadarTab }
   | { kind: "unreadable"; model: string; tab: RadarTab; error: string }
   | { kind: "reference_unreadable"; error: string };
 /** Everything the Overview tab opens with. */

@@ -555,7 +555,15 @@ describe("the Rust↔TS contract", () => {
     const view = fixture.overview_view;
     const kinds = (xs: { kind: string }[]) => [...new Set(xs.map((x) => x.kind))].sort();
     expect(kinds(view.notes)).toEqual(
-      ["no_primary_outcome", "not_covered", "not_suitable", "other_outcomes", "reference_unreadable", "unreadable"],
+      [
+        "no_primary_outcome",
+        "not_covered",
+        "not_suitable",
+        "nothing_assessed",
+        "other_outcomes",
+        "reference_unreadable",
+        "unreadable",
+      ],
     );
     expect(kinds(view.radars.map((r) => r.tab))).toEqual(["evidence", "prisma"]);
     expect(kinds(view.radars.flatMap((r) => r.axes.map((a) => a.scale)))).toEqual(["categories", "share"]);

@@ -139,8 +139,10 @@ retraction status, transparency.
 The reference's outcomes give the radars: the reviewer's appraisal when
 there is one, otherwise the newest Evidence weight run. Another run's
 outcome is the same outcome when its **name and timepoint, normalised,
-are equal** (normalised: Unicode NFKC, lower case, punctuation removed,
-whitespace collapsed; two absent timepoints are equal). That is strict on
+are equal** (normalised: Unicode NFKC, lower case, the symbols
+`< > ≤ ≥ = + − ± %` kept as words of their own, every other
+non-alphanumeric character a space, whitespace collapsed; two absent
+timepoints are equal). That is strict on
 purpose (*my call*): a near miss shows as a mismatch, never as a silent
 wrong pairing; loosen it only when use shows the need.
 
@@ -199,9 +201,9 @@ recorded.
   position }` / `NotAssessed { reason }` / `Hidden`, shapes, mismatch notes),
   reading through the existing stores; the outcome matcher as a pure
   function; the reviewer setting as a column on `reviewers` (a migration).
-- **Tauri**: one command, `overview_view`, checking its reviewer as the
-  other reviewer commands do; the setting's command beside the reviewer
-  commands.
+- **Tauri**: one command, `overview` (the core's `overview_view`),
+  checking its reviewer as the other reviewer commands do; the setting's
+  command beside the reviewer commands.
 - **Frontend**: `OverviewTab.svelte` and `Radar.svelte` (plain SVG, no
   chart library), with the pure geometry in `src/lib/overview.ts` and
   vitest tests.

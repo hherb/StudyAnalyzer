@@ -20,7 +20,7 @@
 - Blinding is per paper (§4.4); an open appraisal not yet saved withholds every Evidence weight run whatever the setting (§4.4); every showing is recorded in `evidence_shown_marks` (§5).
 - The reference is the reviewer's own appraisal, once saved, in its **latest revision** (the last of its versions) (§4.1). Never another reviewer's.
 - A run paired with another reviewer's appraisal is never drawn (§4.1); only runs on the paper's current canonical text are drawn, the newest per model.
-- Outcome match: NFKC, lower case, punctuation removed, whitespace collapsed; name and timepoint equal; two absent timepoints equal (§4.3).
+- Outcome match: NFKC, lower case, `< > ≤ ≥ = + − ± %` kept as words, every other non-alphanumeric character a space, whitespace collapsed; name and timepoint equal; two absent timepoints equal (§4.3; changed in final review).
 - PRISMA share: `reported` 1, `partly_reported` ½, `not_reported` 0; `not_applicable` and `reported_elsewhere` leave the denominator; a section with no applicable item, or with an item not assessed, is a gap (§4.2).
 - No chart library: plain SVG. Colours from a palette checked with the `dataviz` skill, light and dark (§4.1).
 - Gates (CLAUDE.md § Gates) pass before each commit: `pnpm run check:web`, `pnpm run test:web`, `pnpm exec vite build`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`.
@@ -260,6 +260,16 @@ export function modelColour(model: string, palette: readonly string[]): string; 
   shape.
 - **An axis click opens the run as that tab's own history list does** (R3),
   so the Evidence tab's rule for recording a showing holds.
-- **The setting's effect on the opening view is tested in the core**
-  (R1), as `src-tauri` has no harness to call `evidence_with`.
+- **The setting's effect on the opening view is tested in the core and
+  in `src-tauri`** (R1, `evidence_opens_on_the_runs_with_blinding_off`).
+- **Final review** (`/finalcheck`): outcome keys keep `< > ≤ ≥ = + − ± %`,
+  so opposite thresholds no longer match; a seventh note,
+  `nothing_assessed`, names a model whose newest run has nothing to draw;
+  a damaged stored ladder on the reference is a `reference_unreadable`
+  note, by the Evidence tab's rule (`stored_ladder`); a damaged newest
+  appraisal is that note too, and the withheld notice says it can only be
+  set aside; an Evidence radar with no outcome is titled so, not
+  *PRISMA 2020*; the command checks for text itself, so another missing
+  row is no longer reported as *no full text*; a failed load says so in
+  the tab, with *Try again*.
 - **The contract fixture holds every variant** of every Overview enum (R2).

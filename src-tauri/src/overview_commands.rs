@@ -6,7 +6,7 @@
 
 use studyanalyzer_core::config::NO_FULL_TEXT_YET;
 use studyanalyzer_core::overview_view::{self, OverviewView};
-use studyanalyzer_core::store::StoreError;
+use studyanalyzer_core::store;
 use tauri::{AppHandle, Runtime};
 
 use crate::commands::{appraising, blocking, known_paper};
@@ -15,23 +15,28 @@ use crate::state::AppState;
 
 /// The Overview of paper `paper_id` for the reviewer appraising now;
 /// `invalid_input` while no reviewer is chosen ([`appraising`]) or the paper
-/// is unknown, `not_full_text` for a paper with no text.
+/// is unknown, `not_full_text` for a paper with no text. The text is checked
+/// here, so any other missing row keeps its own error.
 fn overview_with(s: &AppState, paper_id: &str, reveal: bool) -> Result<OverviewView, CommandError> {
     let mut db = s.connect()?;
     let reviewer = appraising(s, &mut db)?;
     let paper = known_paper(&mut db, paper_id)?;
-    overview_view::overview_view(&mut db, &paper, reviewer, reveal).map_err(|e| match e {
-        StoreError::NotFound(_) => {
-            CommandError::new(ErrorKind::NotFullText, NO_FULL_TEXT_YET.into())
-        }
-        e => e.into(),
-    })
+    if store::latest_canonical_id(&mut db, &paper)?.is_none() {
+        return Err(CommandError::new(
+            ErrorKind::NotFullText,
+            NO_FULL_TEXT_YET.into(),
+        ));
+    }
+    Ok(overview_view::overview_view(
+        &mut db, &paper, reviewer, reveal,
+    )?)
 }
 
 /// What the Overview tab opens with. `reveal` is *Show the machine's
-/// verdict*: it shows the paper's verdict to a blind reviewer first (an open
-/// appraisal not yet saved still withholds it), and every run drawn with a
-/// RoB 2 result is recorded as shown to them.
+/// verdict*: it shows the paper's verdict to a blind reviewer first, as
+/// turning blinding off does with no `reveal` (an open appraisal not yet
+/// saved still withholds it), and every run drawn with a RoB 2 result is
+/// recorded as shown to them.
 #[tauri::command]
 pub async fn overview<R: Runtime>(
     app: AppHandle<R>,
@@ -46,7 +51,6 @@ mod tests {
     use super::*;
     use crate::commands::tests::{reviewer, temp_state};
     use crate::evidence_commands::tests::paper_with_evidence_run;
-    use studyanalyzer_core::store;
 
     /// With no reviewer the tab is `invalid_input`; with one, a paper with no
     /// text is `not_full_text`, and a paper with text opens on that text.

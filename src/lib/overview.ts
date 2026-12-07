@@ -1,6 +1,15 @@
 // What the Overview tab draws (design 2026-12-07, §4): the radar's geometry, its values and
 // notes in words, and each model's colour. Pure: the tab and `Radar.svelte` only lay these out.
-import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, RadarOutcome } from "./api";
+import type {
+  AxisSpec,
+  AxisValue,
+  EvidenceRunView,
+  OverviewNote,
+  OverviewRadar,
+  OverviewView,
+  RadarOutcome,
+  RadarTab,
+} from "./api";
 import { DOMAIN_LABELS, JUDGEMENT_LABELS, LEVEL_LABELS, designLine, labelOf } from "./evidence";
 import { NOT_ASSESSED_LABEL, SECTION_HEADINGS } from "./prisma";
 
@@ -41,6 +50,8 @@ const PRECISION_KEY = "precision";
 const CERTAINTY_KEY = "certainty";
 /** The PRISMA radar's title. */
 const PRISMA_TITLE = "PRISMA 2020";
+/** The title of a trial radar no drawn run has an outcome for: the notes under the radars say why. */
+const NO_OUTCOME_TITLE = "Evidence weight: no outcome assessed yet";
 /** Percent in a whole: a share of 1 is 100 %. */
 const PERCENT = 100;
 /** FNV-1a's 32-bit offset basis and prime, for `modelColour`'s hash. */
@@ -128,9 +139,15 @@ function outcomeLine(o: RadarOutcome): string {
   return o.timepoint ? `${o.name} at ${o.timepoint}` : o.name;
 }
 
-/** A radar's title: its outcome, or *PRISMA 2020* for a review's. */
+/** A radar's title: *PRISMA 2020* for a review's, else its outcome, or that none was assessed yet. */
 export function radarTitle(radar: OverviewRadar): string {
-  return radar.outcome ? outcomeLine(radar.outcome) : PRISMA_TITLE;
+  if (radar.tab.kind === "prisma") return PRISMA_TITLE;
+  return radar.outcome ? outcomeLine(radar.outcome) : NO_OUTCOME_TITLE;
+}
+
+/** A tab's name in a note. */
+function tabName(tab: RadarTab): string {
+  return tab.kind === "evidence" ? "Evidence weight" : "PRISMA";
 }
 
 /** A note under the radars in words (§4.2, §4.3). */
@@ -144,11 +161,25 @@ export function noteLine(note: OverviewNote): string {
       return `${note.model} chose other primary outcomes: ${note.outcomes.map(outcomeLine).join("; ")}`;
     case "not_suitable":
       return `${note.model}: not a systematic review`;
+    case "nothing_assessed":
+      return `${note.model}'s newest ${tabName(note.tab)} run has assessed nothing yet`;
     case "unreadable":
-      return `${note.model}'s ${note.tab.kind === "evidence" ? "Evidence weight" : "PRISMA"} run cannot be read: ${note.error}`;
+      return `${note.model}'s ${tabName(note.tab)} run cannot be read: ${note.error}`;
     case "reference_unreadable":
       return `Your appraisal cannot be read, so it is not drawn: ${note.error}`;
   }
+}
+
+/**
+ * Why the machine's verdicts are withheld, or null when they are not: an open appraisal can be saved
+ * or set aside, a damaged one (a `reference_unreadable` note, which only it makes in a withheld
+ * view) only set aside.
+ */
+export function withheldLine(view: OverviewView): string | null {
+  if (!view.withheld) return null;
+  return view.notes.some((n) => n.kind === "reference_unreadable")
+    ? "Your appraisal cannot be read: the machine's verdicts stay hidden until you set it aside in the Evidence weight tab."
+    : "Your appraisal is open: the machine's verdicts stay hidden until you save it or set it aside.";
 }
 
 /** The run a click on `radar` opens: its only model shape's, or null (several, or none) to open the tab as it is. */

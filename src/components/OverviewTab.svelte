@@ -2,8 +2,8 @@
   /**
    * The Overview tab (design 2026-12-07, §4): every stored assessment of the
    * paper at a glance, one radar per primary outcome of a trial and one for a
-   * review, each model's newest run a coloured shape over the reviewer's own
-   * appraisal drawn bold. Under each radar its legend and a table of the same
+   * review, each model's newest run a coloured shape, the reviewer's own
+   * appraisal drawn bold on top. Under each radar its legend and a table of the same
    * values in words; under them all, the notes on runs that draw no shape. It
    * runs nothing and cites nothing, so it has no *Paper* side. It loads on
    * mount (the tab remounts on every switch, so it is always fresh); *Show the
@@ -16,7 +16,16 @@
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
-  import { MODEL_PALETTE, axisLabel, modelColours, noteLine, radarTitle, runToOpen, valueLabel } from "../lib/overview";
+  import {
+    MODEL_PALETTE,
+    axisLabel,
+    modelColours,
+    noteLine,
+    radarTitle,
+    runToOpen,
+    valueLabel,
+    withheldLine,
+  } from "../lib/overview";
   import Radar from "./Radar.svelte";
 
   let {
@@ -33,6 +42,8 @@
   let view = $state<api.OverviewView | null>(null);
   /** Whether a load is running, so *Show the machine's verdicts* waits. */
   let working = $state(false);
+  /** Whether the last load failed (already reported), so the tab offers to try again. */
+  let failed = $state(false);
 
   /** The reference's name in the legend and the table. */
   const REFERENCE_NAME = "Your appraisal";
@@ -53,9 +64,11 @@
   /** Loads the view; `reveal` first shows a blind reviewer the machine's verdicts. A failure is logged and reported. */
   async function load(reveal: boolean) {
     working = true;
+    failed = false;
     try {
       view = await api.overview(paperId, reveal);
     } catch (e) {
+      failed = true;
       const err = api.toCommandError(e);
       api.logFailure("overview", err);
       onerror(err);
@@ -102,9 +115,16 @@
 {/snippet}
 
 <section class="overview" aria-label="Overview" aria-busy={working}>
+  {#if failed}
+    <p class="notice">
+      The Overview could not be loaded.
+      <button type="button" disabled={working} onclick={() => load(false)}>Try again</button>
+    </p>
+  {/if}
   {#if view}
-    {#if view.withheld}
-      <p class="notice">Your appraisal is open: the machine's verdicts stay hidden until you save it or set it aside.</p>
+    {@const withheld = withheldLine(view)}
+    {#if withheld}
+      <p class="notice">{withheld}</p>
     {/if}
     {#if view.hidden.length > 0}
       <div class="notice">

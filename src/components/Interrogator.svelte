@@ -21,8 +21,8 @@
    * a paper with a PDF (its text's source, or one kept beside its JATS), an
    * *Original* tab shows that PDF. *Overview*: a radar of every stored
    * assessment of the paper (`OverviewTab`), asking who is appraising first as
-   * the Evidence tab does; a click on an axis opens the Evidence or PRISMA tab
-   * on that run.
+   * the Evidence tab does; a click on an axis opens the Evidence or PRISMA tab,
+   * on the run when one model's run is the radar's only shape.
    * `view`: the paper's latest text. One that neither passed the full-text check
    *   nor was confirmed shows the earlier conversations but takes no question.
    * `question`: the question box's text (bindable, so it outlives a trip to Settings).
@@ -527,7 +527,10 @@
   async function alwaysShow() {
     const id = reviewers?.current;
     // Cannot happen: the tab, and so its choice, shows only once Rust names a current reviewer (`reviewerPending`).
-    if (id == null) return;
+    if (id == null) {
+      report("set reviewer blinding", new Error("no reviewer is appraising"));
+      return;
+    }
     blindingWrite = true;
     try {
       reviewers = await api.setReviewerBlinding(id, false);

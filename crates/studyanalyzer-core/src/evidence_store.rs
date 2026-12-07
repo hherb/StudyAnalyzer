@@ -1467,7 +1467,8 @@ pub(crate) fn withholds(opening: &(Option<AppraisalSummary>, Option<DamagedAppra
 }
 
 /// Shows the machine's verdict on canonical text `canonical_id` of `paper` to
-/// reviewer `reviewer`, who turned blinding off (design 2026-12-07, §5):
+/// reviewer `reviewer`, who turned blinding off or asked for the reveal
+/// (design 2026-12-07, §4.4, §5):
 /// marks shown ([`mark_shown`]) the newest run on that text servable to them
 /// that holds a RoB 2 judgement, and returns whether it marked one. Nothing
 /// is marked while their newest appraisal of the paper is open (not set

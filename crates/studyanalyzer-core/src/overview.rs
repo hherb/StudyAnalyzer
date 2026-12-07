@@ -12,7 +12,8 @@ use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::appraisal::effective;
-use crate::appraisal_rows::{StoredAppraisal, StoredVersion};
+use crate::appraisal_rows::StoredVersion;
+use crate::appraisal_view::stored_ladder;
 use crate::config::{PARTLY_REPORTED_CREDIT, PRECISION_REASONS, PRECISION_WORST_LOSS};
 use crate::evidence_store::domain_name;
 use crate::evidence_view::{EvidenceRunView, LadderStepView, OutcomeView};
@@ -22,6 +23,8 @@ use crate::prisma_view::PrismaRunView;
 const RISK_CATEGORIES: [&str; 3] = ["high", "some_concerns", "low"];
 /// The precision scale: levels lost, worst to best.
 const PRECISION_CATEGORIES: [&str; 3] = ["-2", "-1", "0"];
+// `precision` places a loss at `len - 1 - loss`: the scale must reach the worst loss.
+const _: () = assert!(PRECISION_CATEGORIES.len() == PRECISION_WORST_LOSS as usize + 1);
 /// The certainty scale, worst to best.
 const CERTAINTY_CATEGORIES: [&str; 4] = ["very_low", "low", "moderate", "high"];
 /// The key of the overall risk-of-bias axis.
@@ -61,7 +64,8 @@ pub enum AxisValue {
     Category {
         /// The category's name; precision's may lie beyond its scale (`-3`).
         value: String,
-        /// The radius, (*i*+1)/*n*.
+        /// The radius, (*i*+1)/*n* (a precision loss beyond the scale sits
+        /// at the worst position).
         position: f64,
     },
     /// A share of items reported.
@@ -141,14 +145,24 @@ pub struct OutcomeKey {
     timepoint: Option<String>,
 }
 
-/// NFKC, lower case, every non-alphanumeric character a space, whitespace
-/// runs collapsed, trimmed.
+/// The symbols an outcome's name keeps, each as a word of its own: they tell
+/// apart outcomes such as *HbA1c <7%* and *HbA1c ≥7%*, or *CD4+* and *CD4−*.
+const OUTCOME_SYMBOLS: [char; 9] = ['<', '>', '≤', '≥', '=', '+', '−', '±', '%'];
+
+/// NFKC, lower case, each of [`OUTCOME_SYMBOLS`] a word of its own, every
+/// other non-alphanumeric character a space, whitespace runs collapsed,
+/// trimmed.
 fn normalise(text: &str) -> String {
-    let spaced: String = text
-        .nfkc()
-        .flat_map(char::to_lowercase)
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
+    let mut spaced = String::new();
+    for c in text.nfkc().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() {
+            spaced.push(c);
+        } else if OUTCOME_SYMBOLS.contains(&c) {
+            spaced.extend([' ', c, ' ']);
+        } else {
+            spaced.push(' ');
+        }
+    }
     spaced.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -302,14 +316,15 @@ fn judgement_wire(j: Judgement) -> &'static str {
     }
 }
 
-/// The values of the reviewer's appraisal, in the given version, for the
+/// The values of the reviewer's appraisal, in version `version`, for the
 /// confirmed outcome `outcome`: a reader's override wins over the derived
-/// verdict. The appraisal itself is not read; a version is all it takes.
-pub fn appraisal_values(
-    _appraisal: &StoredAppraisal,
-    version: &StoredVersion,
-    outcome: usize,
-) -> Vec<AxisValue> {
+/// verdict.
+///
+/// # Errors
+///
+/// Why the outcome's stored ladder cannot be read (half stored, or steps
+/// that do not parse), as the Evidence tab says it (`stored_ladder`).
+pub fn appraisal_values(version: &StoredVersion, outcome: usize) -> Result<Vec<AxisValue>, String> {
     let judged = |d: Domain| -> Option<&'static str> {
         let want = (d != Domain::D1).then_some(outcome);
         version
@@ -324,19 +339,17 @@ pub fn appraisal_values(
     let overall = row
         .and_then(|o| effective(o.derived, o.override_))
         .map(judgement_wire);
-    let steps: Option<Vec<LadderStepView>> = row
-        .and_then(|o| o.ladder_steps_json.as_deref())
-        .and_then(|json| {
-            serde_json::from_str(json)
-                .map_err(|e| log::warn!("overview: a stored ladder did not parse: {e}"))
-                .ok()
-        });
-    trial_values(
+    let ladder = row
+        .map(|o| stored_ladder(version.id, o))
+        .transpose()
+        .map_err(|e| e.to_string())?
+        .flatten();
+    Ok(trial_values(
         ds,
         overall,
-        row.and_then(|o| o.ladder_level.as_deref()),
-        steps.as_deref(),
-    )
+        ladder.as_ref().map(|l| l.level.as_str()),
+        ladder.as_ref().map(|l| l.steps.as_slice()),
+    ))
 }
 
 /// The values of a PRISMA run, in [`prisma_axes`] order: per section the
@@ -377,17 +390,15 @@ pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::appraisal_rows::{
-        AppraisalState, ReaderDomain, ReaderOverall, StoredAppraisal, StoredVersion,
-    };
+    use crate::appraisal_rows::{ReaderDomain, ReaderOverall, StoredVersion};
     use crate::evidence_store::{RunStatus, StepStatus};
     use crate::evidence_view::{
         DomainView, EvidenceRunView, LadderStepView, LadderView, OutcomeView, QuotesView,
     };
     use crate::prisma_view::{KeyGapsView, PrismaItemView, PrismaRunView};
-    use crate::store::PaperId;
     use bmlib::quality::Domain;
 
+    /// No quotes.
     fn quotes() -> QuotesView {
         QuotesView {
             citations: vec![],
@@ -397,6 +408,7 @@ mod tests {
         }
     }
 
+    /// Domain step `name`, done with `judgement`, or pending without one.
     fn domain(name: &str, judgement: Option<&str>) -> DomainView {
         DomainView {
             domain: name.into(),
@@ -417,6 +429,7 @@ mod tests {
         }
     }
 
+    /// A ladder step for `reason` costing `levels`.
     fn step(reason: &str, levels: u8) -> LadderStepView {
         LadderStepView {
             reason: reason.into(),
@@ -427,6 +440,7 @@ mod tests {
         }
     }
 
+    /// A ladder ending at `level` through `steps`.
     fn ladder(level: &str, steps: Vec<LadderStepView>) -> LadderView {
         LadderView {
             start: "high".into(),
@@ -436,6 +450,7 @@ mod tests {
         }
     }
 
+    /// Outcome 0 with D2 to D5 `domains`, `overall` and `ladder`.
     fn outcome(
         domains: Vec<DomainView>,
         overall: Option<&str>,
@@ -458,6 +473,7 @@ mod tests {
         }
     }
 
+    /// A complete run of model `m` with D1 `study` and `outcomes`.
     fn run(study: Option<DomainView>, outcomes: Vec<OutcomeView>) -> EvidenceRunView {
         EvidenceRunView {
             id: 1,
@@ -480,6 +496,7 @@ mod tests {
         }
     }
 
+    /// Category `value` at radius `position`.
     fn cat(value: &str, position: f64) -> AxisValue {
         AxisValue::Category {
             value: value.into(),
@@ -487,6 +504,8 @@ mod tests {
         }
     }
 
+    /// Case, NFKC, punctuation and spacing do not matter; symbols that change
+    /// the meaning, and the timepoint, do.
     #[test]
     fn outcome_keys() {
         assert_eq!(
@@ -497,8 +516,21 @@ mod tests {
         assert_ne!(outcome_key("IL-6", None), outcome_key("IL-β", None));
         assert_eq!(outcome_key("x", None), outcome_key("x", Some("  ")));
         assert_ne!(outcome_key("x", None), outcome_key("x", Some("6 months")));
+        assert_ne!(
+            outcome_key("HbA1c <7%", None),
+            outcome_key("HbA1c ≥7%", None)
+        );
+        assert_ne!(
+            outcome_key("CD4+ count", None),
+            outcome_key("CD4− count", None)
+        );
+        assert_eq!(
+            outcome_key("HbA1c<7 %", None),
+            outcome_key("hba1c < 7%", None)
+        );
     }
 
+    /// Category *i* of *n* sits at (*i*+1)/*n*.
     #[test]
     fn positions() {
         assert_eq!(category_position(0, 3), 1.0 / 3.0);
@@ -506,6 +538,8 @@ mod tests {
         assert_eq!(category_position(0, 4), 0.25);
     }
 
+    /// The trial axes are D1..D5, overall, precision, certainty; the review
+    /// axes are the checklist's seven sections in order.
     #[test]
     fn axes_are_in_order() {
         let keys: Vec<_> = trial_axes().into_iter().map(|a| a.key).collect();
@@ -528,6 +562,7 @@ mod tests {
         assert_eq!(keys.len(), 7);
     }
 
+    /// A pending domain, and a missing overall or ladder, is a gap.
     #[test]
     fn pending_domains_are_gaps() {
         let r = run(
@@ -553,6 +588,8 @@ mod tests {
         assert_eq!(v[7], AxisValue::NotAssessed);
     }
 
+    /// Precision counts only the imprecision reasons' levels; a loss past the
+    /// scale keeps its value at the worst position.
     #[test]
     fn precision_counts_only_imprecision() {
         let mk = |steps| {
@@ -580,13 +617,55 @@ mod tests {
         assert_eq!(v[6], cat("0", 1.0));
     }
 
-    fn version(number: u32, derived: Option<&str>, over: Option<&str>) -> StoredVersion {
+    /// A judgement by name: `low`, `high`, anything else some concerns.
+    fn j(name: &str) -> bmlib::quality::Judgement {
         use bmlib::quality::Judgement as J;
-        let j = |s: &str| match s {
+        match name {
             "low" => J::Low,
             "high" => J::High,
             _ => J::SomeConcerns,
-        };
+        }
+    }
+
+    /// A reader's domain row: `domain` for `outcome` (`None`: D1), derived
+    /// `derived`, overridden `over`.
+    fn row(
+        domain: Domain,
+        outcome: Option<usize>,
+        derived: &str,
+        over: Option<&str>,
+    ) -> ReaderDomain {
+        ReaderDomain {
+            domain,
+            outcome,
+            derived: Some(j(derived)),
+            override_: over.map(j),
+            note: None,
+        }
+    }
+
+    /// Outcome `outcome`'s overall row, derived `derived`, its ladder stored
+    /// whole: level `low`, one `no_interval` step of one level.
+    fn overall(outcome: usize, derived: &str) -> ReaderOverall {
+        ReaderOverall {
+            outcome,
+            escalate: None,
+            derived: Some(j(derived)),
+            override_: None,
+            ladder_start: Some("high".into()),
+            ladder_level: Some("low".into()),
+            ladder_weight: Some(0.5),
+            ladder_error: None,
+            ladder_steps_json: Some(r#"[{"reason":"no_interval","judgement":null,"n":null,"threshold":null,"levels":1}]"#.into()),
+        }
+    }
+
+    /// Version `number` holding `domains` and `overalls`.
+    fn version(
+        number: u32,
+        domains: Vec<ReaderDomain>,
+        overalls: Vec<ReaderOverall>,
+    ) -> StoredVersion {
         StoredVersion {
             id: number as i64,
             number,
@@ -597,61 +676,88 @@ mod tests {
             frozen_at: None,
             closed_at: None,
             answers: vec![],
-            domains: vec![ReaderDomain {
-                domain: Domain::D2,
-                outcome: Some(0),
-                derived: derived.map(j),
-                override_: over.map(j),
-                note: None,
-            }],
-            overalls: vec![ReaderOverall {
-                outcome: 0,
-                escalate: None,
-                derived: Some(J::High),
-                override_: None,
-                ladder_start: None,
-                ladder_level: Some("low".into()),
-                ladder_weight: None,
-                ladder_error: None,
-                ladder_steps_json: Some(r#"[{"reason":"no_interval","judgement":null,"n":null,"threshold":null,"levels":1}]"#.into()),
-            }],
+            domains,
+            overalls,
         }
     }
 
+    /// An override wins over the derived verdict, in the version given; D1
+    /// with no row is a gap; the stored ladder gives precision and certainty.
     #[test]
     fn appraisal_uses_overrides_and_the_given_version() {
-        let v0 = version(0, Some("high"), None);
-        let v1 = version(1, Some("high"), Some("low"));
-        let a = appraisal(vec![v0.clone(), v1.clone()]);
-        assert_eq!(appraisal_values(&a, &v1, 0)[1], cat("low", 1.0));
-        assert_eq!(appraisal_values(&a, &v0, 0)[1], cat("high", 1.0 / 3.0));
-        let v = appraisal_values(&a, &v1, 0);
+        let mk = |over| {
+            version(
+                0,
+                vec![row(Domain::D2, Some(0), "high", over)],
+                vec![overall(0, "high")],
+            )
+        };
+        assert_eq!(
+            appraisal_values(&mk(Some("low")), 0).unwrap()[1],
+            cat("low", 1.0)
+        );
+        let v = appraisal_values(&mk(None), 0).unwrap();
+        assert_eq!(v[1], cat("high", 1.0 / 3.0));
         assert_eq!(v[0], AxisValue::NotAssessed);
         assert_eq!(v[5], cat("high", 1.0 / 3.0));
         assert_eq!(v[6], cat("-1", 2.0 / 3.0));
         assert_eq!(v[7], cat("low", 0.5));
     }
 
-    fn appraisal(versions: Vec<StoredVersion>) -> StoredAppraisal {
-        StoredAppraisal {
-            id: 1,
-            paper: PaperId("p".into()),
-            canonical_id: 1,
-            text: bmlib::fulltext::canonical::canonical_from_markdown("# T\n\nx\n"),
-            blind: false,
-            started_at: String::new(),
-            confirmed_at: None,
-            revealed_at: None,
-            saved_at: None,
-            set_aside_at: None,
-            design: None,
-            rct_layout: None,
-            state: AppraisalState::Saved,
-            outcomes: vec![],
-            versions,
-        }
+    /// D1 is shared by every outcome; D2 to D5 and the overall are the
+    /// outcome's own.
+    #[test]
+    fn appraisal_reads_each_outcomes_own_rows() {
+        let v = version(
+            0,
+            vec![
+                row(Domain::D1, None, "low", None),
+                row(Domain::D2, Some(0), "low", None),
+                row(Domain::D2, Some(1), "high", None),
+            ],
+            vec![overall(0, "low"), overall(1, "some_concerns")],
+        );
+        let second = appraisal_values(&v, 1).unwrap();
+        assert_eq!(second[0], cat("low", 1.0));
+        assert_eq!(second[1], cat("high", 1.0 / 3.0));
+        assert_eq!(second[5], cat("some_concerns", 2.0 / 3.0));
+        assert_eq!(appraisal_values(&v, 0).unwrap()[1], cat("low", 1.0));
     }
 
+    /// A stored ladder whose steps do not parse, or that is half stored, is
+    /// damage reported as the Evidence tab reports it, never a quiet gap.
+    #[test]
+    fn a_damaged_stored_ladder_is_an_error() {
+        let mut bad = overall(0, "low");
+        bad.ladder_steps_json = Some("not json".into());
+        let e = appraisal_values(&version(3, vec![], vec![bad]), 0).unwrap_err();
+        assert!(
+            e.contains("appraisal version 3") && e.contains("not readable"),
+            "{e}"
+        );
+        let mut half = overall(0, "low");
+        half.ladder_weight = None;
+        let e = appraisal_values(&version(3, vec![], vec![half]), 0).unwrap_err();
+        assert!(e.contains("half stored"), "{e}");
+    }
+
+    /// A value the scale does not know is a gap, never a point: an unknown
+    /// domain judgement, and a section holding an unknown PRISMA judgement.
+    #[test]
+    fn values_off_the_scale_are_gaps() {
+        let r = run(
+            Some(domain("D1", Some("unclear"))),
+            vec![outcome(vec![], None, None)],
+        );
+        assert_eq!(run_values(&r, &r.outcomes[0])[0], AxisValue::NotAssessed);
+        let p = prisma_run(vec![
+            item("title", Some("reported")),
+            item("title", Some("maybe")),
+        ]);
+        assert_eq!(prisma_values(&p)[0], AxisValue::NotAssessed);
+    }
+
+    /// A complete PRISMA run of model `m` holding `items`.
     fn prisma_run(items: Vec<PrismaItemView>) -> PrismaRunView {
         PrismaRunView {
             id: 1,
@@ -678,6 +784,7 @@ mod tests {
         }
     }
 
+    /// An item of `section` judged `j`, or not assessed.
     fn item(section: &str, j: Option<&str>) -> PrismaItemView {
         PrismaItemView {
             id: String::new(),
@@ -699,6 +806,8 @@ mod tests {
         }
     }
 
+    /// A section's share counts reported 1 and partly ½ over the applicable
+    /// items; an unanswered item, or no applicable one, makes it a gap.
     #[test]
     fn prisma_shares() {
         let mut items: Vec<_> = [

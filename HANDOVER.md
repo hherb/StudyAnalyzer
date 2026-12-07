@@ -65,8 +65,10 @@ while building* / *As built*.
   blinding setting (migration 20; Settings → *Reviewers*), honoured by the
   Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
   command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
-  in `docs/DECISIONS.md`, *Overview*. Tests at head: core 857 passed and 1
-  ignored, src-tauri 114, vitest 330.
+  in `docs/DECISIONS.md`, *Overview*. Final review fixed in the PR (see the
+  plan's *Changed while building*); deferred: #186 (an off-scale stored
+  value shows as *Not assessed*), #187 (smaller test gaps). Tests at head:
+  core 868 passed and 1 ignored, src-tauri 114, vitest 333.
 
 ## Calls later work builds on
 
@@ -119,6 +121,8 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] blinding off in Settings: Evidence opens on the runs, no choice;
   - [ ] a run with other outcomes: the note; a review with a PRISMA run: the
     section radar; an axis click opens that run in its tab;
+  - [ ] a run stopped before its outcomes: the radar is titled *Evidence
+    weight: no outcome assessed yet* and the note names the model;
   - [ ] never seen yet: axis label placement, the 6 shared rings on trial
     radars (3 categories on some axes, 4 on certainty), phone width, dark
     mode.

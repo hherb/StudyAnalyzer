@@ -573,27 +573,36 @@ in flight and what is owed stays in `HANDOVER.md`.
   decides whether a paper never shown to them opens on the choice; every
   showing is recorded either way. An open appraisal not yet saved withholds
   every Evidence run whatever the setting. That is stricter than "not yet
-  revealed": it holds after `reveal_now` too, until the appraisal is saved.
+  revealed": it holds after `reveal_now` too, until the appraisal is saved
+  or set aside. A damaged newest appraisal withholds too, until set aside,
+  and the tab says it cannot be read.
 - **The reference** is the reviewer's own saved, not set-aside appraisal, in
   its latest revision (the maintainer's call, 2026-12-07); never another
   reviewer's. A run paired with another reviewer's appraisal is never drawn.
   A damaged reference is a note (*Your appraisal cannot be read, so it is
-  not drawn: ‹error›*) and the rest draws.
-- **Outcome matching is strict**: NFKC, lower case, punctuation removed,
-  whitespace collapsed; name and timepoint equal (two absent timepoints are
-  equal). A run whose outcomes differ gets a note naming them, never a
-  fuzzy match.
+  not drawn: ‹error›*) and the rest draws. A stored ladder counts as
+  damaged by the Evidence tab's rule (`stored_ladder`: whole or not at
+  all), never as a quiet gap on precision.
+- **Outcome matching is strict**: NFKC, lower case, `< > ≤ ≥ = + − ± %`
+  kept as words of their own (so *HbA1c <7%* is not *HbA1c ≥7%*), every
+  other non-alphanumeric character a space, whitespace collapsed; name and
+  timepoint equal (two absent timepoints are equal). A run whose outcomes
+  differ gets a note naming them, never a fuzzy match.
 - **Every drawn run holding a RoB 2 result is marked shown**, not only when
   the reference needs it: whatever the tab shows of a run is recorded. A
   model listed as hidden draws no older run and gets no note from one. The
   run list is read again when this open's marks are the paper's first, so
-  no model vanishes for one open.
-- **Colours** are unique within a view, up to the palette's
-  size: each model's hashed slot, then probing to the next free one, models
-  taken in name order. Stable for the same set of models; a model's colour can differ between papers whose
-  model sets differ. The reference is the text colour.
-- **An axis click** opens the owning tab on that run; on the Evidence tab it
-  switches to the machine side only for a run already recorded as shown.
+  no model vanishes for one open. A model whose newest run has nothing to
+  draw yet (stopped, failed or running before any outcome or item) gets a
+  note; its older runs are not drawn instead.
+- **Colours** are unique within a view, up to the palette's size: each
+  model's hashed slot, then probing to the next free one, models taken in
+  name order. Stable for the same set of models; a model's colour can
+  differ between papers whose model sets differ. The reference is the text
+  colour.
+- **An axis click** opens the owning tab, on the run when one model's run
+  is the radar's only shape; on the Evidence tab it switches to the machine
+  side only for a run already recorded as shown.
 
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 

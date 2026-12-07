@@ -7164,6 +7164,13 @@
         "model": "m"
       },
       {
+        "kind": "nothing_assessed",
+        "model": "m",
+        "tab": {
+          "kind": "evidence"
+        }
+      },
+      {
         "error": "bad row",
         "kind": "unreadable",
         "model": "m",

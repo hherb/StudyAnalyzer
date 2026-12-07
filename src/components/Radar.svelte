@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * One Overview radar in plain SVG (design 2026-12-07, §4): the rings, a spoke
-   * per axis, and a shape per model in its colour, filled faintly, over the
-   * reviewer's own appraisal drawn bold in the text colour with no fill. An
+   * per axis, and a shape per model in its colour, filled faintly, under the
+   * reviewer's own appraisal, drawn bold on top in the text colour with no fill. An
    * axis nothing assessed has no point: the shape breaks there, with a dashed
    * span across the gap (`shapeSegments`), and a shape with a gap has no fill,
    * which would shade the axes it never assessed. The drawing is one image to a
@@ -10,7 +10,7 @@
    * buttons laid over the drawing, so they can be clicked and reached by
    * keyboard. The SVG scales to its pane's width.
    * `radar`: the radar to draw.
-   * `colourOf(model)`: a model's colour (`modelColour`).
+   * `colourOf(model)`: a model's colour (`modelColours`, unique within the view).
    * `onaxis(key)`: an axis label was clicked.
    */
   import type { AxisSpec, AxisValue, OverviewRadar } from "../lib/api";

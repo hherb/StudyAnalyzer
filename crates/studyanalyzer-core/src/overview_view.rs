@@ -54,6 +54,15 @@ pub enum OverviewNote {
         /// The `provider:model` that ran it.
         model: String,
     },
+    /// The model's newest run assessed nothing that can be drawn yet (it
+    /// stopped, failed or is still running before any outcome or item), so
+    /// it draws no shape, and its older runs are not drawn instead.
+    NothingAssessed {
+        /// The `provider:model` that ran it.
+        model: String,
+        /// The tab the run belongs to.
+        tab: RadarTab,
+    },
     /// The model's newest run cannot be read (damaged data); it stays stored.
     Unreadable {
         /// The `provider:model` that ran it.
@@ -63,8 +72,9 @@ pub enum OverviewNote {
         /// Why it cannot be read.
         error: String,
     },
-    /// The reviewer's saved appraisal cannot be read (damaged data), so no
-    /// reference is drawn; it stays stored.
+    /// The reviewer's appraisal cannot be read (damaged data), so no
+    /// reference is drawn; it stays stored. When the view is `withheld`, it
+    /// is their newest appraisal, which withholds the runs until set aside.
     ReferenceUnreadable {
         /// Why it cannot be read.
         error: String,
@@ -100,15 +110,16 @@ pub struct OverviewView {
 /// nothing of the paper shown yet, the judged runs are sent as their models
 /// alone (`hidden`), and those models draw no older run. When this open's
 /// marks are the paper's first, the list is read again and drawn whole. The
-/// reference is the reviewer's own saved appraisal not set aside, in its
-/// latest version.
+/// reference is the reviewer's newest appraisal, when saved and not set
+/// aside, in its latest version.
 ///
 /// # Errors
 ///
 /// [`StoreError::NotFound`] when the paper has no canonical text; any other
 /// store failure as [`StoreError`]. A damaged run is a note
-/// ([`OverviewNote::Unreadable`]), and so is a damaged saved appraisal
-/// ([`OverviewNote::ReferenceUnreadable`]), drawn with no reference.
+/// ([`OverviewNote::Unreadable`]), and so is a damaged newest appraisal or
+/// stored ladder ([`OverviewNote::ReferenceUnreadable`]), drawn with no
+/// reference.
 pub fn overview_view(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -154,6 +165,12 @@ fn read_view(
                 |n| !matches!(n, OverviewNote::Unreadable { model, .. } if hidden.contains(model)),
             );
         }
+    }
+    if let Some(d) = &opening.1 {
+        // Damaged and not set aside: it withholds the runs, and says why.
+        notes.push(OverviewNote::ReferenceUnreadable {
+            error: d.error.clone(),
+        });
     }
     let reference = match &opening.0 {
         // One set aside was discarded by the reader: no reference.
@@ -267,8 +284,9 @@ fn warn_duplicate_keys(whose: &str, keys: &[OutcomeKey]) {
 /// The trial radars, one per outcome of the reference (the reviewer's saved
 /// appraisal, or else the newest drawn run with assessed outcomes): the
 /// reference's shape first, then each drawn assessed run's on the outcome it
-/// matches (§4.3). A run's unmatched outcomes, and a run that judged the
-/// design not covered or found no primary outcome, are notes. Drawn runs
+/// matches (§4.3). A run's unmatched outcomes, a run that judged the design
+/// not covered or found no primary outcome, a run with no outcome assessed
+/// yet, and a reference outcome whose stored ladder is damaged, are notes. Drawn runs
 /// with no assessed outcome and no reference give one radar with no outcome
 /// and no shape; no drawn run and no reference give none. Two outcomes of one
 /// key are logged (`warn_duplicate_keys`); taken from a run, they make one
@@ -287,7 +305,11 @@ fn trial_radars(
             Some(RunKind::NoPrimaryOutcome) => notes.push(OverviewNote::NoPrimaryOutcome {
                 model: r.model.clone(),
             }),
-            Some(RunKind::Assessed) | None => {}
+            Some(RunKind::Assessed) if !r.outcomes.is_empty() => {}
+            Some(RunKind::Assessed) | None => notes.push(OverviewNote::NothingAssessed {
+                model: r.model.clone(),
+                tab: RadarTab::Evidence,
+            }),
         }
     }
     let assessed: Vec<&EvidenceRunView> = drawn
@@ -340,10 +362,16 @@ fn trial_radars(
         }
         let mut shapes = Vec::new();
         if let Some((a, v)) = reference.and_then(|a| a.versions.last().map(|v| (a, v))) {
-            shapes.push(OverviewShape {
-                source: ShapeSource::Reference,
-                values: appraisal_values(a, v, a.outcomes[i].position),
-            });
+            match appraisal_values(v, a.outcomes[i].position) {
+                Ok(values) => shapes.push(OverviewShape {
+                    source: ShapeSource::Reference,
+                    values,
+                }),
+                Err(error) => {
+                    log::error!("appraisal {}: {error}", a.id);
+                    notes.push(OverviewNote::ReferenceUnreadable { error });
+                }
+            }
         }
         for r in &assessed {
             if let Some(o) = r.outcomes.iter().find(|o| key_of(o) == keys[i]) {
@@ -384,8 +412,9 @@ fn trial_radars(
 
 /// The review radar, when any model's newest PRISMA run on canonical text
 /// `canonical_id` applies the checklist (forced, or its check passed): one
-/// shape per such run with any item judged. A check that said not suitable,
-/// on a run not forced, is a note; a damaged run is logged and noted.
+/// shape per such run with any item judged, and a note for one with none. A
+/// check that said not suitable, on a run not forced, is a note; a damaged
+/// run is logged and noted.
 fn prisma_radar(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -421,7 +450,12 @@ fn prisma_radar(
             continue;
         }
         applies = true;
-        if view.items.iter().any(|i| i.judgement.is_some()) {
+        if view.items.iter().all(|i| i.judgement.is_none()) {
+            notes.push(OverviewNote::NothingAssessed {
+                model: view.model,
+                tab: RadarTab::Prisma,
+            });
+        } else {
             shapes.push(OverviewShape {
                 values: prisma_values(&view),
                 source: ShapeSource::Run {
@@ -830,6 +864,165 @@ mod tests {
         assert_eq!(marked(&mut c, who), [paired, other]);
     }
 
+    /// A blind reviewer who revealed comes back to the tab without a reveal:
+    /// every model still draws, including one judged since, and that one is
+    /// marked on the reopen.
+    #[test]
+    fn reopening_after_a_reveal_stays_revealed() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let a = judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        overview(&mut c, &p, who, true);
+        let b = judged(&mut c, &p, cid, "m2", &["Mortality"]);
+        let v = overview(&mut c, &p, who, false);
+        assert!(v.blind && v.hidden.is_empty());
+        let mut drawn = run_shapes(&v);
+        drawn.sort();
+        assert_eq!(drawn, [(a, "m1".into()), (b, "m2".into())]);
+        assert_eq!(marked(&mut c, who), [a, b]);
+    }
+
+    /// A run whose outcomes are chosen but no domain judged is drawn, as
+    /// incomplete, and not marked shown: a blind reviewer keeps the choice.
+    #[test]
+    fn a_run_with_no_rob2_result_is_drawn_unmarked() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let run = create_run(&mut c, &p, cid, "m1", None).unwrap();
+        let d = pending_steps(&mut c, run).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &d);
+        let step = pending_steps(&mut c, run).unwrap().remove(0);
+        let chosen = outcomes(&mut c, &p, cid, 1);
+        save_outcomes(&mut c, step.id, &chosen).unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert!(v.hidden.is_empty(), "{v:?}");
+        let complete: Vec<bool> = v
+            .radars
+            .iter()
+            .flat_map(|r| &r.shapes)
+            .filter_map(|s| match s.source {
+                ShapeSource::Run { complete, .. } => Some(complete),
+                ShapeSource::Reference => None,
+            })
+            .collect();
+        assert_eq!(complete, [false]);
+        assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
+    }
+
+    /// A model whose newest run has done nothing yet is a note, not a model
+    /// gone without a word.
+    #[test]
+    fn a_run_with_nothing_assessed_is_a_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        create_run(&mut c, &p, cid, "m1", None).unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(
+            v.notes,
+            [OverviewNote::NothingAssessed {
+                model: "m1".into(),
+                tab: RadarTab::Evidence,
+            }]
+        );
+    }
+
+    /// A newest appraisal that cannot be read withholds the runs and says
+    /// why: the view is withheld and carries the damage as a note.
+    #[test]
+    fn a_damaged_open_appraisal_withholds_and_says_so() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let aid = start_appraisal(&mut c, &p, who).unwrap();
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET design = 'no_such_design' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let v = overview(&mut c, &p, who, true);
+        assert!(v.withheld);
+        assert!(run_shapes(&v).is_empty());
+        assert!(
+            matches!(&v.notes[..], [OverviewNote::ReferenceUnreadable { error }]
+                if error.contains(&format!("appraisal {aid}"))),
+            "{:?}",
+            v.notes
+        );
+        assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
+    }
+
+    /// A saved reference whose stored ladder is damaged draws no reference
+    /// shape for that outcome and is a note, as the Evidence tab calls it.
+    #[test]
+    fn a_damaged_reference_ladder_is_a_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, _, aid, _) = proposed(&mut c);
+        confirm(&mut c, aid, &input(2)).unwrap();
+        answer_low(&mut c, aid, 2);
+        save(&mut c, aid).unwrap();
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisal_overalls SET ladder_steps_json = 'not json'
+             WHERE outcome = 1 AND version_id IN
+               (SELECT id FROM evidence_appraisal_versions WHERE appraisal_id = ?)",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.radars[0].shapes[0].source, ShapeSource::Reference);
+        assert!(v.radars[1]
+            .shapes
+            .iter()
+            .all(|s| s.source != ShapeSource::Reference));
+        assert!(
+            matches!(&v.notes[..], [OverviewNote::ReferenceUnreadable { error }]
+                if error.contains("outcome 1's ladder")),
+            "{:?}",
+            v.notes
+        );
+    }
+
+    /// A hidden model's older damaged run, listed because it is unjudged,
+    /// gives no note: it would contradict the verdict hidden.
+    #[test]
+    fn a_hidden_models_older_damage_is_no_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let bad = create_run(&mut c, &p, cid, "m1", None).unwrap();
+        execute(
+            &mut c,
+            "UPDATE evidence_runs SET kind = 'assessed' WHERE id = ?",
+            &[Value::from(bad)],
+        )
+        .unwrap();
+        judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.hidden, ["m1"]);
+        assert!(v.notes.is_empty(), "{:?}", v.notes);
+    }
+
+    /// A run judged on an earlier text is not the paper's verdict on the
+    /// latest one: nothing is hidden, and a reveal marks nothing.
+    #[test]
+    fn a_judged_run_on_an_earlier_text_is_neither_hidden_nor_marked() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, old) = paper_with_text(&mut c);
+        judged(&mut c, &p, old, "m1", &["Mortality"]);
+        add_text(&mut c, &p, "# T\n\nPara one.\n\nPara two.\n\nPara three.\n");
+        assert!(overview(&mut c, &p, who, false).hidden.is_empty());
+        let v = overview(&mut c, &p, who, true);
+        assert!(run_shapes(&v).is_empty());
+        assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
+    }
+
     /// A check that passed (`true`) or said not suitable.
     fn check(is_suitable: bool) -> PrismaCheck {
         PrismaCheck {
@@ -894,5 +1087,39 @@ mod tests {
         assert!(matches!(&review.shapes[0].source,
             ShapeSource::Run { run_id, model, .. } if *run_id == forced && model == "p1"));
         assert_eq!(v.notes, [OverviewNote::NotSuitable { model: "p2".into() }]);
+    }
+
+    /// A PRISMA run whose check passed but that judged no item yet makes the
+    /// review radar with no shape, and a note; a damaged one is a note.
+    #[test]
+    fn prisma_nothing_judged_and_damaged() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let plan = [PartPlan {
+            item_ids: vec!["1"],
+        }];
+        prisma_create_run(&mut c, &p, cid, "p1", Some(&check(true)), false, &plan).unwrap();
+        let bad = prisma_create_run(&mut c, &p, cid, "p2", None, true, &plan).unwrap();
+        execute(
+            &mut c,
+            "UPDATE prisma_runs SET suitability_json = '{' WHERE id = ?",
+            &[Value::from(bad)],
+        )
+        .unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.radars.len(), 1);
+        assert_eq!(v.radars[0].tab, RadarTab::Prisma);
+        assert!(v.radars[0].shapes.is_empty());
+        assert!(v.notes.contains(&OverviewNote::NothingAssessed {
+            model: "p1".into(),
+            tab: RadarTab::Prisma,
+        }));
+        assert!(
+            v.notes.iter().any(|n| matches!(n,
+                OverviewNote::Unreadable { model, tab: RadarTab::Prisma, .. } if model == "p2")),
+            "{:?}",
+            v.notes
+        );
     }
 }

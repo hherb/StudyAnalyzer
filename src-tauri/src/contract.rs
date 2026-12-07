@@ -1476,6 +1476,10 @@ fn overview_fixture() -> OverviewView {
                 outcomes: vec![outcome],
             },
             OverviewNote::NotSuitable { model: model("m") },
+            OverviewNote::NothingAssessed {
+                model: model("m"),
+                tab: RadarTab::Evidence,
+            },
             OverviewNote::Unreadable {
                 model: model("m"),
                 tab: RadarTab::Prisma,
