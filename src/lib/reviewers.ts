@@ -28,6 +28,9 @@ export const REVIEWER_LABELS = {
   expertise: "Expertise",
   cancel: "Cancel",
   heading: "Reviewers",
+  blind: "Blind me to the machine's verdicts",
+  blindHelp:
+    "Off: the Evidence and Overview tabs show the machine's verdicts at once, and an appraisal you start after is marked not blind.",
 } as const;
 
 /** The words of the export under Settings' reviewers (design 2026-12-04, §5 and §7). */

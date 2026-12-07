@@ -762,6 +762,8 @@ export interface Reviewer {
   consent_outdated: boolean;
   /** Whether their name may be written into an exported file. */
   name_in_export: boolean;
+  /** Whether they are blind to the machine's verdicts. */
+  blind: boolean;
 }
 /** What an export of appraisals came to; it never names the file. */
 export type ExportOutcome =
@@ -1377,6 +1379,9 @@ export const chooseReviewer = (reviewerId: number) => invoke<ReviewersView>("cho
 /** Renames a stored reviewer and sets their declared expertise. */
 export const updateReviewer = (reviewerId: number, name: string, expertise: string) =>
   invoke<ReviewersView>("update_reviewer", { reviewerId, name, expertise });
+/** Turns a reviewer's blinding to the machine's verdicts on or off. */
+export const setReviewerBlinding = (reviewerId: number, blind: boolean) =>
+  invoke<ReviewersView>("set_reviewer_blinding", { reviewerId, blind });
 /** The reviewer appraising now agrees to the consent text; `nameIncluded` is their tick that their name may be in the file. */
 export const giveConsent = (nameIncluded: boolean) => invoke<ReviewersView>("give_consent", { nameIncluded });
 /** The reviewer appraising now withdraws their consent: nothing more is exported until they agree again. */

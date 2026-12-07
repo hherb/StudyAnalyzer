@@ -19,7 +19,7 @@ const person = (id: number, name: string): Reviewer => ({
   created_at: "t",
   consented_at: null,
   consent_outdated: false,
-  name_in_export: false,
+  name_in_export: false, blind: true,
 });
 
 /** A view of `reviewers` with `current` appraising. */
@@ -111,7 +111,7 @@ describe("renameWithdrewConsent", () => {
     expect(renameWithdrewConsent(named, viewOf([person(1, "Anne")], 1))).toBe(true);
     // An expertise change keeps the consent; one without the name was never withdrawn.
     expect(renameWithdrewConsent(named, viewOf([named], 1))).toBe(false);
-    const unnamed = { ...named, name_in_export: false };
+    const unnamed = { ...named, name_in_export: false, blind: true };
     expect(renameWithdrewConsent(unnamed, viewOf([person(1, "Anne")], 1))).toBe(false);
     expect(renameWithdrewConsent(named, viewOf([], null))).toBe(false);
   });

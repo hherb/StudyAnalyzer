@@ -4178,6 +4178,10 @@
     "set_model": {
       "model": "string"
     },
+    "set_reviewer_blinding": {
+      "blind": "boolean",
+      "reviewerId": "number"
+    },
     "start_appraisal": {
       "paperId": "string"
     },
@@ -10257,6 +10261,7 @@
     "set_context_tokens": "void",
     "set_keep_mismatched": "void",
     "set_model": "void",
+    "set_reviewer_blinding": "ReviewersView",
     "start_appraisal": "AppraisalView",
     "stop_answer": "boolean",
     "stop_evidence": "boolean",
@@ -10271,6 +10276,7 @@
     "current": 2,
     "reviewers": [
       {
+        "blind": true,
         "consent_outdated": true,
         "consented_at": null,
         "created_at": "2026-12-05 09:00:00",
@@ -10280,6 +10286,7 @@
         "name_in_export": false
       },
       {
+        "blind": true,
         "consent_outdated": false,
         "consented_at": "2026-12-06 10:00:00",
         "created_at": "2026-12-05 09:00:00",

@@ -181,6 +181,31 @@ pub async fn update_reviewer<R: Runtime>(
     .await
 }
 
+/// Sets whether reviewer `reviewer_id` is blind to the machine's verdicts.
+fn set_reviewer_blinding_with(
+    s: &AppState,
+    reviewer_id: i64,
+    blind: bool,
+) -> Result<ReviewersView, CommandError> {
+    let mut db = s.connect()?;
+    let reviewer_id = stored_id(&mut db, reviewer_id)?;
+    core::set_blinding(&mut db, reviewer_id, blind)?;
+    stored(s, &mut db)
+}
+
+/// Turns reviewer `reviewer_id`'s blinding to the machine's verdicts on or off.
+#[tauri::command]
+pub async fn set_reviewer_blinding<R: Runtime>(
+    app: AppHandle<R>,
+    reviewer_id: i64,
+    blind: bool,
+) -> Result<ReviewersView, CommandError> {
+    blocking(app, move |s| {
+        set_reviewer_blinding_with(s, reviewer_id, blind)
+    })
+    .await
+}
+
 /// Records that the reviewer appraising now agrees to the consent text, and
 /// whether their name may be in an exported file.
 fn give_consent_with(s: &AppState, name_included: bool) -> Result<ReviewersView, CommandError> {
@@ -511,6 +536,20 @@ mod tests {
         );
         let v = add_reviewer_with(&s, "Cy", "trainee", false).unwrap();
         assert_eq!((v.current, v.reviewers.len()), (Some(ada), 3));
+    }
+
+    /// The blinding setting is returned in the view; a reviewer not stored is
+    /// the user's input.
+    #[test]
+    fn blinding_is_returned_in_the_view() {
+        let (s, _) = temp_state();
+        let v = add_reviewer_with(&s, "Ada", "trainee", false).unwrap();
+        let ada = v.reviewers[0].id;
+        assert!(v.reviewers[0].blind);
+        let v = set_reviewer_blinding_with(&s, ada.get(), false).unwrap();
+        assert!(!v.reviewers[0].blind);
+        let e = set_reviewer_blinding_with(&s, not_stored(), false).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
     }
 
     /// A blank name and a reviewer that is not stored are the user's input.

@@ -142,6 +142,16 @@
           <button type="button" disabled={busy || calling || !changed(r)} onclick={() => save(r)}>
             {REVIEWER_LABELS.save}
           </button>
+          <label class="blind">
+            <input
+              type="checkbox"
+              checked={r.blind}
+              disabled={busy || calling}
+              onchange={(e) => run("set reviewer blinding", () => api.setReviewerBlinding(r.id, e.currentTarget.checked))}
+            />
+            {REVIEWER_LABELS.blind}
+          </label>
+          <p class="muted blind-help">{REVIEWER_LABELS.blindHelp}</p>
         {:else}
           <span class="name">{r.name}</span>
           <span class="muted">{expertiseLabel(r.expertise)}</span>

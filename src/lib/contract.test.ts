@@ -665,6 +665,7 @@ describe("the Rust↔TS contract", () => {
       api.addReviewer("Ada", "trainee", true),
       api.chooseReviewer(1),
       api.updateReviewer(1, "Ada", "trainee"),
+      api.setReviewerBlinding(1, false),
       api.giveConsent(true),
       api.withdrawConsent(),
       api.exportAppraisals(false),

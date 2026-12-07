@@ -225,6 +225,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         reviewer_commands::choose_reviewer,
         reviewer_commands::update_reviewer,
         reviewer_commands::give_consent,
+        reviewer_commands::set_reviewer_blinding,
         reviewer_commands::withdraw_consent,
         reviewer_commands::export_appraisals,
         appraisal_commands::appraisal,

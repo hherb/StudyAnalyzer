@@ -70,6 +70,9 @@ pub struct Reviewer {
     pub consent_outdated: bool,
     /// Whether their name may be written into an exported file.
     pub name_in_export: bool,
+    /// Whether they are blind to the machine's verdicts (Overview design
+    /// 2026-12-07, §5); on until they turn it off.
+    pub blind: bool,
 }
 
 /// The reviewers, who is current, and whether to ask who is appraising.
@@ -87,7 +90,7 @@ pub struct ReviewersView {
 
 /// The columns [`reviewer_of`] reads.
 const REVIEWER_COLUMNS: &str =
-    "id, uuid, name, expertise, created_at, consented_at, consent_version, name_in_export";
+    "id, uuid, name, expertise, created_at, consented_at, consent_version, name_in_export, blind";
 
 /// Logs the first consent to an earlier text read this launch.
 static OUTDATED_LOGGED: Once = Once::new();
@@ -116,6 +119,15 @@ fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
         });
     }
     let consent_outdated = outdated.is_some();
+    let blind = match r.get_i64("blind")? {
+        0 => false,
+        1 => true,
+        other => {
+            return Err(StoreError::Corrupt(format!(
+                "reviewer blind is not 0 or 1: {other}"
+            )))
+        }
+    };
     Ok(Reviewer {
         id: ReviewerId(r.get_i64("id")?),
         uuid: r.get_str("uuid")?.to_string(),
@@ -126,6 +138,7 @@ fn reviewer_of(r: &Row) -> Result<Reviewer, StoreError> {
         name_in_export: consented_at.is_some() && r.get_i64("name_in_export")? != 0,
         consented_at,
         consent_outdated,
+        blind,
     })
 }
 
@@ -268,6 +281,22 @@ pub fn update_reviewer(
         log::info!("reviewer {id} updated");
         Ok(())
     })
+}
+
+/// Sets whether reviewer `id` is blind to the machine's verdicts. No such
+/// reviewer is [`StoreError::NotFound`].
+pub fn set_blinding(db: &mut dyn Db, id: ReviewerId, blind: bool) -> Result<(), StoreError> {
+    exists(db, id)?;
+    execute(
+        db,
+        "UPDATE reviewers SET blind = ? WHERE id = ?",
+        &[Value::from(blind), Value::from(id)],
+    )?;
+    log::info!(
+        "reviewer {id}: blinding {}",
+        if blind { "on" } else { "off" }
+    );
+    Ok(())
 }
 
 /// The id of stored reviewer `raw`, a number the webview sent; no such
@@ -457,6 +486,37 @@ pub(crate) mod tests {
         assert_eq!(all[0].uuid.len(), 36);
         assert_eq!(all[0].uuid, all[0].uuid.to_lowercase());
         assert_ne!(all[0].uuid, all[1].uuid);
+    }
+
+    /// A new reviewer is blind.
+    #[test]
+    fn a_new_reviewer_is_blind() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        assert!(reviewer(&mut c, a).unwrap().blind);
+    }
+
+    /// Blinding is kept per reviewer and can be turned back on.
+    #[test]
+    fn set_blinding_is_kept_per_reviewer() {
+        let mut c = open_memory_store().unwrap();
+        let a = add_reviewer(&mut c, "Ada", "trainee").unwrap();
+        let b = add_reviewer(&mut c, "Ben", "specialist").unwrap();
+        set_blinding(&mut c, a, false).unwrap();
+        assert!(!reviewer(&mut c, a).unwrap().blind);
+        assert!(reviewer(&mut c, b).unwrap().blind);
+        set_blinding(&mut c, a, true).unwrap();
+        assert!(reviewer(&mut c, a).unwrap().blind);
+    }
+
+    /// No such reviewer is `NotFound`.
+    #[test]
+    fn set_blinding_of_no_reviewer_is_not_found() {
+        let mut c = open_memory_store().unwrap();
+        assert!(matches!(
+            set_blinding(&mut c, ReviewerId(999), false),
+            Err(StoreError::NotFound(_))
+        ));
     }
 
     /// A reviewer has not consented until they do; giving it again changes

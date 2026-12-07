@@ -322,6 +322,12 @@ const SCHEMA_V18: [&str; 8] = [
     "ALTER TABLE evidence_runs DROP COLUMN first_shown_at",
 ];
 
+/// The DDL of migration 20: whether a reviewer is blind to the machine's
+/// verdicts (Overview design 2026-12-07, §5). Existing reviewers stay blind,
+/// which is what every reviewer was before the setting existed.
+const SCHEMA_V20: [&str; 1] =
+    ["ALTER TABLE reviewers ADD COLUMN blind INTEGER NOT NULL DEFAULT 1 CHECK (blind IN (0, 1))"];
+
 /// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
 /// each get a `uuid`, the name they keep in every exported file (design
 /// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
@@ -458,6 +464,9 @@ pub fn migrations() -> Vec<Migration> {
             "a UUID on appraisals and runs, and the exports",
             migrate_v19,
         ),
+        Migration::new(20, "a reviewer's blinding setting", |db| {
+            run_all(db, &SCHEMA_V20)
+        }),
     ]
 }
 
@@ -479,7 +488,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
         );
     }
 }

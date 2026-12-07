@@ -185,6 +185,7 @@ fn commands() -> Value {
         "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
         "choose_reviewer": {"reviewerId": "number"},
         "update_reviewer": {"reviewerId": "number", "name": "string", "expertise": "string"},
+        "set_reviewer_blinding": {"reviewerId": "number", "blind": "boolean"},
         "give_consent": {"nameIncluded": "boolean"},
         "withdraw_consent": {},
         "export_appraisals": {"full": "boolean"},
