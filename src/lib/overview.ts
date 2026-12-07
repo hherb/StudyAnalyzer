@@ -1,0 +1,165 @@
+// What the Overview tab draws (design 2026-12-07, §4): the radar's geometry, its values and
+// notes in words, and each model's colour. Pure: the tab and `Radar.svelte` only lay these out.
+import type { AxisSpec, AxisValue, OverviewNote, OverviewRadar, RadarOutcome } from "./api";
+import { DOMAIN_LABELS, JUDGEMENT_LABELS, LEVEL_LABELS, designLine, labelOf } from "./evidence";
+import { NOT_ASSESSED_LABEL, SECTION_HEADINGS } from "./prisma";
+
+/** A point in the radar's drawing, the centre at (0, 0) and y pointing down as in SVG. */
+export type Point = { x: number; y: number };
+
+/** How many rings a share axis has: 25 % steps (§4.2). */
+export const SHARE_RINGS = 4;
+
+/**
+ * The models' colours, one picked per model name (`modelColour`). Each is a CSS
+ * variable set in app.css for the light and the dark background, with its light
+ * value as the fallback. Checked with the dataviz skill's validator against style
+ * A's backgrounds (#fbfaf6, #1b1d22): blue, orange, aqua, red, violet, magenta,
+ * green, in an order that passes its adjacent-pair colour-blindness checks in
+ * both modes. Yellow is left out: it is the citation highlights' colour.
+ */
+export const MODEL_PALETTE: readonly string[] = [
+  "var(--model-1, #257de0)",
+  "var(--model-2, #f47230)",
+  "var(--model-3, #00b894)",
+  "var(--model-4, #ec4647)",
+  "var(--model-5, #6a4ce2)",
+  "var(--model-6, #ee7fac)",
+  "var(--model-7, #008a17)",
+];
+
+/** The words of the trial axes that are not RoB 2 domains. */
+const AXIS_LABELS: Record<string, string> = {
+  overall: "Risk of bias",
+  precision: "Precision",
+  certainty: "Certainty",
+};
+
+/** The precision axis's key: its categories are levels lost, `"0"` to `"-n"`. */
+const PRECISION_KEY = "precision";
+/** The certainty axis's key: its categories are the ladder's levels. */
+const CERTAINTY_KEY = "certainty";
+/** The PRISMA radar's title. */
+const PRISMA_TITLE = "PRISMA 2020";
+/** Percent in a whole: a share of 1 is 100 %. */
+const PERCENT = 100;
+/** FNV-1a's 32-bit offset basis and prime, for `modelColour`'s hash. */
+const FNV_OFFSET = 0x811c9dc5;
+const FNV_PRIME = 0x01000193;
+
+/** The angle of axis `index` of `count`, in radians: axis 0 points straight up, the rest follow clockwise. */
+export function axisAngle(index: number, count: number): number {
+  return -Math.PI / 2 + (2 * Math.PI * index) / count;
+}
+
+/** Where `position` (0 the centre, 1 the outer ring) on axis `index` of `count` sits, in a radar of `radius`. */
+export function point(index: number, count: number, position: number, radius: number): Point {
+  const a = axisAngle(index, count);
+  return { x: Math.cos(a) * position * radius, y: Math.sin(a) * position * radius };
+}
+
+/** How far out a value sits (0 to 1); null for one not assessed, which has no point (§2). */
+function positionOf(value: AxisValue): number | null {
+  if (value.kind === "category") return value.position;
+  if (value.kind === "share") return value.share;
+  return null;
+}
+
+/**
+ * One shape's lines. `solid`: each run of neighbouring assessed axes, in axis
+ * order and wrapping past the last axis to the first; a shape with every axis
+ * assessed is one run that ends where it began (closed). `gaps`: a dashed span
+ * from the end of each run to the start of the next across the axes not
+ * assessed. Nothing assessed gives neither, never a point at the centre.
+ */
+export function shapeSegments(values: AxisValue[], radius: number): { solid: Point[][]; gaps: [Point, Point][] } {
+  const n = values.length;
+  const at = (i: number) => point(i, n, positionOf(values[i]) ?? 0, radius);
+  const assessed = (i: number) => positionOf(values[(i + n) % n]) !== null;
+  const indices = values.map((_, i) => i);
+  if (!indices.some(assessed)) return { solid: [], gaps: [] };
+  if (indices.every(assessed)) return { solid: [[...indices.map(at), at(0)]], gaps: [] };
+  // Start at a run's first axis, so no run is split by the wrap.
+  const start = indices.find((i) => assessed(i) && !assessed(i - 1)) as number;
+  const runs: number[][] = [];
+  let run: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    if (assessed(i)) run.push(i);
+    else if (run.length > 0) {
+      runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 0) runs.push(run);
+  const gaps: [Point, Point][] = [];
+  runs.forEach((r, k) => {
+    const from = r[r.length - 1];
+    const to = runs[(k + 1) % runs.length][0];
+    if (from !== to) gaps.push([at(from), at(to)]);
+  });
+  return { solid: runs.map((r) => r.map(at)), gaps };
+}
+
+/** The precision category's words: `"0"` is *No levels lost*, `"-1"` *−1 level*, `"-2"` *−2 levels*. */
+function precisionLabel(value: string): string {
+  const lost = -Number(value);
+  if (!Number.isInteger(lost) || lost < 0) return value;
+  if (lost === 0) return "No levels lost";
+  return `−${lost} ${lost === 1 ? "level" : "levels"}`;
+}
+
+/** `value` on `axis` in words, for the table: each axis on its own scale, a share as a percentage. */
+export function valueLabel(axis: AxisSpec, value: AxisValue): string {
+  if (value.kind === "not_assessed") return NOT_ASSESSED_LABEL;
+  if (value.kind === "share") return `${Math.round(value.share * PERCENT)} %`;
+  if (axis.key === PRECISION_KEY) return precisionLabel(value.value);
+  if (axis.key === CERTAINTY_KEY) return labelOf(LEVEL_LABELS, value.value);
+  return labelOf(JUDGEMENT_LABELS, value.value);
+}
+
+/** An axis's name: a RoB 2 domain's short label, a trial axis's word, or a PRISMA section's heading. */
+export function axisLabel(key: string): string {
+  return DOMAIN_LABELS[key] ?? AXIS_LABELS[key] ?? SECTION_HEADINGS[key] ?? key;
+}
+
+/** An outcome as the Evidence tab writes it: its name, and *at* its timepoint when it has one. */
+function outcomeLine(o: RadarOutcome): string {
+  return o.timepoint ? `${o.name} at ${o.timepoint}` : o.name;
+}
+
+/** A radar's title: its outcome, or *PRISMA 2020* for a review's. */
+export function radarTitle(radar: OverviewRadar): string {
+  return radar.outcome ? outcomeLine(radar.outcome) : PRISMA_TITLE;
+}
+
+/** A note under the radars in words (§4.2, §4.3). */
+export function noteLine(note: OverviewNote): string {
+  switch (note.kind) {
+    case "not_covered":
+      return `${note.model}: ${designLine(note.design ?? "unknown", null)}, no method for this design yet`;
+    case "no_primary_outcome":
+      return `${note.model} found no primary outcome`;
+    case "other_outcomes":
+      return `${note.model} chose other primary outcomes: ${note.outcomes.map(outcomeLine).join("; ")}`;
+    case "not_suitable":
+      return `${note.model}: not a systematic review`;
+    case "unreadable":
+      return `${note.model}'s ${note.tab.kind === "evidence" ? "Evidence weight" : "PRISMA"} run cannot be read: ${note.error}`;
+    case "reference_unreadable":
+      return `Your appraisal cannot be read, so it is not drawn: ${note.error}`;
+  }
+}
+
+/** The run a click on `radar` opens: its only model shape's, or null (several, or none) to open the tab as it is. */
+export function runToOpen(radar: OverviewRadar): number | null {
+  const runs = radar.shapes.flatMap((s) => (s.source.kind === "run" ? [s.source.run_id] : []));
+  return runs.length === 1 ? runs[0] : null;
+}
+
+/** A colour from `palette` for `model`, the same on every paper and every call (an FNV-1a hash of its name). */
+export function modelColour(model: string, palette: readonly string[]): string {
+  let hash = FNV_OFFSET;
+  for (let i = 0; i < model.length; i++) hash = Math.imul(hash ^ model.charCodeAt(i), FNV_PRIME);
+  return palette[(hash >>> 0) % palette.length];
+}

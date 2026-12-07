@@ -1,0 +1,193 @@
+import { describe, expect, test } from "vitest";
+import type { AxisSpec, AxisValue, OverviewNote, OverviewRadar } from "./api";
+import {
+  MODEL_PALETTE,
+  SHARE_RINGS,
+  axisAngle,
+  axisLabel,
+  modelColour,
+  noteLine,
+  point,
+  radarTitle,
+  runToOpen,
+  shapeSegments,
+  valueLabel,
+} from "./overview";
+
+const cat = (value: string, position = 1): AxisValue => ({ kind: "category", value, position });
+const gap: AxisValue = { kind: "not_assessed" };
+const risk: AxisSpec = { key: "D2", scale: { kind: "categories", categories: ["high", "some_concerns", "low"] } };
+const precision: AxisSpec = { key: "precision", scale: { kind: "categories", categories: ["-2", "-1", "0"] } };
+const certainty: AxisSpec = {
+  key: "certainty",
+  scale: { kind: "categories", categories: ["very_low", "low", "moderate", "high"] },
+};
+const section: AxisSpec = { key: "methods", scale: { kind: "share" } };
+
+/** Asserts two points are equal within floating-point noise. */
+function near(p: { x: number; y: number }, q: { x: number; y: number }) {
+  expect(p.x).toBeCloseTo(q.x, 9);
+  expect(p.y).toBeCloseTo(q.y, 9);
+}
+
+describe("geometry", () => {
+  test("axis 0 points straight up and the rest go clockwise", () => {
+    expect(axisAngle(0, 8)).toBe(-Math.PI / 2);
+    expect(axisAngle(2, 8)).toBeCloseTo(0, 12);
+  });
+
+  test("a point sits at its position along its axis", () => {
+    near(point(0, 4, 1, 100), { x: 0, y: -100 });
+    near(point(1, 4, 0.5, 100), { x: 50, y: 0 });
+  });
+
+  test("the share scale has four rings", () => {
+    expect(SHARE_RINGS).toBe(4);
+  });
+});
+
+describe("shapeSegments", () => {
+  test("a gap breaks the polygon, and a run wraps past the last axis", () => {
+    const s = shapeSegments([cat("low"), cat("low"), gap, cat("low")], 100);
+    expect(s.solid).toHaveLength(1);
+    const [run] = s.solid;
+    expect(run).toHaveLength(3);
+    near(run[0], point(3, 4, 1, 100));
+    near(run[1], point(0, 4, 1, 100));
+    near(run[2], point(1, 4, 1, 100));
+    expect(s.gaps).toHaveLength(1);
+    near(s.gaps[0][0], point(1, 4, 1, 100));
+    near(s.gaps[0][1], point(3, 4, 1, 100));
+  });
+
+  test("nothing assessed draws nothing at all, not a point at the centre", () => {
+    expect(shapeSegments([gap, gap, gap], 100)).toEqual({ solid: [], gaps: [] });
+  });
+
+  test("everything assessed is one closed run", () => {
+    const s = shapeSegments([cat("low", 1), { kind: "share", share: 0.5 }, cat("high", 1 / 3)], 100);
+    expect(s.gaps).toEqual([]);
+    expect(s.solid).toHaveLength(1);
+    const [run] = s.solid;
+    expect(run).toHaveLength(4);
+    near(run[0], run[3]);
+    near(run[1], point(1, 3, 0.5, 100));
+  });
+
+  test("a lone assessed axis is a run of one point with no gap to itself", () => {
+    const s = shapeSegments([gap, cat("low"), gap], 100);
+    expect(s.solid).toHaveLength(1);
+    expect(s.solid[0]).toHaveLength(1);
+    expect(s.gaps).toEqual([]);
+  });
+
+  test("two separate runs are joined by two gaps", () => {
+    const s = shapeSegments([cat("low"), gap, cat("low"), gap], 100);
+    expect(s.solid).toHaveLength(2);
+    expect(s.gaps).toHaveLength(2);
+  });
+});
+
+describe("labels", () => {
+  test("values in words, each on its own scale", () => {
+    expect(valueLabel(risk, cat("low"))).toBe("Low");
+    expect(valueLabel(risk, cat("some_concerns"))).toBe("Some concerns");
+    expect(valueLabel(precision, cat("-1"))).toBe("−1 level");
+    expect(valueLabel(precision, cat("-2"))).toBe("−2 levels");
+    expect(valueLabel(precision, cat("-3"))).toBe("−3 levels");
+    expect(valueLabel(precision, cat("0"))).toBe("No levels lost");
+    expect(valueLabel(certainty, cat("very_low"))).toBe("Very low");
+    expect(valueLabel(section, { kind: "share", share: 0.5 })).toBe("50 %");
+    expect(valueLabel(section, gap)).toBe("Not assessed");
+    expect(valueLabel(risk, gap)).toBe("Not assessed");
+  });
+
+  test("axes by name", () => {
+    expect(axisLabel("D1")).toBe("D1 Randomisation");
+    expect(axisLabel("overall")).toBe("Risk of bias");
+    expect(axisLabel("precision")).toBe("Precision");
+    expect(axisLabel("certainty")).toBe("Certainty");
+    expect(axisLabel("other_information")).toBe("Other information");
+    expect(axisLabel("new_axis")).toBe("new_axis");
+  });
+
+  test("a radar's title is its outcome, or PRISMA 2020", () => {
+    const base = { axes: [], shapes: [] };
+    expect(radarTitle({ ...base, tab: { kind: "evidence" }, outcome: { name: "HbA1c", timepoint: "12 weeks" } })).toBe(
+      "HbA1c at 12 weeks",
+    );
+    expect(radarTitle({ ...base, tab: { kind: "evidence" }, outcome: { name: "Death", timepoint: null } })).toBe(
+      "Death",
+    );
+    expect(radarTitle({ ...base, tab: { kind: "prisma" }, outcome: null })).toBe("PRISMA 2020");
+  });
+
+  test("each note in words", () => {
+    const notes: [OverviewNote, string][] = [
+      [
+        { kind: "not_covered", model: "a:m", design: "cohort_prospective" },
+        "a:m: Prospective cohort study, no method for this design yet",
+      ],
+      [{ kind: "no_primary_outcome", model: "a:m" }, "a:m found no primary outcome"],
+      [
+        {
+          kind: "other_outcomes",
+          model: "a:m",
+          outcomes: [
+            { name: "Pain", timepoint: "6 weeks" },
+            { name: "Death", timepoint: null },
+          ],
+        },
+        "a:m chose other primary outcomes: Pain at 6 weeks; Death",
+      ],
+      [{ kind: "not_suitable", model: "a:m" }, "a:m: not a systematic review"],
+      [
+        { kind: "unreadable", model: "a:m", tab: { kind: "evidence" }, error: "bad row" },
+        "a:m's Evidence weight run cannot be read: bad row",
+      ],
+      [
+        { kind: "unreadable", model: "a:m", tab: { kind: "prisma" }, error: "bad row" },
+        "a:m's PRISMA run cannot be read: bad row",
+      ],
+      [{ kind: "reference_unreadable", error: "bad row" }, "Your appraisal cannot be read, so it is not drawn: bad row"],
+    ];
+    for (const [note, line] of notes) expect(noteLine(note)).toBe(line);
+  });
+});
+
+describe("modelColour", () => {
+  test("the palette has at least six colours, none of them the citation highlights", () => {
+    expect(MODEL_PALETTE.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(MODEL_PALETTE).size).toBe(MODEL_PALETTE.length);
+    for (const c of MODEL_PALETTE) expect(c).not.toMatch(/e8b931|f6e7b0/i);
+  });
+
+  test("the same name always gets the same colour", () => {
+    expect(modelColour("anthropic:claude", MODEL_PALETTE)).toBe(modelColour("anthropic:claude", MODEL_PALETTE));
+    expect(MODEL_PALETTE).toContain(modelColour("ollama:llama3", MODEL_PALETTE));
+  });
+
+  test("different names spread across the palette", () => {
+    const names = ["anthropic:claude", "ollama:llama3", "openai:gpt", "ollama:qwen", "ollama:mistral", "x:y"];
+    expect(new Set(names.map((n) => modelColour(n, MODEL_PALETTE))).size).toBeGreaterThan(1);
+  });
+});
+
+describe("runToOpen", () => {
+  const run = (id: number, model: string) => ({
+    source: { kind: "run" as const, run_id: id, model, earlier_rules: false, complete: true },
+    values: [],
+  });
+  const radar = (shapes: OverviewRadar["shapes"]): OverviewRadar => ({
+    tab: { kind: "prisma" },
+    outcome: null,
+    axes: [],
+    shapes,
+  });
+
+  test("the only run shape's id; none, or several, open the tab as it is", () => {
+    expect(runToOpen(radar([{ source: { kind: "reference" }, values: [] }, run(7, "a")]))).toBe(7);
+    expect(runToOpen(radar([run(7, "a"), run(8, "b")]))).toBeNull();
+    expect(runToOpen(radar([{ source: { kind: "reference" }, values: [] }]))).toBeNull();
+  });
+});
