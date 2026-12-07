@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-06 (this session: brought up to date after PR
-#181's merge; #177 point 4. Earlier sessions are in git history)._
+_Last updated: 2026-12-07 (this session: brought up to date after PR
+#182's merge; #183. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -27,7 +27,9 @@ while building* / *As built*.
   `UNCAPPED_REPLY_PROVIDERS`), #805's PRISMA 2020 agent and the library
   steps 1a–1c. What each pin brought and what our code does with it:
   `git log -p Cargo.toml` and this file's history (the full list stood
-  here until 2026-12-06).
+  here until 2026-12-06). Past the pin, bmlib PR #837 (the appraisal
+  file's reader holds records to each other, #829) needs nothing here:
+  it was checked against `export_map.rs`, so our files still read.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
@@ -82,7 +84,7 @@ while building* / *As built*.
   weight reviewers*). Its review left #176 (the opening view still sends a
   run the reviewer was never shown; only the webview's mode keeps it off the
   screen; closed by PR #181) and #177 (hardening, no live bug; its
-  point 4 is PR #182, which closes it).
+  point 4 is PR #182, merged 2026-12-06, which closed it).
 - **Phase 4a, bmlib's appraisal file, is merged** (bmlib PR #827,
   `16b645c2`, 2026-12-05; manual `docs/manual/appraisal_file.md` in bmlib),
   with bmlib PR #832 (a repeated member name is refused, #828).
@@ -111,8 +113,10 @@ while building* / *As built*.
   `opening_evidence_view` withholds the unshown run, a failed *Show the
   machine's verdict* returns to the choice, Settings says when a rename
   withdrew a consent, and a damaged `consent_version` is `Corrupt`. Calls in
-  `docs/DECISIONS.md`. Tests at head: core 826 passed and 1 ignored,
-  src-tauri 111, vitest 300 (304 with #177 point 4).
+  `docs/DECISIONS.md`. PR #182 (#177 point 4, 2026-12-06): *Choose*, the
+  tab's *Add* and a remounted tab's load wait for every appraisal write
+  still going (`appraisalWritesSettled`). Tests at head: core 826 passed
+  and 1 ignored, src-tauri 111, vitest 305 (with #183).
 
 ## Calls later work builds on
 
@@ -122,14 +126,13 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **#177 point 4** (PR #182): *Choose*, and the tab's *Add*, wait for
-   every appraisal write still going, so a note flushed as the tab
-   unmounts is stored for its own reviewer; a remounted tab's load waits
-   for it too. A hand check is owed (below). Its review left #183 (a
-   paired run can start after the tab is left). The maintainer edits the
-   consent text (`config::CONSENT_TEXT`, bumping `CONSENT_VERSION`) before
-   the first real export; the **senior reviewer app** that reads the files
-   is a project of its own (Python, bmlib's reader).
+1. **#183** (PR #184): the Interrogator's unmount disposes its
+   `AppraisalTab`, so a write that settles after *Settings* or *← Papers*
+   (a confirm, a save) starts no paired run. A hand check is owed (below).
+   The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
+   `CONSENT_VERSION`) before the first real export; the **senior reviewer
+   app** that reads the files is a project of its own (Python, bmlib's
+   reader).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely catches only the first
    word (`touchend` at the long-press lift).
@@ -184,6 +187,10 @@ PRISMA, the hand-off, the paper library) are in
     appraisal and no paired run;
   - [ ] in a sandboxed build the file is written where the dialog said;
   - [ ] as a second reviewer: their file holds nothing of the first's.
+- **Hand check of #183** (`pnpm tauri dev`): confirm steps 1–2 of an
+  appraisal and at once click *Settings*: no run goes (no status line,
+  *Choose* is not refused as *still assessing*); back in the Evidence tab
+  the paired run goes on.
 - **Hand check of #177 point 4** (`pnpm tauri dev`, two reviewers): type
   a note in the Evidence tab and at once click *Settings*, then *Choose*
   the other reviewer: no error, and back as the first reviewer the note is
