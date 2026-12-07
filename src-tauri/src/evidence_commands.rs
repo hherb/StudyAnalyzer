@@ -18,8 +18,8 @@ use studyanalyzer_core::evidence_view::{self, EvidenceRunView, EvidenceView};
 use studyanalyzer_core::interrogate;
 use studyanalyzer_core::llm_settings;
 use studyanalyzer_core::pico;
-use studyanalyzer_core::reviewers::ReviewerId;
-use studyanalyzer_core::store::{PaperId, StoreError};
+use studyanalyzer_core::reviewers::{self, ReviewerId};
+use studyanalyzer_core::store::{self, PaperId, StoreError};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -80,11 +80,20 @@ fn paper_view(
 
 /// What the Evidence weight tab of paper `paper_id` opens with for the
 /// reviewer appraising now; `invalid_input` while no reviewer is chosen
-/// ([`appraising`]), `not_full_text` for a paper with no text.
+/// ([`appraising`]), `not_full_text` for a paper with no text. A reviewer
+/// who turned blinding off is shown the machine's verdict first
+/// ([`evidence_store::show_paper`]), so the tab opens on the runs with no
+/// choice; an open appraisal of theirs not yet saved still withholds them.
 fn evidence_with(s: &AppState, paper_id: &str) -> Result<EvidenceView, CommandError> {
     let mut db = s.connect()?;
     let reviewer = appraising(s, &mut db)?;
     let paper = known_paper(&mut db, paper_id)?;
+    if !reviewers::reviewer(&mut db, reviewer)?.blind {
+        // No text: nothing to show, and `paper_view` reports `not_full_text`.
+        if let Some(cid) = store::latest_canonical_id(&mut db, &paper)? {
+            evidence_store::show_paper(&mut db, &paper, cid, reviewer)?;
+        }
+    }
     paper_view(&mut db, &paper, true, reviewer).map_err(|e| match e {
         StoreError::NotFound(_) => {
             CommandError::new(ErrorKind::NotFullText, NO_FULL_TEXT_YET.into())
@@ -394,6 +403,26 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(e.kind, ErrorKind::NeedsModel);
         assert!(runs.is_empty());
+    }
+
+    /// With blinding off, the tab opens on a judged run never shown to the
+    /// reviewer: it is served as `current` (and marked), with no choice.
+    #[test]
+    fn evidence_opens_on_the_runs_with_blinding_off() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let me = reviewer(&mut db);
+        let (p, run) = paper_with_evidence_run(&mut db, "anthropic:m");
+        save_d1(&mut db, run);
+        reviewers::set_blinding(&mut db, me, false).unwrap();
+        let view = evidence_with(&s, p.as_str()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(view.unshown_run, None);
+        let current = view.current.unwrap();
+        assert_eq!(current.id, run);
+        assert!(current.first_shown_at.is_some());
+        assert!(view.any_shown);
     }
 
     /// A run is marked shown only once it has a RoB 2 result, by the run's

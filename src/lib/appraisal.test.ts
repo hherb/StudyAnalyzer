@@ -22,6 +22,7 @@ import {
   versionEditable,
   versionLabel,
   type QuestionAt,
+  type TabMode,
   confirmDraft,
   confirmInput,
   confirmProblems,
@@ -815,8 +816,8 @@ describe("fix wave", () => {
     }
   });
 
-  /** The Evidence tab's appraisal side, with no appraisal shown, as `damaged` and `unopenedId` leave it. */
-  function tabHtml(damaged: DamagedAppraisal | null, unopenedId: number | null): string {
+  /** The Evidence tab's `mode` side (its appraisal side by default), with no appraisal shown, as `damaged` and `unopenedId` leave it. */
+  function tabHtml(damaged: DamagedAppraisal | null, unopenedId: number | null, mode: TabMode = "appraisal"): string {
     const noop = () => {};
     const appraisal = new AppraisalTab({
       latestCanonicalId: () => 1,
@@ -854,11 +855,12 @@ describe("fix wave", () => {
         onopen: noop,
         oncurrent: noop,
         onsettings: noop,
-        mode: "appraisal",
+        mode,
         appraisal,
         damaged,
         unopenedId,
         onmachine: noop,
+        onalways: noop,
         onappraise: noop,
         onopenappraisal: noop,
         onmark: noop,
@@ -882,6 +884,12 @@ describe("fix wave", () => {
     expect(html).toContain("could not be opened");
     expect(html).toContain(APPRAISAL_LABELS.setAside);
     expect(tabHtml(null, null)).not.toContain(APPRAISAL_LABELS.setAside);
+  });
+
+  test("the choice offers to show the machine's verdict always, and says where to undo it", () => {
+    const html = tabHtml(null, null, "choice");
+    expect(html).toContain("Always show at once");
+    expect(html).toContain("You can turn blinding back on in Settings → Reviewers.");
   });
 
   test("a trial with no layout shows a placeholder in the picker, not a blank", () => {

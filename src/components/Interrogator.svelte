@@ -463,6 +463,23 @@
   }
 
   /**
+   * *Always show at once*: turns blinding off for the reviewer appraising
+   * now, then does what *Show the machine's verdict* does. A failed write is
+   * reported and shows nothing, so the setting and the screen agree.
+   */
+  async function alwaysShow() {
+    const id = reviewers?.current;
+    if (id == null) return;
+    try {
+      reviewers = await api.setReviewerBlinding(id, false);
+    } catch (e) {
+      report("set reviewer blinding", e);
+      return;
+    }
+    await showMachine();
+  }
+
+  /**
    * The *Your appraisal | Machine runs* switch. The machine's runs are read
    * again on the way there: the paired run, hidden until the reveal, joins
    * them only now.
@@ -653,6 +670,7 @@
           damaged={evidence.view?.appraisal_error ?? null}
           unopenedId={evidence.view?.appraisal && !evidence.view.appraisal.set_aside ? evidence.view.appraisal.id : null}
           onmachine={showMachine}
+          onalways={alwaysShow}
           onappraise={() => {
             machineRuns = false;
             appraisal.start(view.paper_id);

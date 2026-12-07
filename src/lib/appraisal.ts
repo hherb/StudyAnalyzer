@@ -41,6 +41,10 @@ export const APPRAISAL_LABELS = {
   appraiseFirst: "Appraise it yourself first",
   /** The choice on a paper never shown: phase 2's tab. */
   showMachine: "Show the machine's verdict",
+  /** Beside it: turns blinding off for the reviewer, then shows the verdict. */
+  alwaysShow: "Always show at once",
+  /** Under the choice: where blinding is turned back on. */
+  alwaysShowHelp: "You can turn blinding back on in Settings → Reviewers.",
   /** The machine's tab on a shown paper: a not-blind appraisal. */
   appraise: "Appraise it yourself",
   /** The header of a blind appraisal. */
