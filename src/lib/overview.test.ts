@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vitest";
-import type { AxisSpec, AxisValue, OverviewNote, OverviewRadar } from "./api";
+import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar } from "./api";
+import fixture from "./fixtures/ipc_contract.json";
 import {
   MODEL_PALETTE,
   SHARE_RINGS,
   axisAngle,
   axisLabel,
   modelColour,
+  modelColours,
   noteLine,
+  opensMachineSide,
   point,
   radarTitle,
   runToOpen,
@@ -189,5 +192,47 @@ describe("runToOpen", () => {
     expect(runToOpen(radar([{ source: { kind: "reference" }, values: [] }, run(7, "a")]))).toBe(7);
     expect(runToOpen(radar([run(7, "a"), run(8, "b")]))).toBeNull();
     expect(runToOpen(radar([{ source: { kind: "reference" }, values: [] }]))).toBeNull();
+  });
+});
+
+describe("modelColours", () => {
+  /** A name whose preferred colour is `name`'s too. */
+  function clashWith(name: string): string {
+    const want = modelColour(name, MODEL_PALETTE);
+    for (let i = 0; ; i++) if (modelColour(`m${i}`, MODEL_PALETTE) === want && `m${i}` !== name) return `m${i}`;
+  }
+
+  test("two models whose names clash still get different colours", () => {
+    const other = clashWith("anthropic:claude");
+    const c = modelColours(["anthropic:claude", other], MODEL_PALETTE);
+    expect(c.get("anthropic:claude")).not.toBe(c.get(other));
+  });
+
+  test("a model alone keeps its own colour, and the input order changes nothing", () => {
+    expect(modelColours(["ollama:llama3"], MODEL_PALETTE).get("ollama:llama3")).toBe(
+      modelColour("ollama:llama3", MODEL_PALETTE),
+    );
+    const names = ["anthropic:claude", clashWith("anthropic:claude"), "ollama:llama3", "openai:gpt"];
+    const forward = modelColours(names, MODEL_PALETTE);
+    const backward = modelColours([...names].reverse(), MODEL_PALETTE);
+    for (const n of names) expect(backward.get(n)).toBe(forward.get(n));
+  });
+
+  test("every model gets a colour, all different up to the palette's size", () => {
+    const few = Array.from({ length: MODEL_PALETTE.length }, (_, i) => `model-${i}`);
+    expect(new Set(modelColours(few, MODEL_PALETTE).values()).size).toBe(MODEL_PALETTE.length);
+    const many = Array.from({ length: MODEL_PALETTE.length + 3 }, (_, i) => `model-${i}`);
+    const c = modelColours(many, MODEL_PALETTE);
+    for (const n of many) expect(MODEL_PALETTE).toContain(c.get(n));
+  });
+});
+
+describe("opensMachineSide", () => {
+  const run = fixture.evidence_run_assessed as EvidenceRunView;
+
+  test("only a run recorded shown to this reviewer turns the Evidence tab to the machine's side", () => {
+    expect(opensMachineSide({ ...run, first_shown_at: "2026-12-07 10:00:00" })).toBe(true);
+    expect(opensMachineSide({ ...run, first_shown_at: null })).toBe(false);
+    expect(opensMachineSide(null)).toBe(false);
   });
 });

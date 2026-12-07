@@ -16,7 +16,7 @@
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
-  import { MODEL_PALETTE, axisLabel, modelColour, noteLine, radarTitle, runToOpen, valueLabel } from "../lib/overview";
+  import { MODEL_PALETTE, axisLabel, modelColours, noteLine, radarTitle, runToOpen, valueLabel } from "../lib/overview";
   import Radar from "./Radar.svelte";
 
   let {
@@ -37,8 +37,18 @@
   /** The reference's name in the legend and the table. */
   const REFERENCE_NAME = "Your appraisal";
 
-  /** A model's colour, the same on every paper. */
-  const colourOf = (model: string) => modelColour(model, MODEL_PALETTE);
+  /** Each model's colour in this view, every model's different (`modelColours`): the hidden ones and every run shape's. */
+  let colours = $derived(
+    modelColours(
+      [
+        ...(view?.hidden ?? []),
+        ...(view?.radars ?? []).flatMap((r) => r.shapes.flatMap((s) => (s.source.kind === "run" ? [s.source.model] : []))),
+      ],
+      MODEL_PALETTE,
+    ),
+  );
+  /** A model's colour; every model drawn is in `colours`, so the fallback is never reached. */
+  const colourOf = (model: string) => colours.get(model) ?? MODEL_PALETTE[0];
 
   /** Loads the view; `reveal` first shows a blind reviewer the machine's verdicts. A failure is logged and reported. */
   async function load(reveal: boolean) {

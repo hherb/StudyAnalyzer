@@ -54,6 +54,7 @@
   } from "../lib/appraisal";
   import Reviewers from "./Reviewers.svelte";
   import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
+  import { opensMachineSide } from "../lib/overview";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
   import { conversationCaption } from "../lib/interrogator";
   import { askBlockedNote } from "../lib/paper";
@@ -406,9 +407,10 @@
 
   /**
    * An Overview axis or row was clicked: opens the radar's tab and, when it
-   * names one, that run, as the tab's own history list does. The Overview
-   * drew the run, so it is recorded shown: the Evidence tab shows the
-   * machine's side for it, past the choice and beside a saved appraisal.
+   * names one, that run, as the tab's own history list does. An Evidence run
+   * already recorded shown to the reviewer also turns the tab to the
+   * machine's side, past the choice and beside a saved appraisal
+   * (`opensMachineSide`); one never shown leaves a blind reviewer the choice.
    */
   async function openFromOverview(target: "evidence" | "prisma", runId: number | null) {
     if (target === "prisma") {
@@ -418,9 +420,10 @@
     }
     await openEvidence();
     if (runId === null || reviewerPending) return;
-    machineChosen = true;
-    machineRuns = true;
-    await evidence.openRun(runId);
+    if ((await evidence.openRun(runId)) && opensMachineSide(evidence.shown)) {
+      machineChosen = true;
+      machineRuns = true;
+    }
   }
 
   /**

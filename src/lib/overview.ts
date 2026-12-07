@@ -1,6 +1,6 @@
 // What the Overview tab draws (design 2026-12-07, §4): the radar's geometry, its values and
 // notes in words, and each model's colour. Pure: the tab and `Radar.svelte` only lay these out.
-import type { AxisSpec, AxisValue, OverviewNote, OverviewRadar, RadarOutcome } from "./api";
+import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, RadarOutcome } from "./api";
 import { DOMAIN_LABELS, JUDGEMENT_LABELS, LEVEL_LABELS, designLine, labelOf } from "./evidence";
 import { NOT_ASSESSED_LABEL, SECTION_HEADINGS } from "./prisma";
 
@@ -11,7 +11,7 @@ export type Point = { x: number; y: number };
 export const SHARE_RINGS = 4;
 
 /**
- * The models' colours, one picked per model name (`modelColour`). Each is a CSS
+ * The models' colours, each model's picked by its name (`modelColours`). Each is a CSS
  * variable set in app.css for the light and the dark background, with its light
  * value as the fallback. Checked with the dataviz skill's validator against style
  * A's backgrounds (#fbfaf6, #1b1d22): blue, orange, aqua, red, violet, magenta,
@@ -157,9 +157,46 @@ export function runToOpen(radar: OverviewRadar): number | null {
   return runs.length === 1 ? runs[0] : null;
 }
 
-/** A colour from `palette` for `model`, the same on every paper and every call (an FNV-1a hash of its name). */
-export function modelColour(model: string, palette: readonly string[]): string {
+/** `model`'s preferred slot in a palette of `size` colours: an FNV-1a hash of its name. */
+function preferredSlot(model: string, size: number): number {
   let hash = FNV_OFFSET;
   for (let i = 0; i < model.length; i++) hash = Math.imul(hash ^ model.charCodeAt(i), FNV_PRIME);
-  return palette[(hash >>> 0) % palette.length];
+  return (hash >>> 0) % size;
+}
+
+/** `model`'s preferred colour from `palette`, the same on every paper and every call. */
+export function modelColour(model: string, palette: readonly string[]): string {
+  return palette[preferredSlot(model, palette.length)];
+}
+
+/**
+ * The colours of one view's `models`, each different (up to the palette's
+ * size): each model takes its preferred colour (`modelColour`), or, when an
+ * earlier model in name order has it, the next free one. So the colours do not
+ * depend on the order the models come in, and are the same for the same set of
+ * models. With more models than colours, the ones past the palette's size take
+ * their preferred colour again, shared with another model: the legend and the
+ * table still name them.
+ */
+export function modelColours(models: readonly string[], palette: readonly string[]): Map<string, string> {
+  const taken = new Set<number>();
+  const colours = new Map<string, string>();
+  for (const model of [...new Set(models)].sort()) {
+    let slot = preferredSlot(model, palette.length);
+    if (taken.size < palette.length) while (taken.has(slot)) slot = (slot + 1) % palette.length;
+    taken.add(slot);
+    colours.set(model, palette[slot]);
+  }
+  return colours;
+}
+
+/**
+ * Whether opening `run` from the Overview turns the Evidence tab to the
+ * machine's side: only for a run already recorded shown to this reviewer. A
+ * run never shown (one with no RoB 2 result yet, which the Overview draws
+ * without marking) opens as the tab's history list opens it, so a blind
+ * reviewer is still offered the choice.
+ */
+export function opensMachineSide(run: EvidenceRunView | null): boolean {
+  return run !== null && run.first_shown_at !== null;
 }

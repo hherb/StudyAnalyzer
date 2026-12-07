@@ -4,7 +4,8 @@
    * per axis, and a shape per model in its colour, filled faintly, over the
    * reviewer's own appraisal drawn bold in the text colour with no fill. An
    * axis nothing assessed has no point: the shape breaks there, with a dashed
-   * span across the gap (`shapeSegments`). The drawing is one image to a
+   * span across the gap (`shapeSegments`), and a shape with a gap has no fill,
+   * which would shade the axes it never assessed. The drawing is one image to a
    * screen reader; the table beside it carries the values. The axis labels are
    * buttons laid over the drawing, so they can be clicked and reached by
    * keyboard. The SVG scales to its pane's width.
@@ -57,7 +58,7 @@
   /** An SVG points list. */
   const pts = (ps: Point[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 
-  /** The points of a shape's assessed axes, in axis order: the area its fill covers. */
+  /** The points of a shape's assessed axes, in axis order: its dots. */
   function assessedPoints(values: AxisValue[]): Point[] {
     return values.flatMap((v, i) =>
       v.kind === "not_assessed" ? [] : [point(i, n, v.kind === "share" ? v.share : v.position, RADIUS)],
@@ -102,8 +103,8 @@
       {@const seg = shapeSegments(shape.values, RADIUS)}
       <g class="shape" class:reference style:color={colour}>
         <title>{shape.source.kind === "run" ? shape.source.model : "Your appraisal"}</title>
-        {#if !reference}
-          <polygon class="fill" points={pts(assessedPoints(shape.values))} />
+        {#if !reference && n > 0 && shape.values.every((v) => v.kind !== "not_assessed")}
+          <polygon class="fill" points={pts(seg.solid[0])} />
         {/if}
         {#each seg.solid as run, j (j)}
           <polyline points={pts(run)} />
