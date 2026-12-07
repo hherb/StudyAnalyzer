@@ -143,9 +143,20 @@ Indexes on the analysis tables (`prisma_citations(prisma_item_id)`,
 `prisma_runs(paper_id, canonical_id)`, PICO's likewise; from #153): a
 migration once profiling shows a slow tab.
 
-Further analysis tabs (study assessment, transparency, retraction status), each
-its own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
-run-tab lifecycle is the one to reuse); fetching a
+The Overview tab (`2026-12-07-overview-radar-design.md`, §7): step 1 (the
+radars for the Evidence weight and PRISMA runs, the overlay, matching and the
+blinding setting) is built, in this branch's PR; two steps are left. Step 2,
+retraction status as a paper-level axis, on bmlib's `retraction_status`,
+waits for the Retraction Watch download (decided 2026-12-07; where the
+export lives and its refresh are that step's plan). Step 3, transparency:
+the port to bmlib on `condense_text` (Rust and Python on par), then a tab
+and its axis.
+
+Further analysis tabs (transparency, retraction status: the Overview's steps
+3 and 2 above), each its own tab on the PICO pattern (the PRISMA 2020 tab is
+built and its shared run-tab lifecycle is the one to reuse); "study
+assessment" is covered by the Evidence weight tab (a non-goal of the
+Overview's design); fetching a
 review's supplements (and open registry records), so *reported elsewhere, not
 checked* can be checked (PRISMA design §11); PRISMA extensions (ScR, NMA),
 later; store submission (blocked on #20, MuPDF's licence); fine-tuning the

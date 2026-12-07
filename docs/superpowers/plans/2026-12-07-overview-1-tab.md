@@ -239,3 +239,27 @@ export function modelColour(model: string, palette: readonly string[]): string; 
 - [ ] **Step 2:** HANDOVER: State (step 1 merged, its PR), Next (step 2: retraction status, waiting for the Retraction Watch download; step 3: the transparency port in bmlib), and the hand check under *Owed by the maintainer*: a paper with two models' Evidence runs and a saved appraisal shows two shapes and the bold outline; blinding on, never shown → the models listed as hidden, *Show the machine's verdicts* draws them and the Evidence tab then opens on the runs; an open blind appraisal → *withheld*, and it stays blind; blinding off in Settings → the Evidence tab opens on the runs without the choice; a run with other outcomes → the note; a review with a PRISMA run → the section radar; an axis click opens that run in its tab; phone width; dark mode. Keep HANDOVER under 500 lines: fold the oldest landed notes into one line each.
 - [ ] **Step 3:** ROADMAP: the Overview under *Further analysis tabs* with steps 2 and 3 left; remove what landed.
 - [ ] **Step 4:** Run the gates; **commit** `docs: the Overview tab's decisions, handover and roadmap`.
+
+## Changed while building
+
+- **R4: `ipc_requests.json` is not touched.** It pins only the requests
+  `appraisalTab.test.ts` writes; the new commands are not listed there (the
+  plan misread the fixture).
+- **A set-aside appraisal is not the reference** (R7): the reader discarded
+  it, so "once saved" means the live appraisal.
+- **Every drawn run with a RoB 2 result is marked shown** (R6), not only
+  when a reference needs it: whatever the tab shows of a run is recorded.
+- **A hidden model draws no older run** and gets no note from one (R8).
+- **The run list is read again** when this open's marks are the paper's
+  first (R9), so no model vanishes for one open.
+- **A sixth note**, `reference_unreadable` (*Your appraisal cannot be read,
+  so it is not drawn: ‹error›*), beside the five the plan listed (R10).
+- **Colours** are unique per view: each model's hashed slot, probing to the
+  next free one, models in name order (R11).
+- **A shape with any gap draws no fill** (R12), where the plan filled every
+  shape.
+- **An axis click opens the run as that tab's own history list does** (R3),
+  so the Evidence tab's rule for recording a showing holds.
+- **The setting's effect on the opening view is tested in the core**
+  (R1), as `src-tauri` has no harness to call `evidence_with`.
+- **The contract fixture holds every variant** of every Overview enum (R2).
