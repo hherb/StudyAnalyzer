@@ -6,9 +6,12 @@ import {
   SHARE_RINGS,
   axisAngle,
   axisLabel,
+  fetchOverview,
   modelColour,
   modelColours,
   noteLine,
+  nothingToShow,
+  openFromOverview,
   opensMachineSide,
   point,
   radarTitle,
@@ -68,6 +71,13 @@ describe("shapeSegments", () => {
     expect(shapeSegments([gap, gap, gap], 100)).toEqual({ solid: [], gaps: [] });
   });
 
+  test("an unreadable value is a gap, as one not assessed is", () => {
+    const unreadable: AxisValue = { kind: "unreadable", value: "unclear" };
+    expect(shapeSegments([cat("low"), unreadable, cat("low")], 100)).toEqual(
+      shapeSegments([cat("low"), gap, cat("low")], 100),
+    );
+  });
+
   test("everything assessed is one closed run", () => {
     const s = shapeSegments([cat("low", 1), { kind: "share", share: 0.5 }, cat("high", 1 / 3)], 100);
     expect(s.gaps).toEqual([]);
@@ -112,6 +122,7 @@ describe("labels", () => {
     expect(valueLabel(section, { kind: "share", share: 0.5 })).toBe("50 %");
     expect(valueLabel(section, gap)).toBe("Not assessed");
     expect(valueLabel(risk, gap)).toBe("Not assessed");
+    expect(valueLabel(risk, { kind: "unreadable", value: "unclear" })).toBe("Unreadable: unclear");
   });
 
   test("axes by name", () => {
@@ -276,5 +287,96 @@ describe("opensMachineSide", () => {
     expect(opensMachineSide({ ...run, first_shown_at: "2026-12-07 10:00:00" })).toBe(true);
     expect(opensMachineSide({ ...run, first_shown_at: null })).toBe(false);
     expect(opensMachineSide(null)).toBe(false);
+  });
+});
+
+describe("nothingToShow", () => {
+  const empty: OverviewView = { canonical_id: 1, blind: true, withheld: false, hidden: [], radars: [], notes: [] };
+
+  test("only a view with nothing at all says there is no assessment", () => {
+    expect(nothingToShow(empty)).toBe(true);
+    expect(nothingToShow({ ...empty, notes: [{ kind: "no_primary_outcome", model: "m" }] })).toBe(false);
+    expect(nothingToShow({ ...empty, radars: fixture.overview_view.radars as OverviewRadar[] })).toBe(false);
+  });
+
+  test("a blind reviewer is never told there is none while runs are hidden or withheld (#187)", () => {
+    expect(nothingToShow({ ...empty, hidden: ["m"] })).toBe(false);
+    expect(nothingToShow({ ...empty, withheld: true })).toBe(false);
+  });
+});
+
+describe("fetchOverview", () => {
+  const view = fixture.overview_view as OverviewView;
+
+  test("a load gives the view and reports nothing", async () => {
+    const reported: unknown[] = [];
+    expect(await fetchOverview(async () => view, (e) => reported.push(e))).toBe(view);
+    expect(reported).toEqual([]);
+  });
+
+  test("a failed load gives null, so the tab offers Try again, and reports it as a CommandError", async () => {
+    const reported: { kind: string; message: string }[] = [];
+    const got = await fetchOverview(
+      () => Promise.reject({ kind: "storage", message: "database is locked" }),
+      (e) => reported.push(e),
+    );
+    expect(got).toBeNull();
+    expect(reported).toEqual([{ kind: "storage", message: "database is locked" }]);
+  });
+});
+
+describe("openFromOverview", () => {
+  /** Targets that record each call, the Evidence run shown after an open being `shown`. */
+  function targets(opts: { pending?: boolean; opened?: boolean; shown?: EvidenceRunView | null } = {}) {
+    const calls: string[] = [];
+    let shown: EvidenceRunView | null = null;
+    return {
+      calls,
+      t: {
+        openPrisma: async () => void calls.push("prisma"),
+        openPrismaRun: async (id: number) => void calls.push(`prisma run ${id}`),
+        openEvidence: async () => void calls.push("evidence"),
+        reviewerPending: () => opts.pending ?? false,
+        openEvidenceRun: async (id: number) => {
+          calls.push(`evidence run ${id}`);
+          shown = opts.shown ?? null;
+          return opts.opened ?? true;
+        },
+        shownEvidenceRun: () => shown,
+        toMachineSide: () => void calls.push("machine side"),
+      },
+    };
+  }
+  const run = fixture.evidence_run_assessed as EvidenceRunView;
+  const seen = { ...run, first_shown_at: "2026-12-07 10:00:00" };
+
+  test("a PRISMA radar opens its tab, and its run when it names one", async () => {
+    const a = targets();
+    await openFromOverview("prisma", 4, a.t);
+    expect(a.calls).toEqual(["prisma", "prisma run 4"]);
+    const b = targets();
+    await openFromOverview("prisma", null, b.t);
+    expect(b.calls).toEqual(["prisma"]);
+  });
+
+  test("an Evidence run shown to the reviewer before opens on the machine's side", async () => {
+    const a = targets({ shown: seen });
+    await openFromOverview("evidence", 7, a.t);
+    expect(a.calls).toEqual(["evidence", "evidence run 7", "machine side"]);
+  });
+
+  test("a run never shown, one that failed to open, or the reviewer prompt leaves the choice", async () => {
+    const never = targets({ shown: { ...run, first_shown_at: null } });
+    await openFromOverview("evidence", 7, never.t);
+    expect(never.calls).toEqual(["evidence", "evidence run 7"]);
+    const failed = targets({ shown: seen, opened: false });
+    await openFromOverview("evidence", 7, failed.t);
+    expect(failed.calls).toEqual(["evidence", "evidence run 7"]);
+    const pending = targets({ shown: seen, pending: true });
+    await openFromOverview("evidence", 7, pending.t);
+    expect(pending.calls).toEqual(["evidence"]);
+    const none = targets({ shown: seen });
+    await openFromOverview("evidence", null, none.t);
+    expect(none.calls).toEqual(["evidence"]);
   });
 });

@@ -14,7 +14,15 @@
    * `onaxis(key)`: an axis label was clicked.
    */
   import type { AxisSpec, AxisValue, OverviewRadar } from "../lib/api";
-  import { SHARE_RINGS, axisLabel, point, radarTitle, shapeSegments, type Point } from "../lib/overview";
+  import {
+    SHARE_RINGS,
+    axisLabel,
+    point,
+    positionOf,
+    radarTitle,
+    shapeSegments,
+    type Point,
+  } from "../lib/overview";
 
   let {
     radar,
@@ -60,9 +68,10 @@
 
   /** The points of a shape's assessed axes, in axis order: its dots. */
   function assessedPoints(values: AxisValue[]): Point[] {
-    return values.flatMap((v, i) =>
-      v.kind === "not_assessed" ? [] : [point(i, n, v.kind === "share" ? v.share : v.position, RADIUS)],
-    );
+    return values.flatMap((v, i) => {
+      const r = positionOf(v);
+      return r === null ? [] : [point(i, n, r, RADIUS)];
+    });
   }
 
   /** Where an axis label sits, as percentages of the drawing, and which way it hangs from that point. */
@@ -103,7 +112,7 @@
       {@const seg = shapeSegments(shape.values, RADIUS)}
       <g class="shape" class:reference style:color={colour}>
         <title>{shape.source.kind === "run" ? shape.source.model : "Your appraisal"}</title>
-        {#if !reference && n > 0 && shape.values.every((v) => v.kind !== "not_assessed")}
+        {#if !reference && n > 0 && shape.values.every((v) => positionOf(v) !== null)}
           <polygon class="fill" points={pts(seg.solid[0])} />
         {/if}
         {#each seg.solid as run, j (j)}

@@ -747,8 +747,6 @@ pub(crate) mod tests {
     ) -> file::AppraisalFileRead {
         let at = "2026-12-06T00:00:00Z".to_string();
         let f = file::AppraisalFile {
-            format: file::FORMAT.into(),
-            format_version: file::FORMAT_VERSION,
             export: file::ExportInfo {
                 uuid: Uuid::new_v4().to_string(),
                 kind: file::ExportKind::Full,

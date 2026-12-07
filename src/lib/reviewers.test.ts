@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Reviewer, ReviewersView } from "./api";
 import {
   EXPERTISE_LEVELS,
+  afterBlindingOff,
   appraisingNow,
   canSwitch,
   consentLine,
@@ -114,5 +115,38 @@ describe("renameWithdrewConsent", () => {
     const unnamed = { ...named, name_in_export: false, blind: true };
     expect(renameWithdrewConsent(unnamed, viewOf([person(1, "Anne")], 1))).toBe(false);
     expect(renameWithdrewConsent(named, viewOf([], null))).toBe(false);
+  });
+});
+
+describe("afterBlindingOff", () => {
+  const view = { reviewers: [], current: null, ask: false, consent_text: "" } as unknown as ReviewersView;
+
+  test("a stored write goes on, with the reviewers it gave", async () => {
+    const got: ReviewersView[] = [];
+    const reported: unknown[] = [];
+    await afterBlindingOff(
+      async () => view,
+      async (v) => {
+        got.push(v);
+      },
+      (e) => reported.push(e),
+    );
+    expect(got).toEqual([view]);
+    expect(reported).toEqual([]);
+  });
+
+  test("a failed write is reported and never shows the machine (#187)", async () => {
+    let shown = false;
+    const reported: unknown[] = [];
+    const fault = new Error("database is locked");
+    await afterBlindingOff(
+      () => Promise.reject(fault),
+      async () => {
+        shown = true;
+      },
+      (e) => reported.push(e),
+    );
+    expect(shown).toBe(false);
+    expect(reported).toEqual([fault]);
   });
 });

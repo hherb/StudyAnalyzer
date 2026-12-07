@@ -75,6 +75,13 @@ pub enum AxisValue {
     },
     /// Nothing assessed it: no point, and the polygon breaks here.
     NotAssessed,
+    /// A stored value the axis's scale does not know (damaged data, or a
+    /// bmlib value this version does not know): a gap like
+    /// [`AxisValue::NotAssessed`], but the table names the value (#186).
+    Unreadable {
+        /// The value as it was stored.
+        value: String,
+    },
 }
 
 /// Where a shape comes from.
@@ -229,7 +236,8 @@ pub fn prisma_axes() -> Vec<AxisSpec> {
         .collect()
 }
 
-/// `name` as a place on `scale_names`, or a gap (logged) when it is none.
+/// `name` as a place on `scale_names`; a gap when there is none, and
+/// [`AxisValue::Unreadable`] (logged) when it is not on the scale.
 fn category(scale_names: &[&str], name: Option<&str>) -> AxisValue {
     let Some(name) = name else {
         return AxisValue::NotAssessed;
@@ -241,7 +249,7 @@ fn category(scale_names: &[&str], name: Option<&str>) -> AxisValue {
         },
         None => {
             log::warn!("overview: {name:?} is not on the scale {scale_names:?}; left as a gap");
-            AxisValue::NotAssessed
+            AxisValue::Unreadable { value: name.into() }
         }
     }
 }
@@ -354,7 +362,8 @@ pub fn appraisal_values(version: &StoredVersion, outcome: usize) -> Result<Vec<A
 
 /// The values of a PRISMA run, in [`prisma_axes`] order: per section the
 /// share of applicable items reported (§4.2). A section with no applicable
-/// item, or with an item not assessed, is a gap.
+/// item, or with an item not assessed, is a gap; one with a judgement the
+/// share does not know is [`AxisValue::Unreadable`], naming it.
 pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
     sections()
         .into_iter()
@@ -367,12 +376,13 @@ pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
                     Some("partly_reported") => credit += PARTLY_REPORTED_CREDIT,
                     Some("not_reported") => {}
                     Some("not_applicable" | "reported_elsewhere") => continue,
-                    other => {
-                        if other.is_some() {
-                            log::warn!("overview: unknown PRISMA judgement {other:?}");
-                        }
-                        return AxisValue::NotAssessed;
+                    Some(other) => {
+                        log::warn!("overview: unknown PRISMA judgement {other:?}");
+                        return AxisValue::Unreadable {
+                            value: other.into(),
+                        };
                     }
+                    None => return AxisValue::NotAssessed,
                 }
                 applicable += 1;
             }
@@ -741,20 +751,29 @@ mod tests {
         assert!(e.contains("half stored"), "{e}");
     }
 
-    /// A value the scale does not know is a gap, never a point: an unknown
-    /// domain judgement, and a section holding an unknown PRISMA judgement.
+    /// A value the scale does not know is never a point, and never reads as
+    /// *Not assessed* (#186): an unknown domain judgement, an unknown
+    /// certainty level, and a section holding an unknown PRISMA judgement are
+    /// each [`AxisValue::Unreadable`], naming the value.
     #[test]
-    fn values_off_the_scale_are_gaps() {
+    fn values_off_the_scale_are_unreadable() {
+        let unreadable = |v: &str| AxisValue::Unreadable { value: v.into() };
         let r = run(
             Some(domain("D1", Some("unclear"))),
             vec![outcome(vec![], None, None)],
         );
-        assert_eq!(run_values(&r, &r.outcomes[0])[0], AxisValue::NotAssessed);
+        let v = run_values(&r, &r.outcomes[0]);
+        assert_eq!(v[0], unreadable("unclear"));
+        assert_eq!(v[1], AxisValue::NotAssessed);
+        assert_eq!(
+            trial_values([None; 5], None, Some("certain"), None)[7],
+            unreadable("certain")
+        );
         let p = prisma_run(vec![
             item("title", Some("reported")),
             item("title", Some("maybe")),
         ]);
-        assert_eq!(prisma_values(&p)[0], AxisValue::NotAssessed);
+        assert_eq!(prisma_values(&p)[0], unreadable("maybe"));
     }
 
     /// A complete PRISMA run of model `m` holding `items`.

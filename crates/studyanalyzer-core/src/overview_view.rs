@@ -483,7 +483,9 @@ mod tests {
     use crate::appraisal_store::{confirm, edit, save, start_appraisal, AppraisalEdit};
     use crate::appraisal_view::appraisal_summary;
     use crate::evidence_store::tests::{design, outcomes, save_pending, save_step};
-    use crate::evidence_store::{create_run, pending_steps, save_design, save_outcomes};
+    use crate::evidence_store::{
+        create_run, pending_steps, save_design, save_outcomes, EvidenceStep,
+    };
     use crate::evidence_view::tests::add_text;
     use crate::overview::AxisValue;
     use crate::pico_store::tests::{count, paper_with_text};
@@ -714,6 +716,27 @@ mod tests {
                 model: "m1".into(),
                 design: Some("cohort_prospective".into()),
             }]
+        );
+        assert_eq!(v.radars.len(), 1);
+        assert!(v.radars[0].outcome.is_none() && v.radars[0].shapes.is_empty());
+    }
+
+    /// A run that found no primary outcome is a note naming its model, and
+    /// draws nothing (#187: before, only the contract fixture made it).
+    #[test]
+    fn no_primary_outcome_is_a_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let run = create_run(&mut c, &p, cid, "m1", None).unwrap();
+        save_pending(&mut c, &p, cid, run, &[EvidenceStep::Outcomes]);
+        let step = pending_steps(&mut c, run).unwrap().remove(0);
+        let none = outcomes(&mut c, &p, cid, 0);
+        save_outcomes(&mut c, step.id, &none).unwrap();
+        let v = overview(&mut c, &p, who, true);
+        assert_eq!(
+            v.notes,
+            [OverviewNote::NoPrimaryOutcome { model: "m1".into() }]
         );
         assert_eq!(v.radars.len(), 1);
         assert!(v.radars[0].outcome.is_none() && v.radars[0].shapes.is_empty());

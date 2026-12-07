@@ -115,3 +115,23 @@ export function renameWithdrewConsent(before: Reviewer, after: ReviewersView): b
   const now = after.reviewers.find((r) => r.id === before.id);
   return before.name_in_export && now !== undefined && now.consented_at === null;
 }
+
+/**
+ * *Always show at once*'s order: `write` turns blinding off, and only once it
+ * is stored does `then` run with the reviewers it gave. A failed write goes to
+ * `report` and `then` never runs, so the setting and the screen agree.
+ */
+export async function afterBlindingOff(
+  write: () => Promise<ReviewersView>,
+  then: (v: ReviewersView) => Promise<void>,
+  report: (e: unknown) => void,
+): Promise<void> {
+  let v: ReviewersView;
+  try {
+    v = await write();
+  } catch (e) {
+    report(e);
+    return;
+  }
+  await then(v);
+}

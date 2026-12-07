@@ -567,7 +567,10 @@ in flight and what is owed stays in `HANDOVER.md`.
   stronger than the section is).
 - **A gap is never a zero.** An axis nothing assessed has no point, and a
   shape with any gap draws no fill (outline only; a fill across a gap would
-  shade unassessed axes).
+  shade unassessed axes). A stored value the axis's scale does not know
+  (damaged data, or a newer bmlib's word) is a gap too, but never *Not
+  assessed*: the table says *Unreadable: ‹value›* (`AxisValue::Unreadable`,
+  #186), and the log names it.
 - **Blinding is per paper**, from the reviewer's own `evidence_shown_marks`.
   Each reviewer's blinding setting (default on, Settings → *Reviewers*)
   decides whether a paper never shown to them opens on the choice; every

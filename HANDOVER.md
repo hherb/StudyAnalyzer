@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-07 (this session: the Overview tab, step 1, on its
-branch; PR #184 merged. Earlier sessions are in git history)._
+_Last updated: 2026-12-08 (this session: the re-pin to bmlib `7af8019b`,
+and the Overview's follow-ups #186 and #187, on branch
+`fix/repin-overview-debt`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -18,12 +19,13 @@ while building* / *As built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `3e65ade9`, bmlib
-  PR #832's merge (2026-12-06: the appraisal file's reader refuses a
-  repeated member name, #828; nothing changes here). What each pin brought
-  and what our code does with it: `git log -p Cargo.toml` and this file's
-  history. Past the pin, bmlib PR #837 (the reader holds records to each
-  other, #829) needs nothing here: it was checked against `export_map.rs`.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7af8019b`, bmlib
+  PR #845's merge (2026-12-07). It brought the appraisal file's #837
+  (records held to each other), #839 (an outcome's `from_proposed` checked
+  against its first paired run's proposals; our export passes) and #840
+  (`AppraisalFile` no longer has `format` or `format_version`: the writer
+  writes them; dropped in `appraisal_export.rs` and `export_map.rs`'s test).
+  What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
@@ -42,33 +44,29 @@ while building* / *As built*.
   phases, each with its plan's *Changed while building* and its calls in
   `docs/DECISIONS.md`: the method (`2026-11-09-evidence-weight-design.md`;
   the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND and
-  never committed) and the machine verdict first
-  (`2026-11-24-evidence-weight-tab-design.md`; bmlib PRs #815 and #817; PR
-  #164 and follow-ups #165, #166 in PR #167); the reader's blinded
-  appraisal (PR #172); the re-pin to bmlib #821 (PR #173: `cargo doc -D
-  warnings` is a gate, `ipc_requests.json` pins the requests the webview
-  builds); phase 4a, bmlib's appraisal file (bmlib PR #827, with #832);
-  4b, reviewers and per-reviewer blinding (PR #175); 4c, consent and the
-  export (PR #178: migration 19, `export_map.rs`, `appraisal_export.rs`,
-  `ReviewerExport.svelte`); phase 4's follow-ups (PR #181: #176, #177,
-  #179, #180 and the re-pin to bmlib `3e65ade9`; PR #182: #177 point 4;
-  PR #184: #183, the Interrogator's unmount disposes its `AppraisalTab`).
-  Each run's first showing is recorded per reviewer
-  (`evidence_shown_marks`) so a later appraisal knows it was not blind.
-  Runs are kept as they were made, never re-judged when bmlib's rules
-  change. Phase 4 is done here.
+  never committed), the machine verdict (PR #164, follow-ups PR #167), the
+  reader's blinded appraisal (PR #172; `ipc_requests.json` pins the
+  requests the webview builds, PR #173), and phase 4: bmlib's appraisal file
+  (bmlib PR #827), reviewers and per-reviewer blinding (PR #175), consent
+  and the export (PR #178), follow-ups (PRs #181, #182, #184). Each run's
+  first showing is recorded per reviewer (`evidence_shown_marks`). Runs are
+  kept as they were made, never re-judged when bmlib's rules change.
+  Phase 4 is done here.
 - **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
-  plan `2026-12-07-overview-1-tab.md` with its *Changed while building*; PR
-  #185): one radar per primary outcome (D1 to D5, overall, precision,
+  plan `2026-12-07-overview-1-tab.md` with its *Changed while building*;
+  merged as PR #185): one radar per primary outcome (D1 to D5, overall, precision,
   certainty) and one for a review's PRISMA sections, a shape per model's run
   and the reviewer's own saved appraisal as the bold outline. Per-reviewer
   blinding setting (migration 20; Settings → *Reviewers*), honoured by the
   Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
   command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
-  in `docs/DECISIONS.md`, *Overview*. Final review fixed in the PR (see the
-  plan's *Changed while building*); deferred: #186 (an off-scale stored
-  value shows as *Not assessed*), #187 (smaller test gaps). Tests at head:
-  core 868 passed and 1 ignored, src-tauri 114, vitest 333.
+  in `docs/DECISIONS.md`, *Overview*. Its deferred follow-ups are fixed on
+  this branch: #186 (an off-scale stored value reads *Unreadable: ‹value›*,
+  `AxisValue::Unreadable`, not *Not assessed*) and #187 (migration 20 and
+  `NoPrimaryOutcome` tested; the tab's logic moved into tested helpers:
+  `nothingToShow`, `fetchOverview`, `openFromOverview` in `overview.ts`,
+  `afterBlindingOff` in `reviewers.ts`). Tests at head: core 870 passed and
+  1 ignored, src-tauri 114, vitest 343.
 
 ## Calls later work builds on
 
@@ -267,10 +265,8 @@ PRISMA, the hand-off, the paper library) are in
     *context window leaves no room* note with *Re-run* and no *Continue*;
     raise the limit and *Continue* is offered again and finishes the run.
 - **Point `/nextsession` and `/fixall` at `docs/DECISIONS.md`** (PR #161's
-  review): `.claude/skills/nextsession/SKILL.md` and
-  `.claude/skills/fixall/SKILL.md` still name only HANDOVER and ROADMAP, so
-  new settled calls would land back in HANDOVER. Left to you, as these are
-  the agent's own instructions.
+  review): both skills name only HANDOVER and ROADMAP. Left to you, as these
+  are the agent's own instructions.
 
 - **Hand check of #149** (needs a real share; CI cannot hang one), with an
   unsandboxed `pnpm tauri dev` and the library on an SMB share: quit, mount

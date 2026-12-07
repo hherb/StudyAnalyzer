@@ -830,11 +830,15 @@ export interface AxisSpec {
   key: string;
   scale: AxisScale;
 }
-/** One shape's value on one axis: no point, and the polygon breaks, when `not_assessed`. */
+/**
+ * One shape's value on one axis: no point, and the polygon breaks, when `not_assessed` or
+ * `unreadable` (a stored value the axis's scale does not know, named in the table).
+ */
 export type AxisValue =
   | { kind: "category"; value: string; position: number }
   | { kind: "share"; share: number }
-  | { kind: "not_assessed" };
+  | { kind: "not_assessed" }
+  | { kind: "unreadable"; value: string };
 /** Where an Overview shape comes from: the reviewer's own appraisal, or a model's run. */
 export type ShapeSource =
   | { kind: "reference" }

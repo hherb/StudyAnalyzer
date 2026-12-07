@@ -1,8 +1,11 @@
 // What the Overview tab draws (design 2026-12-07, §4): the radar's geometry, its values and
-// notes in words, and each model's colour. Pure: the tab and `Radar.svelte` only lay these out.
+// notes in words, and each model's colour, and the tab's loading and opening steps with
+// their effects passed in. The tab and `Radar.svelte` only lay these out.
+import { toCommandError } from "./api";
 import type {
   AxisSpec,
   AxisValue,
+  CommandError,
   EvidenceRunView,
   OverviewNote,
   OverviewRadar,
@@ -52,6 +55,8 @@ const CERTAINTY_KEY = "certainty";
 const PRISMA_TITLE = "PRISMA 2020";
 /** The title of a trial radar no drawn run has an outcome for: the notes under the radars say why. */
 const NO_OUTCOME_TITLE = "Evidence weight: no outcome assessed yet";
+/** The table's word for a stored value the axis's scale does not know (#186). */
+export const UNREADABLE_LABEL = "Unreadable";
 /** Percent in a whole: a share of 1 is 100 %. */
 const PERCENT = 100;
 /** FNV-1a's 32-bit offset basis and prime, for `modelColour`'s hash. */
@@ -69,8 +74,8 @@ export function point(index: number, count: number, position: number, radius: nu
   return { x: Math.cos(a) * position * radius, y: Math.sin(a) * position * radius };
 }
 
-/** How far out a value sits (0 to 1); null for one not assessed, which has no point (§2). */
-function positionOf(value: AxisValue): number | null {
+/** How far out a value sits (0 to 1); null for one not assessed or unreadable, which has no point (§2). */
+export function positionOf(value: AxisValue): number | null {
   if (value.kind === "category") return value.position;
   if (value.kind === "share") return value.share;
   return null;
@@ -123,6 +128,7 @@ function precisionLabel(value: string): string {
 /** `value` on `axis` in words, for the table: each axis on its own scale, a share as a percentage. */
 export function valueLabel(axis: AxisSpec, value: AxisValue): string {
   if (value.kind === "not_assessed") return NOT_ASSESSED_LABEL;
+  if (value.kind === "unreadable") return `${UNREADABLE_LABEL}: ${value.value}`;
   if (value.kind === "share") return `${Math.round(value.share * PERCENT)} %`;
   if (axis.key === PRECISION_KEY) return precisionLabel(value.value);
   if (axis.key === CERTAINTY_KEY) return labelOf(LEVEL_LABELS, value.value);
@@ -230,4 +236,70 @@ export function modelColours(models: readonly string[], palette: readonly string
  */
 export function opensMachineSide(run: EvidenceRunView | null): boolean {
   return run !== null && run.first_shown_at !== null;
+}
+
+/**
+ * Whether the Overview has nothing to show, so it says *No assessment of this
+ * paper yet*: no radar, no note, no hidden model and nothing withheld. A blind
+ * reviewer whose runs are hidden or withheld is never told there is none.
+ */
+export function nothingToShow(view: OverviewView): boolean {
+  return view.radars.length === 0 && view.notes.length === 0 && view.hidden.length === 0 && !view.withheld;
+}
+
+/**
+ * One load of the Overview through `get`: the view, or null after a failure,
+ * which goes to `report` (to log and show) as a `CommandError`. The tab keeps
+ * the view it had and offers *Try again* on null.
+ */
+export async function fetchOverview(
+  get: () => Promise<OverviewView>,
+  report: (err: CommandError) => void,
+): Promise<OverviewView | null> {
+  try {
+    return await get();
+  } catch (e) {
+    report(toCommandError(e));
+    return null;
+  }
+}
+
+/** What an Overview axis or row click acts through: the Interrogator's tabs (`openFromOverview`). */
+export interface OverviewTargets {
+  /** Opens the PRISMA tab. */
+  openPrisma: () => Promise<void>;
+  /** Shows a PRISMA run from the tab's history. */
+  openPrismaRun: (runId: number) => Promise<unknown>;
+  /** Opens the Evidence tab, reading who is appraising first. */
+  openEvidence: () => Promise<void>;
+  /** Whether the reviewer prompt still shows, so no run may be opened. */
+  reviewerPending: () => boolean;
+  /** Shows an Evidence run from the tab's history; false when it failed (reported). */
+  openEvidenceRun: (runId: number) => Promise<boolean>;
+  /** The Evidence run shown now. */
+  shownEvidenceRun: () => EvidenceRunView | null;
+  /** Turns the Evidence tab to the machine's side. */
+  toMachineSide: () => void;
+}
+
+/**
+ * An Overview axis or row was clicked: opens the radar's tab and, when it
+ * names one, that run, as the tab's own history list does. An Evidence run
+ * already recorded shown to the reviewer also turns the tab to the machine's
+ * side (`opensMachineSide`); one never shown, one that failed to open, or
+ * any while the reviewer prompt shows, leaves a blind reviewer the choice.
+ */
+export async function openFromOverview(
+  target: RadarTab["kind"],
+  runId: number | null,
+  t: OverviewTargets,
+): Promise<void> {
+  if (target === "prisma") {
+    await t.openPrisma();
+    if (runId !== null) await t.openPrismaRun(runId);
+    return;
+  }
+  await t.openEvidence();
+  if (runId === null || t.reviewerPending()) return;
+  if ((await t.openEvidenceRun(runId)) && opensMachineSide(t.shownEvidenceRun())) t.toMachineSide();
 }

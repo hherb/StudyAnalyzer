@@ -496,6 +496,30 @@ pub(crate) mod tests {
         assert!(reviewer(&mut c, a).unwrap().blind);
     }
 
+    /// A reviewer stored before migration 20 is blind after it, as migration
+    /// 20 promises (#187).
+    #[test]
+    fn migration_20_keeps_existing_reviewers_blind() {
+        let mut c = bmlib::db::open_memory().unwrap();
+        bmlib::db::run_migrations(
+            &mut c,
+            crate::schema::migrations().into_iter().take(19).collect(),
+        )
+        .unwrap();
+        // As version 19's code stored it: no blind column yet.
+        execute(
+            &mut c,
+            "INSERT INTO reviewers (uuid, name, name_key, expertise)
+             VALUES ('00000000-0000-4000-8000-000000000000', 'Ada', 'ada', 'trainee')",
+            &[],
+        )
+        .unwrap();
+        bmlib::db::run_migrations(&mut c, crate::schema::migrations()).unwrap();
+        let ada = reviewers(&mut c).unwrap();
+        assert_eq!(ada.len(), 1);
+        assert!(ada[0].blind);
+    }
+
     /// Blinding is kept per reviewer and can be turned back on.
     #[test]
     fn set_blinding_is_kept_per_reviewer() {
