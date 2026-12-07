@@ -40,3 +40,34 @@ pub async fn overview<R: Runtime>(
 ) -> Result<OverviewView, CommandError> {
     blocking(app, move |s| overview_with(s, &paper_id, reveal)).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::tests::{reviewer, temp_state};
+    use crate::evidence_commands::tests::paper_with_evidence_run;
+    use studyanalyzer_core::store;
+
+    /// With no reviewer the tab is `invalid_input`; with one, a paper with no
+    /// text is `not_full_text`, and a paper with text opens on that text.
+    #[test]
+    fn refusals_and_the_opening_view() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let (p, _) = paper_with_evidence_run(&mut db, "anthropic:m");
+        let e = overview_with(&s, p.as_str(), false).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
+        reviewer(&mut db);
+        let bare = store::create_paper(&mut db, &Default::default(), None).unwrap();
+        let e = overview_with(&s, bare.as_str(), false).unwrap_err();
+        assert_eq!(
+            (e.kind, e.message.as_str()),
+            (ErrorKind::NotFullText, NO_FULL_TEXT_YET)
+        );
+        let view = overview_with(&s, p.as_str(), false).unwrap();
+        let cid = store::latest_canonical_id(&mut db, &p).unwrap().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(view.canonical_id, cid);
+    }
+}

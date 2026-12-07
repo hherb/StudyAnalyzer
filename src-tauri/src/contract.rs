@@ -1418,7 +1418,8 @@ fn overview_fixture() -> OverviewView {
         value: value.into(),
         position,
     };
-    // The first axis a category, one a gap, the rest as categories.
+    // Placeholders that pin the shape, not meaning: every axis but one is
+    // "high" at the same position, and axis 1 is a gap.
     let trial_values = |first: &str| {
         let mut v = vec![category(first, category_position(0, 3)); trial.len()];
         v[1] = AxisValue::NotAssessed;
