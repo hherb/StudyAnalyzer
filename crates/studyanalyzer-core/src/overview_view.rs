@@ -63,6 +63,12 @@ pub enum OverviewNote {
         /// Why it cannot be read.
         error: String,
     },
+    /// The reviewer's saved appraisal cannot be read (damaged data), so no
+    /// reference is drawn; it stays stored.
+    ReferenceUnreadable {
+        /// Why it cannot be read.
+        error: String,
+    },
 }
 
 /// Everything the Overview tab opens with.
@@ -92,14 +98,17 @@ pub struct OverviewView {
 /// model's newest run on the latest text in the reviewer's list
 /// ([`runs`]) is drawn, and marked shown when it holds a RoB 2 result; with
 /// nothing of the paper shown yet, the judged runs are sent as their models
-/// alone (`hidden`). The reference is the reviewer's own saved appraisal, in
-/// its latest version.
+/// alone (`hidden`), and those models draw no older run. When this open's
+/// marks are the paper's first, the list is read again and drawn whole. The
+/// reference is the reviewer's own saved appraisal not set aside, in its
+/// latest version.
 ///
 /// # Errors
 ///
-/// [`StoreError::NotFound`] when the paper has no canonical text; a damaged
-/// saved appraisal as [`StoreError::Corrupt`]; any other store failure as
-/// [`StoreError`]. A damaged run is a note ([`OverviewNote::Unreadable`]).
+/// [`StoreError::NotFound`] when the paper has no canonical text; any other
+/// store failure as [`StoreError`]. A damaged run is a note
+/// ([`OverviewNote::Unreadable`]), and so is a damaged saved appraisal
+/// ([`OverviewNote::ReferenceUnreadable`]), drawn with no reference.
 pub fn overview_view(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -125,18 +134,42 @@ fn read_view(
         show_paper(db, paper, canonical_id, reviewer)?;
     }
     let mut notes = Vec::new();
-    let drawn = if withheld {
-        Vec::new()
-    } else {
-        drawn_runs(db, paper, canonical_id, reviewer, &mut notes)?
-    };
-    let hidden = if withheld || any_shown(db, paper, reviewer)? {
-        Vec::new()
-    } else {
-        judged_models(db, paper, canonical_id, reviewer)?
-    };
+    let mut drawn = Vec::new();
+    let mut hidden = Vec::new();
+    if !withheld {
+        let shown_before = any_shown(db, paper, reviewer)?;
+        drawn = drawn_runs(db, paper, canonical_id, reviewer, &mut notes)?;
+        let shown = shown_before || any_shown(db, paper, reviewer)?;
+        if shown && !shown_before {
+            // This open's marks showed the paper's verdict, so the list now
+            // holds runs it left out: draw again, so no model is missing.
+            notes.clear();
+            drawn = drawn_runs(db, paper, canonical_id, reviewer, &mut notes)?;
+        } else if !shown {
+            hidden = judged_models(db, paper, canonical_id, reviewer)?;
+            // A hidden model draws no older run, nor a note from one: it
+            // would contradict the verdict hidden.
+            drawn.retain(|r| !hidden.contains(&r.model));
+            notes.retain(
+                |n| !matches!(n, OverviewNote::Unreadable { model, .. } if hidden.contains(model)),
+            );
+        }
+    }
     let reference = match &opening.0 {
-        Some(a) if a.state == AppraisalState::Saved => appraisal(db, a.id)?,
+        // One set aside was discarded by the reader: no reference.
+        Some(a) if a.state == AppraisalState::Saved && !a.set_aside => match appraisal(db, a.id) {
+            Ok(reference) => reference,
+            Err(e) => {
+                let error = damage(e)?;
+                log::error!(
+                    "paper {}: its appraisal {} cannot be read: {error}",
+                    paper.as_str(),
+                    a.id
+                );
+                notes.push(OverviewNote::ReferenceUnreadable { error });
+                None
+            }
+        },
         _ => None,
     };
     let mut radars = trial_radars(reference.as_ref(), &drawn, &mut notes);
@@ -657,6 +690,102 @@ mod tests {
         assert_eq!(run_shapes(&v), [(mine, "m1".into())]);
         assert_eq!(marked(&mut c, who), [mine]);
         assert!(v.notes.is_empty(), "{:?}", v.notes);
+    }
+
+    /// A saved appraisal whose version cannot be read is a note; the view
+    /// goes on with no reference, so every run still draws.
+    #[test]
+    fn a_damaged_reference_is_a_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid, aid, _) = proposed(&mut c);
+        confirm(&mut c, aid, &input(2)).unwrap();
+        answer_low(&mut c, aid, 2);
+        save(&mut c, aid).unwrap();
+        // A saved appraisal whose first record is not frozen: damage.
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisal_versions SET frozen_at = NULL WHERE appraisal_id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let other = judged(&mut c, &p, cid, "m2", &["Confirmed 0"]);
+        let v = overview(&mut c, &p, who, true);
+        // Its paired run reads the appraisal too, so it is a note of its own.
+        assert!(
+            v.notes
+                .iter()
+                .any(|n| matches!(n, OverviewNote::ReferenceUnreadable { error }
+                if error.contains(&format!("appraisal {aid}")))),
+            "{:?}",
+            v.notes
+        );
+        let shapes: Vec<&OverviewShape> = v.radars.iter().flat_map(|r| &r.shapes).collect();
+        assert!(shapes.iter().all(|s| s.source != ShapeSource::Reference));
+        assert!(run_shapes(&v).iter().any(|(id, _)| *id == other));
+    }
+
+    /// A saved appraisal later set aside is no reference: the reader
+    /// discarded it.
+    #[test]
+    fn a_set_aside_appraisal_is_no_reference() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, _, aid, _) = proposed(&mut c);
+        confirm(&mut c, aid, &input(2)).unwrap();
+        answer_low(&mut c, aid, 2);
+        save(&mut c, aid).unwrap();
+        assert!(
+            overview(&mut c, &p, who, false).radars[0].shapes[0].source == ShapeSource::Reference
+        );
+        crate::appraisal_store::set_aside(&mut c, aid).unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert!(v
+            .radars
+            .iter()
+            .flat_map(|r| &r.shapes)
+            .all(|s| s.source != ShapeSource::Reference));
+    }
+
+    /// A hidden model draws no older run and gets no note from one: its
+    /// older not-covered run would contradict the hidden newer verdict.
+    #[test]
+    fn a_hidden_model_draws_no_older_run() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let older = create_run(&mut c, &p, cid, "m1", None).unwrap();
+        let step = pending_steps(&mut c, older).unwrap().remove(0);
+        let cohort = design(&mut c, &p, cid, StudyDesign::CohortProspective, None);
+        save_design(&mut c, step.id, &cohort).unwrap();
+        judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.hidden, ["m1"]);
+        assert!(run_shapes(&v).is_empty());
+        assert!(v.notes.is_empty(), "{:?}", v.notes);
+        assert!(v.radars.is_empty(), "{:?}", v.radars);
+    }
+
+    /// A revealed paired run never marked is drawn and marked, which shows
+    /// the paper's verdict: the same open then draws the other model too.
+    #[test]
+    fn marking_on_this_open_draws_the_rest_too() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid, aid, paired) = proposed(&mut c);
+        confirm(&mut c, aid, &input(2)).unwrap();
+        save_pending(&mut c, &p, cid, paired, &[]);
+        answer_low(&mut c, aid, 2);
+        save(&mut c, aid).unwrap();
+        let other = judged(&mut c, &p, cid, "m2", &["Confirmed 0"]);
+        assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
+        let v = overview(&mut c, &p, who, false);
+        let mut drawn: Vec<i64> = run_shapes(&v).into_iter().map(|(id, _)| id).collect();
+        drawn.sort();
+        drawn.dedup();
+        assert_eq!(drawn, [paired, other]);
+        assert!(v.hidden.is_empty());
+        assert_eq!(marked(&mut c, who), [paired, other]);
     }
 
     /// A check that passed (`true`) or said not suitable.
