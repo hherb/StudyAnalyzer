@@ -588,9 +588,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   model listed as hidden draws no older run and gets no note from one. The
   run list is read again when this open's marks are the paper's first, so
   no model vanishes for one open.
-- **Colours** are unique within a view: each model's hashed slot, then
-  probing to the next free one, models taken in name order. Stable for the
-  same set of models; a model's colour can differ between papers whose
+- **Colours** are unique within a view, up to the palette's
+  size: each model's hashed slot, then probing to the next free one, models
+  taken in name order. Stable for the same set of models; a model's colour can differ between papers whose
   model sets differ. The reference is the text colour.
 - **An axis click** opens the owning tab on that run; on the Evidence tab it
   switches to the machine side only for a run already recorded as shown.

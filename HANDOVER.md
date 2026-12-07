@@ -83,23 +83,24 @@ PRISMA, the hand-off, the paper library) are in
    settles where the export lives and how often it is refreshed.
    **Step 3: transparency**, first the port to bmlib on `condense_text`
    (Rust and Python on par), then a tab and its axis.
-   The maintainer edits the consent text (`config::CONSENT_TEXT`, bumping
-   `CONSENT_VERSION`) before the first real export; the **senior reviewer
-   app** that reads the files is a project of its own (Python, bmlib's
-   reader).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
 3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
-   bmlibrarian_lite; their sandboxed click-throughs are owed in lite's
-   HANDOVER, with leftovers lite #796, #797, #799, #803. Lite's desktop
-   (#789) and Android (#790) follow, each with its own plan.
-4. **What a page cut short should be** (**bmlib #605**, the maintainer's
+   bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
+   leftovers lite #796, #797, #799, #803. Lite's desktop
+   (#789) and Android (#790) follow. The paper card's *Open in
+   StudyAnalyzer* button is left for later (the maintainer's call).
+4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+   bumping `CONSENT_VERSION`, before the first real export; the **senior
+   reviewer app** that reads the files is a project of its own (Python,
+   bmlib's reader).
+5. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-5. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
+6. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
    vite-plugin-svelte without deepmerge (both still so on 2026-11-07).
-6. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
+7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
    4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
