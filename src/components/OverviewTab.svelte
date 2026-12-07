@@ -104,7 +104,7 @@
 <section class="overview" aria-label="Overview" aria-busy={working}>
   {#if view}
     {#if view.withheld}
-      <p class="notice">Your appraisal is open: the machine's verdicts stay hidden until you save it.</p>
+      <p class="notice">Your appraisal is open: the machine's verdicts stay hidden until you save it or set it aside.</p>
     {/if}
     {#if view.hidden.length > 0}
       <div class="notice">

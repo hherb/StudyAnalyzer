@@ -167,12 +167,16 @@ pub fn category_position(index_from_worst: usize, count: usize) -> f64 {
     (index_from_worst + 1) as f64 / count as f64
 }
 
+/// A category scale with the categories `names`, listed from worst to best
+/// as the radar places them (§4.2).
 fn categories(names: &[&str]) -> AxisScale {
     AxisScale::Categories {
         categories: names.iter().map(|s| s.to_string()).collect(),
     }
 }
 
+/// An axis named `key` (the wire key the frontend labels, such as `D1`)
+/// on the scale `scale`.
 fn axis(key: &str, scale: AxisScale) -> AxisSpec {
     AxisSpec {
         key: key.into(),
@@ -288,6 +292,8 @@ pub fn run_values(run: &EvidenceRunView, outcome: &OutcomeView) -> Vec<AxisValue
     )
 }
 
+/// A RoB 2 judgement as the wire names it, which is also its category on a
+/// risk axis (`low`, `some_concerns`, `high`).
 fn judgement_wire(j: Judgement) -> &'static str {
     match j {
         Judgement::Low => "low",

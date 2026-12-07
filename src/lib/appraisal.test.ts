@@ -33,6 +33,7 @@ import {
   domainProgress,
   escalateToggle,
   machineChoice,
+  rereadsChoice,
   unshownToServe,
   overallToggle,
   overrideToggle,
@@ -204,6 +205,21 @@ describe("which side of the tab shows", () => {
 
   test("a paper already shown opens on the machine's runs", () => {
     expect(shownMode(tabView({ any_shown: true }), false, false, false)).toBe("machine");
+  });
+});
+
+describe("the choice read again on returning to the tab", () => {
+  const open = { id: 1, state: "answering" as const, blind: true, set_aside: false };
+
+  test("a choice held from before is read again, as a reveal elsewhere (the Overview) may have shown the paper", () => {
+    expect(rereadsChoice(tabView({}), false)).toBe(true);
+  });
+
+  test("nothing is read again once the choice is made, on a view not loaded, or on any other side", () => {
+    expect(rereadsChoice(tabView({}), true)).toBe(false);
+    expect(rereadsChoice(null, false)).toBe(false);
+    expect(rereadsChoice(tabView({ any_shown: true }), false)).toBe(false);
+    expect(rereadsChoice(tabView({ appraisal: open }), false)).toBe(false);
   });
 });
 

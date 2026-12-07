@@ -147,7 +147,12 @@
               type="checkbox"
               checked={r.blind}
               disabled={busy || calling}
-              onchange={(e) => run("set reviewer blinding", () => api.setReviewerBlinding(r.id, e.currentTarget.checked))}
+              onchange={async (e) => {
+                const target = e.currentTarget;
+                // A failed write leaves the view as it was, so nothing re-renders the box: put it back by hand.
+                if ((await run("set reviewer blinding", () => api.setReviewerBlinding(r.id, target.checked))) === null)
+                  target.checked = r.blind;
+              }}
             />
             {REVIEWER_LABELS.blind}
           </label>

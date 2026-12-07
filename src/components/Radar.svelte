@@ -88,7 +88,7 @@
   <svg
     viewBox="{-WIDTH / 2} {-HEIGHT / 2} {WIDTH} {HEIGHT}"
     role="img"
-    aria-label="Radar of {radarTitle(radar)}; the table below gives its values in words"
+    aria-label="Radar of {radarTitle(radar)}; the table with it gives its values in words"
   >
     {#each rings as r (r)}
       <circle class="ring" r={r * RADIUS} />

@@ -251,13 +251,28 @@ fn key_of(o: &OutcomeView) -> OutcomeKey {
     outcome_key(&o.name, o.timepoint.as_deref())
 }
 
+/// Logs each outcome key met more than once in `keys`, the outcomes of
+/// `whose` (a run and its model, or the reference appraisal). Only a run's
+/// first outcome of a key is matched, so a run's later one is neither drawn
+/// nor listed, and a reference's later one matches the same run outcome
+/// again; the log says so, as the view has no note for it.
+fn warn_duplicate_keys(whose: &str, keys: &[OutcomeKey]) {
+    for (i, key) in keys.iter().enumerate() {
+        if keys[..i].contains(key) {
+            log::warn!("{whose}: outcome key {key:?} is met more than once; only its first outcome is matched");
+        }
+    }
+}
+
 /// The trial radars, one per outcome of the reference (the reviewer's saved
 /// appraisal, or else the newest drawn run with assessed outcomes): the
 /// reference's shape first, then each drawn assessed run's on the outcome it
 /// matches (§4.3). A run's unmatched outcomes, and a run that judged the
 /// design not covered or found no primary outcome, are notes. Drawn runs
 /// with no assessed outcome and no reference give one radar with no outcome
-/// and no shape; no drawn run and no reference give none.
+/// and no shape; no drawn run and no reference give none. Two outcomes of one
+/// key are logged (`warn_duplicate_keys`); taken from a run, they make one
+/// radar.
 fn trial_radars(
     reference: Option<&StoredAppraisal>,
     drawn: &[EvidenceRunView],
@@ -279,6 +294,13 @@ fn trial_radars(
         .iter()
         .filter(|r| r.kind == Some(RunKind::Assessed) && !r.outcomes.is_empty())
         .collect();
+    for r in &assessed {
+        let keys: Vec<OutcomeKey> = r.outcomes.iter().map(key_of).collect();
+        warn_duplicate_keys(
+            &format!("evidence run {} of model {}", r.id, r.model),
+            &keys,
+        );
+    }
     let outcomes: Vec<RadarOutcome> = match (reference, assessed.first()) {
         (Some(a), _) => a
             .outcomes
@@ -307,8 +329,15 @@ fn trial_radars(
         .iter()
         .map(|o| outcome_key(&o.name, o.timepoint.as_deref()))
         .collect();
+    if let Some(a) = reference {
+        warn_duplicate_keys(&format!("appraisal {}", a.id), &keys);
+    }
     let mut radars = Vec::new();
     for (i, outcome) in outcomes.into_iter().enumerate() {
+        // Outcomes taken from a run: one key is one radar (its repeat is warned above).
+        if reference.is_none() && keys[..i].contains(&keys[i]) {
+            continue;
+        }
         let mut shapes = Vec::new();
         if let Some((a, v)) = reference.and_then(|a| a.versions.last().map(|v| (a, v))) {
             shapes.push(OverviewShape {
@@ -619,6 +648,19 @@ mod tests {
                 timepoint: Some("12 months".into()),
             }],
         }));
+    }
+
+    /// A run with two outcomes of one normalised key draws once, on one
+    /// radar, and does not panic (the second is logged, not drawn).
+    #[test]
+    fn a_duplicate_outcome_key_draws_once() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let run = judged(&mut c, &p, cid, "m1", &["Mortality", "mortality."]);
+        let v = overview(&mut c, &p, who, true);
+        assert_eq!(run_shapes(&v), [(run, "m1".into())]);
+        assert_eq!(v.radars.len(), 1, "{:?}", v.radars);
     }
 
     /// A run that judged the design not covered is a note with its design.

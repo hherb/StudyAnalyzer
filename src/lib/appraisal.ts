@@ -174,6 +174,18 @@ export function shownMode(
   return mode === "choice" && machineChosen ? "machine" : mode;
 }
 
+/**
+ * Whether the Evidence tab, opened again on a `view` already loaded, reads
+ * its opening view again: it still holds the choice and the reader has not
+ * made it here (`machineChosen`). A reveal elsewhere (the Overview's *Show
+ * the machine's verdicts*) may have shown the paper meanwhile, and the
+ * opening view withholds every run not yet shown, so reading it again
+ * records nothing.
+ */
+export function rereadsChoice(view: EvidenceView | null, machineChosen: boolean): boolean {
+  return view !== null && !machineChosen && tabMode(view) === "choice";
+}
+
 /** Appraisal `a` as the tab's opening view names it. */
 export function summaryOf(a: AppraisalView): AppraisalSummary {
   return { id: a.id, state: a.state, blind: a.blind, set_aside: a.set_aside_at !== null };

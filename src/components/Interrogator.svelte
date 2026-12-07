@@ -47,6 +47,7 @@
     appraisalMarks,
     machineChoice,
     readerMarks,
+    rereadsChoice,
     shownMode,
     summaryOf,
     unshownToServe,
@@ -389,11 +390,15 @@
    * Opens the Evidence tab: reads who is appraising first and stops at the
    * reviewer prompt when Rust asks for a choice; otherwise opens the tab's
    * view (`openEvidenceView`). The prompt's *Cancel* comes here too, so the
-   * tab never returns on a reviewer Rust no longer serves.
+   * tab never returns on a reviewer Rust no longer serves. A choice held from
+   * before is read again (`rereadsChoice`): the Overview may have shown the
+   * paper meanwhile.
    */
   async function openEvidence() {
     tab = "evidence";
-    if (await readReviewers()) await openEvidenceView();
+    if (!(await readReviewers())) return;
+    if (rereadsChoice(evidence.view, machineChosen)) await reloadEvidence();
+    else await openEvidenceView();
   }
 
   /**
@@ -563,6 +568,16 @@
   });
 </script>
 
+<!-- Whose view the Evidence and Overview tabs show, with *Switch* when another reviewer may be chosen. -->
+{#snippet appraising(r: api.ReviewersView)}
+  <p class="appraising">
+    {REVIEWER_LABELS.appraising} <strong>{currentReviewer(r)?.name}</strong>
+    {#if canSwitch(r)}
+      <button type="button" disabled={!evidenceIdle} onclick={() => (choosing = true)}>{REVIEWER_LABELS.switch}</button>
+    {/if}
+  </p>
+{/snippet}
+
 <div class="interrogator" data-pane={pane}>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected={tab === "interrogator"} onclick={() => (tab = "interrogator")}>Interrogator</button>
@@ -607,6 +622,7 @@
         />
       </section>
     {:else}
+      {@render appraising(reviewers)}
       {#key reviewers.current}
         <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} />
       {/key}
@@ -707,12 +723,7 @@
             oncancel={reviewers.ask ? undefined : openEvidence}
           />
         {:else}
-          <p class="appraising">
-            {REVIEWER_LABELS.appraising} <strong>{currentReviewer(reviewers)?.name}</strong>
-            {#if canSwitch(reviewers)}
-              <button type="button" disabled={!evidenceIdle} onclick={() => (choosing = true)}>{REVIEWER_LABELS.switch}</button>
-            {/if}
-          </p>
+          {@render appraising(reviewers)}
         <EvidenceTab
           run={evidence.shown}
           readOnly={evidence.readOnly}

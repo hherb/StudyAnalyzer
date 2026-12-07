@@ -2479,6 +2479,35 @@ pub(crate) mod tests {
         assert!(show_paper(&mut c, &p, cid, me).unwrap());
     }
 
+    /// An open appraisal whose row cannot be read withholds every run as an
+    /// open one does: nothing is marked. Set aside, it withholds nothing.
+    #[test]
+    fn show_paper_leaves_a_damaged_open_appraisal_blind() {
+        let mut c = open_memory_store().unwrap();
+        let me = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        let aid = crate::appraisal_store::start_appraisal(&mut c, &p, me).unwrap();
+        let run = d1_done(&mut c, &p, cid);
+        // A value of the wrong type: the row cannot be read.
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisals SET confirmed_at = x'00' WHERE id = ?",
+            &[Value::from(aid)],
+        )
+        .unwrap();
+        let opening = crate::appraisal_view::opening_appraisal(&mut c, &p, me).unwrap();
+        assert!(
+            matches!(&opening, (None, Some(d)) if d.id == aid),
+            "{opening:?}"
+        );
+        assert!(withholds(&opening));
+        assert!(!show_paper(&mut c, &p, cid, me).unwrap());
+        assert_eq!(shown_at(&mut c, run, me).unwrap(), None);
+        crate::appraisal_store::set_aside(&mut c, aid).unwrap();
+        assert!(show_paper(&mut c, &p, cid, me).unwrap());
+        assert!(shown_at(&mut c, run, me).unwrap().is_some());
+    }
+
     /// A run paired with another reviewer's appraisal, revealed or not, is
     /// never marked for this one.
     #[test]
