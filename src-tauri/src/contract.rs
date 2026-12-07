@@ -32,6 +32,11 @@ use studyanalyzer_core::library_clear::{ListedFile, ListedPaper, Listing};
 use studyanalyzer_core::library_setting::{Changed, LibraryStatus, PaperProblem, WaitingSource};
 use studyanalyzer_core::llm_settings::{KeySource, LlmSettings, ProviderInfo};
 use studyanalyzer_core::open::OpenOutcome;
+use studyanalyzer_core::overview::{
+    category_position, prisma_axes, trial_axes, AxisValue, OverviewRadar, OverviewShape,
+    RadarOutcome, RadarTab, ShapeSource,
+};
+use studyanalyzer_core::overview_view::{OverviewNote, OverviewView};
 use studyanalyzer_core::pico::PicoEvent;
 use studyanalyzer_core::pico_store::{save_run, NewPicoRun, PicoCheck, PicoOutcome};
 use studyanalyzer_core::prisma::PrismaEvent;
@@ -181,6 +186,7 @@ fn commands() -> Value {
         "evidence_run": {"runId": "number"},
         "run_evidence": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
         "stop_evidence": {},
+        "overview": {"paperId": "string", "reveal": "boolean"},
         "reviewers": {},
         "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
         "choose_reviewer": {"reviewerId": "number"},
@@ -220,7 +226,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 29] = [
+const RETURN_TYPES: [(&str, &str); 30] = [
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
     ("PaperView", "PaperView"),
@@ -235,6 +241,7 @@ const RETURN_TYPES: [(&str, &str); 29] = [
     ("PrismaView", "PrismaView"),
     ("PrismaRunView", "PrismaRunView"),
     ("EvidenceView", "EvidenceView"),
+    ("OverviewView", "OverviewView"),
     ("ReviewersView", "ReviewersView"),
     ("ExportOutcome", "ExportOutcome"),
     ("EvidenceRunView", "EvidenceRunView"),
@@ -281,6 +288,7 @@ fn returns() -> Value {
     let src = concat!(
         include_str!("commands.rs"),
         include_str!("evidence_commands.rs"),
+        include_str!("overview_commands.rs"),
         include_str!("reviewer_commands.rs"),
         include_str!("appraisal_commands.rs")
     );
@@ -1261,6 +1269,7 @@ fn contract() -> Value {
         "evidence_run_assessed": evidence_run_assessed,
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
+        "overview_view": overview_fixture(),
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
         "export_nothing_new": ExportOutcome::NothingNew {
@@ -1392,6 +1401,90 @@ fn contract() -> Value {
         "commands": commands(),
         "returns": returns(),
     })
+}
+
+/// An Overview holding every variant of every Overview enum, assembled by
+/// hand from the public types and the real axes: one coherent paper cannot
+/// show a trial and a review, a drawn reference beside `ReferenceUnreadable`,
+/// and a `NotSuitable` run at once.
+fn overview_fixture() -> OverviewView {
+    let outcome = RadarOutcome {
+        name: "pain".into(),
+        timepoint: Some("12 weeks".into()),
+    };
+    let trial = trial_axes();
+    let prisma = prisma_axes();
+    let category = |value: &str, position| AxisValue::Category {
+        value: value.into(),
+        position,
+    };
+    // The first axis a category, one a gap, the rest as categories.
+    let trial_values = |first: &str| {
+        let mut v = vec![category(first, category_position(0, 3)); trial.len()];
+        v[1] = AxisValue::NotAssessed;
+        v
+    };
+    let mut prisma_values = vec![AxisValue::Share { share: 0.5 }; prisma.len()];
+    prisma_values[0] = AxisValue::NotAssessed;
+    let run = |run_id, model: &str| ShapeSource::Run {
+        run_id,
+        model: model.into(),
+        earlier_rules: run_id == 2,
+        complete: run_id != 2,
+    };
+    let model = |m: &str| m.to_string();
+    OverviewView {
+        canonical_id: 2,
+        blind: true,
+        withheld: false,
+        hidden: vec![model("openai:hidden")],
+        radars: vec![
+            OverviewRadar {
+                tab: RadarTab::Evidence,
+                outcome: Some(outcome.clone()),
+                axes: trial.clone(),
+                shapes: vec![
+                    OverviewShape {
+                        source: ShapeSource::Reference,
+                        values: trial_values("high"),
+                    },
+                    OverviewShape {
+                        source: run(1, "anthropic:claude"),
+                        values: trial_values("high"),
+                    },
+                ],
+            },
+            OverviewRadar {
+                tab: RadarTab::Prisma,
+                outcome: None,
+                axes: prisma.clone(),
+                shapes: vec![OverviewShape {
+                    source: run(2, "anthropic:claude"),
+                    values: prisma_values,
+                }],
+            },
+        ],
+        notes: vec![
+            OverviewNote::NotCovered {
+                model: model("m"),
+                design: Some("cohort_prospective".into()),
+            },
+            OverviewNote::NoPrimaryOutcome { model: model("m") },
+            OverviewNote::OtherOutcomes {
+                model: model("m"),
+                outcomes: vec![outcome],
+            },
+            OverviewNote::NotSuitable { model: model("m") },
+            OverviewNote::Unreadable {
+                model: model("m"),
+                tab: RadarTab::Prisma,
+                error: "bad row".into(),
+            },
+            OverviewNote::ReferenceUnreadable {
+                error: "bad row".into(),
+            },
+        ],
+    }
 }
 
 /// The values serialise exactly as the committed fixture. After a deliberate

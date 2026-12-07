@@ -95,6 +95,12 @@ import {
   type OpenOutcome,
   type PaperSummary,
   type PaperView,
+  type AxisSpec,
+  type OverviewNote,
+  type OverviewRadar,
+  type OverviewShape,
+  type RadarOutcome,
+  type OverviewView,
   type PicoExtractionView,
   type PicoPartView,
   type PicoRunSummary,
@@ -242,6 +248,11 @@ const keysMatch: [
   SameKeys<NonNullable<Saved["compare"]>["outcomes"][number], CompareOutcomeView>,
   SameKeys<NonNullable<Saved["compare"]>["outcomes"][number]["questions"][number], CompareRowView>,
   SameKeys<typeof fixture.appraisal_event_progress, AppraisalEvent>,
+  SameKeys<typeof fixture.overview_view, OverviewView>,
+  SameKeys<(typeof fixture.overview_view.radars)[number], OverviewRadar>,
+  SameKeys<(typeof fixture.overview_view.radars)[number]["axes"][number], AxisSpec>,
+  SameKeys<(typeof fixture.overview_view.radars)[number]["shapes"][number], OverviewShape>,
+  SameKeys<NonNullable<(typeof fixture.overview_view.radars)[number]["outcome"]>, RadarOutcome>,
   SameKeys<typeof fixture.library_status, LibraryStatus>,
   SameKeys<typeof fixture.library_status.counts, PlaceCounts>,
   SameKeys<(typeof fixture.library_status.waiting)[number], WaitingSource>,
@@ -265,6 +276,7 @@ const keysMatch: [
   true, true, true, true, true,
   true, true,
   true, true, true,
+  true, true, true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -306,6 +318,7 @@ const valuesMatch: [
   Widen<PrismaEvent>,
   Widen<PrismaEvent>,
   Widen<EvidenceView>,
+  Widen<OverviewView>,
   Widen<EvidenceRunView>,
   Widen<EvidenceRunView>,
   Widen<EvidenceRunView>,
@@ -360,6 +373,7 @@ const valuesMatch: [
   fixture.prisma_rechecking,
   fixture.prisma_other,
   fixture.evidence_view,
+  fixture.overview_view,
   fixture.evidence_run_assessed,
   fixture.evidence_run_not_covered,
   fixture.evidence_run_no_primary_outcome,
@@ -537,6 +551,20 @@ describe("the Rust↔TS contract", () => {
     expect(c.text).toBe("Body 😀 text.");
   });
 
+  test("the overview carries every tag of every enum the frontend branches on", () => {
+    const view = fixture.overview_view;
+    const kinds = (xs: { kind: string }[]) => [...new Set(xs.map((x) => x.kind))].sort();
+    expect(kinds(view.notes)).toEqual(
+      ["no_primary_outcome", "not_covered", "not_suitable", "other_outcomes", "reference_unreadable", "unreadable"],
+    );
+    expect(kinds(view.radars.map((r) => r.tab))).toEqual(["evidence", "prisma"]);
+    expect(kinds(view.radars.flatMap((r) => r.axes.map((a) => a.scale)))).toEqual(["categories", "share"]);
+    expect(kinds(view.radars.flatMap((r) => r.shapes.map((s) => s.source)))).toEqual(["reference", "run"]);
+    expect(kinds(view.radars.flatMap((r) => r.shapes.flatMap((s) => s.values)))).toEqual(
+      ["category", "not_assessed", "share"],
+    );
+  });
+
   test("appraisal states, events and spans carry Rust's tags, and the machine is hidden until the reveal", () => {
     const states = [fixture.appraisal_confirming, fixture.appraisal_answering, fixture.appraisal_saved].map(
       (a) => a.state,
@@ -661,6 +689,7 @@ describe("the Rust↔TS contract", () => {
       api.evidenceRun(1),
       api.runEvidence("p1", 1, onEvidenceEvent),
       api.stopEvidence(),
+      api.overview("p1", true),
       api.reviewers(),
       api.addReviewer("Ada", "trainee", true),
       api.chooseReviewer(1),

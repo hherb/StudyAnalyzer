@@ -4099,6 +4099,10 @@
     "original_pdf": {
       "paperId": "string"
     },
+    "overview": {
+      "paperId": "string",
+      "reveal": "boolean"
+    },
     "paper_view": {
       "paperId": "string"
     },
@@ -7128,6 +7132,339 @@
     ],
     "paper_id": "p1",
     "status": "ready"
+  },
+  "overview_view": {
+    "blind": true,
+    "canonical_id": 2,
+    "hidden": [
+      "openai:hidden"
+    ],
+    "notes": [
+      {
+        "design": "cohort_prospective",
+        "kind": "not_covered",
+        "model": "m"
+      },
+      {
+        "kind": "no_primary_outcome",
+        "model": "m"
+      },
+      {
+        "kind": "other_outcomes",
+        "model": "m",
+        "outcomes": [
+          {
+            "name": "pain",
+            "timepoint": "12 weeks"
+          }
+        ]
+      },
+      {
+        "kind": "not_suitable",
+        "model": "m"
+      },
+      {
+        "error": "bad row",
+        "kind": "unreadable",
+        "model": "m",
+        "tab": {
+          "kind": "prisma"
+        }
+      },
+      {
+        "error": "bad row",
+        "kind": "reference_unreadable"
+      }
+    ],
+    "radars": [
+      {
+        "axes": [
+          {
+            "key": "D1",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "D2",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "D3",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "D4",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "D5",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "overall",
+            "scale": {
+              "categories": [
+                "high",
+                "some_concerns",
+                "low"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "precision",
+            "scale": {
+              "categories": [
+                "-2",
+                "-1",
+                "0"
+              ],
+              "kind": "categories"
+            }
+          },
+          {
+            "key": "certainty",
+            "scale": {
+              "categories": [
+                "very_low",
+                "low",
+                "moderate",
+                "high"
+              ],
+              "kind": "categories"
+            }
+          }
+        ],
+        "outcome": {
+          "name": "pain",
+          "timepoint": "12 weeks"
+        },
+        "shapes": [
+          {
+            "source": {
+              "kind": "reference"
+            },
+            "values": [
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "not_assessed"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              }
+            ]
+          },
+          {
+            "source": {
+              "complete": true,
+              "earlier_rules": false,
+              "kind": "run",
+              "model": "anthropic:claude",
+              "run_id": 1
+            },
+            "values": [
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "not_assessed"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              },
+              {
+                "kind": "category",
+                "position": 0.3333333333333333,
+                "value": "high"
+              }
+            ]
+          }
+        ],
+        "tab": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "axes": [
+          {
+            "key": "title",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "abstract",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "introduction",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "methods",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "results",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "discussion",
+            "scale": {
+              "kind": "share"
+            }
+          },
+          {
+            "key": "other_information",
+            "scale": {
+              "kind": "share"
+            }
+          }
+        ],
+        "outcome": null,
+        "shapes": [
+          {
+            "source": {
+              "complete": false,
+              "earlier_rules": true,
+              "kind": "run",
+              "model": "anthropic:claude",
+              "run_id": 2
+            },
+            "values": [
+              {
+                "kind": "not_assessed"
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              },
+              {
+                "kind": "share",
+                "share": 0.5
+              }
+            ]
+          }
+        ],
+        "tab": {
+          "kind": "prisma"
+        }
+      }
+    ],
+    "withheld": false
   },
   "paper_summary": {
     "id": "p1",
@@ -10237,6 +10574,7 @@
     "open_identifier": "OpenOutcome",
     "open_paste": "OpenOutcome",
     "original_pdf": "ArrayBuffer",
+    "overview": "OverviewView",
     "paper_view": "PaperView",
     "paper_view_at": "PaperView",
     "pending_handoffs": "HandoffSummary[]",
