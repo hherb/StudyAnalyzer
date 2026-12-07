@@ -149,9 +149,8 @@ blinding setting) is merged (PR #185; its follow-ups #186 and #187 in PR
 #188); two steps are left. Step 2, retraction status as a paper-level axis,
 on bmlib's `retraction_status`, waits for the Retraction Watch download
 (decided 2026-12-07; where the export lives and its refresh are that step's
-plan). Step 3, transparency:
-the port to bmlib on `condense_text` (Rust and Python on par), then a tab
-and its axis.
+plan). Step 3, transparency: the port to bmlib on `condense_text` (Rust and
+Python on par), then a tab and its axis.
 
 Further analysis tabs (transparency, retraction status: the Overview's steps
 3 and 2 above), each its own tab on the PICO pattern (the PRISMA 2020 tab is
