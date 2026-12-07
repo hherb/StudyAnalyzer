@@ -57,16 +57,15 @@ while building* / *As built*.
   (`evidence_shown_marks`) so a later appraisal knows it was not blind.
   Runs are kept as they were made, never re-judged when bmlib's rules
   change. Phase 4 is done here.
-- **The Overview tab, step 1** (design
-  `2026-12-07-overview-radar-design.md`, plan `2026-12-07-overview-1-tab.md`
-  with its *Changed while building*; this branch's PR, not yet opened): one
-  radar per primary outcome (D1 to D5, overall, precision, certainty) and
-  one for a review's PRISMA sections, a shape per model's run and the
-  reviewer's own saved appraisal as the bold outline. Per-reviewer blinding
-  setting (migration 20; Settings → *Reviewers*), honoured by the Evidence
-  tab too. `overview.rs` and `overview_view.rs` (core), `overview` command,
-  `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls in
-  `docs/DECISIONS.md`, *Overview*. Tests at head: core 857 passed and 1
+- **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
+  plan `2026-12-07-overview-1-tab.md` with its *Changed while building*; PR
+  #185): one radar per primary outcome (D1 to D5, overall, precision,
+  certainty) and one for a review's PRISMA sections, a shape per model's run
+  and the reviewer's own saved appraisal as the bold outline. Per-reviewer
+  blinding setting (migration 20; Settings → *Reviewers*), honoured by the
+  Evidence tab too. `overview.rs` and `overview_view.rs` (core), `overview`
+  command, `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls
+  in `docs/DECISIONS.md`, *Overview*. Tests at head: core 857 passed and 1
   ignored, src-tauri 114, vitest 330.
 
 ## Calls later work builds on

@@ -145,7 +145,7 @@ migration once profiling shows a slow tab.
 
 The Overview tab (`2026-12-07-overview-radar-design.md`, §7): step 1 (the
 radars for the Evidence weight and PRISMA runs, the overlay, matching and the
-blinding setting) is built, in this branch's PR; two steps are left. Step 2,
+blinding setting) is built, in PR #185; two steps are left. Step 2,
 retraction status as a paper-level axis, on bmlib's `retraction_status`,
 waits for the Retraction Watch download (decided 2026-12-07; where the
 export lives and its refresh are that step's plan). Step 3, transparency:
