@@ -1,6 +1,6 @@
 # The Overview tab (a radar of every assessment): design
 
-_2026-12-07. Status: draft for the maintainer's approval. Builds on the
+_2026-12-07. Status: approved by the maintainer 2026-12-07. Builds on the
 [main design](2026-10-21-studyanalyzer-design.md) (its rules, bmlib first, one
 canonical text, persist everything, sandbox, all apply), the
 [Evidence weight method](2026-11-09-evidence-weight-design.md) (EW), the
@@ -214,9 +214,12 @@ recorded.
    unchecked, clear), on bmlib's `retraction_status`, which takes the
    Retraction Watch export, Crossref and PubMed's label. Without the
    export (a 65 MB CC0 CSV that takes minutes to fetch) a paper can never
-   be *clear*, only *unchecked*. **The maintainer decides** at that step
-   whether StudyAnalyzer fetches the export (and where it lives: the
-   shared paper library is the candidate, so every app keeps one copy).
+   be *clear*, only *unchecked*. **Decided** (2026-12-07): StudyAnalyzer
+   fetches the export, and the retraction check waits for that download to
+   finish and says so (*Waiting for the Retraction Watch database to
+   download…*), rather than judging without it. Where the export lives
+   (the shared paper library is the candidate, so every app keeps one
+   copy) and how often it is refreshed are that step's plan.
 3. **Transparency**: first a bmlib item, porting bmlibrarian's
    `transparency_agent` (funding, conflicts of interest, data
    availability, author contributions, trial registration) to bmlib, Rust
