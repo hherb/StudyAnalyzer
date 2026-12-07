@@ -554,7 +554,7 @@ in flight and what is owed stays in `HANDOVER.md`.
 ## Overview (plan `2026-12-07-overview-1-tab.md`)
 
 - **Axes and scales** (`overview.rs`; design §4.2). A trial radar has
-  `d1`..`d5` and `overall` (high, some concerns, low), `precision` (−2, −1,
+  `D1`..`D5` and `overall` (high, some concerns, low), `precision` (−2, −1,
   0 levels lost, from the ladder's `crosses_no_effect`, `small_trial` and
   `no_interval` steps only; `sample_size_unknown` costs nothing) and
   `certainty` (very low .. high). Outward is stronger. Category *i* of *n*,

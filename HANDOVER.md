@@ -66,8 +66,8 @@ while building* / *As built*.
   setting (migration 20; Settings → *Reviewers*), honoured by the Evidence
   tab too. `overview.rs` and `overview_view.rs` (core), `overview` command,
   `OverviewTab.svelte`, `Radar.svelte`, `src/lib/overview.ts`. Calls in
-  `docs/DECISIONS.md`, *Overview*. Tests at head: core 855 passed and 1
-  ignored, src-tauri 114, vitest 328.
+  `docs/DECISIONS.md`, *Overview*. Tests at head: core 857 passed and 1
+  ignored, src-tauri 114, vitest 330.
 
 ## Calls later work builds on
 
@@ -89,9 +89,9 @@ PRISMA, the hand-off, the paper library) are in
 3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
-   leftovers lite #796, #797, #799, #803. Lite's desktop
-   (#789) and Android (#790) follow. The paper card's *Open in
-   StudyAnalyzer* button is left for later (the maintainer's call).
+   leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
+   (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
+   for later (the maintainer's call).
 4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
@@ -113,11 +113,11 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] a paper with two models' Evidence runs and a saved appraisal shows
     two shapes and the bold outline;
   - [ ] blinding on, never shown: the models are listed as hidden; *Show the
-    machine's verdicts* draws them, and the Evidence tab then opens on the
-    runs;
+    machine's verdicts* draws them. Evidence choice → Overview *Show the
+    machine's verdicts* → back to Evidence: it opens on the runs;
+  - [ ] the Overview says *Appraising: ‹name›*, with *Switch*;
   - [ ] an open blind appraisal: *withheld*, and it stays blind;
-  - [ ] blinding off in Settings: the Evidence tab opens on the runs without
-    the choice;
+  - [ ] blinding off in Settings: Evidence opens on the runs, no choice;
   - [ ] a run with other outcomes: the note; a review with a PRISMA run: the
     section radar; an axis click opens that run in its tab;
   - [ ] never seen yet: axis label placement, the 6 shared rings on trial
