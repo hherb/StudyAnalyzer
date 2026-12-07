@@ -122,8 +122,8 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] a run stopped before its outcomes: the radar is titled *Evidence
     weight: no outcome assessed yet* and the note names the model;
   - [ ] an off-scale stored value (set `ladder_level` to `certain` in
-    `evidence_outcome_results`): no point on that axis, no fill, and the table
-    reads *Unreadable: certain*;
+    `evidence_outcome_results`): no point on that axis, no fill, and the
+    table reads *Unreadable: certain*;
   - [ ] never seen yet: axis label placement, the 6 shared rings on trial
     radars (3 categories on some axes, 4 on certainty), phone width, dark
     mode.
