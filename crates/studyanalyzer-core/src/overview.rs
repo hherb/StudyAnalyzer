@@ -1,0 +1,721 @@
+//! The Overview's pure core (design 2026-12-07, §4.2 and §4.3): the types
+//! the radars are made of, outcome matching, and turning the views the other
+//! tabs already make into axis values. No database here; the store side
+//! assembles these.
+//!
+//! No new score is made: every value is a judgement a tab already makes,
+//! on its own scale, and a gap is never a zero ([`AxisValue::NotAssessed`]).
+
+use bmlib::quality::prisma2020_checklist::{ChecklistSection, CHECKLIST};
+use bmlib::quality::{Domain, Judgement};
+use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
+
+use crate::appraisal::effective;
+use crate::appraisal_rows::{StoredAppraisal, StoredVersion};
+use crate::config::{PARTLY_REPORTED_CREDIT, PRECISION_REASONS, PRECISION_WORST_LOSS};
+use crate::evidence_store::domain_name;
+use crate::evidence_view::{EvidenceRunView, LadderStepView, OutcomeView};
+use crate::prisma_view::PrismaRunView;
+
+/// A risk-of-bias judgement scale, worst to best (D1 to D5 and `overall`).
+const RISK_CATEGORIES: [&str; 3] = ["high", "some_concerns", "low"];
+/// The precision scale: levels lost, worst to best.
+const PRECISION_CATEGORIES: [&str; 3] = ["-2", "-1", "0"];
+/// The certainty scale, worst to best.
+const CERTAINTY_CATEGORIES: [&str; 4] = ["very_low", "low", "moderate", "high"];
+/// The key of the overall risk-of-bias axis.
+const OVERALL_KEY: &str = "overall";
+/// The key of the precision axis.
+const PRECISION_KEY: &str = "precision";
+/// The key of the certainty axis.
+const CERTAINTY_KEY: &str = "certainty";
+
+/// How an axis's values are placed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AxisScale {
+    /// Fixed categories, worst first; category *i* of *n* sits at (*i*+1)/*n*.
+    Categories {
+        /// The category names, worst first.
+        categories: Vec<String>,
+    },
+    /// A share from 0 to 1, drawn at its own value.
+    Share,
+}
+
+/// One axis of a radar.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AxisSpec {
+    /// The axis's key (`D1`, `overall`, a PRISMA section's wire string, …).
+    pub key: String,
+    /// How its values are placed.
+    pub scale: AxisScale,
+}
+
+/// One shape's value on one axis.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AxisValue {
+    /// A category and where it is drawn (radius 0 to 1).
+    Category {
+        /// The category's name; precision's may lie beyond its scale (`-3`).
+        value: String,
+        /// The radius, (*i*+1)/*n*.
+        position: f64,
+    },
+    /// A share of items reported.
+    Share {
+        /// 0 to 1.
+        share: f64,
+    },
+    /// Nothing assessed it: no point, and the polygon breaks here.
+    NotAssessed,
+}
+
+/// Where a shape comes from.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ShapeSource {
+    /// The reviewer's own appraisal.
+    Reference,
+    /// A model's run.
+    Run {
+        /// The run's id.
+        run_id: i64,
+        /// The `provider:model` that ran it.
+        model: String,
+        /// Whether it was made under earlier rules.
+        earlier_rules: bool,
+        /// Whether the run is complete.
+        complete: bool,
+    },
+}
+
+/// One polygon.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OverviewShape {
+    /// Where it comes from.
+    pub source: ShapeSource,
+    /// `values[i]` is the radar's `axes[i]`'s.
+    pub values: Vec<AxisValue>,
+}
+
+/// The tab a radar's axes belong to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RadarTab {
+    /// Evidence weight (a trial).
+    Evidence,
+    /// PRISMA (a review).
+    Prisma,
+}
+
+/// The outcome a trial radar is for.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RadarOutcome {
+    /// The outcome as named.
+    pub name: String,
+    /// When it was measured.
+    pub timepoint: Option<String>,
+}
+
+/// One radar.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OverviewRadar {
+    /// The tab owning its axes.
+    pub tab: RadarTab,
+    /// The outcome, for a trial radar.
+    pub outcome: Option<RadarOutcome>,
+    /// Its axes.
+    pub axes: Vec<AxisSpec>,
+    /// Its shapes.
+    pub shapes: Vec<OverviewShape>,
+}
+
+/// An outcome's name and timepoint, normalised (§4.3); equal keys are the
+/// same outcome. Fields are private so a key only comes from [`outcome_key`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OutcomeKey {
+    name: String,
+    timepoint: Option<String>,
+}
+
+/// NFKC, lower case, every non-alphanumeric character a space, whitespace
+/// runs collapsed, trimmed.
+fn normalise(text: &str) -> String {
+    let spaced: String = text
+        .nfkc()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The matching key of an outcome (§4.3). A blank timepoint is absent, so two
+/// absent timepoints are equal.
+pub fn outcome_key(name: &str, timepoint: Option<&str>) -> OutcomeKey {
+    OutcomeKey {
+        name: normalise(name),
+        timepoint: timepoint.map(normalise).filter(|t| !t.is_empty()),
+    }
+}
+
+/// The radius of category `index_from_worst` of `count`: (*i*+1)/*n*, so the
+/// worst category is still off the centre (§4.2).
+pub fn category_position(index_from_worst: usize, count: usize) -> f64 {
+    (index_from_worst + 1) as f64 / count as f64
+}
+
+fn categories(names: &[&str]) -> AxisScale {
+    AxisScale::Categories {
+        categories: names.iter().map(|s| s.to_string()).collect(),
+    }
+}
+
+fn axis(key: &str, scale: AxisScale) -> AxisSpec {
+    AxisSpec {
+        key: key.into(),
+        scale,
+    }
+}
+
+/// The axes of a trial radar: D1 to D5, overall, precision, certainty.
+pub fn trial_axes() -> Vec<AxisSpec> {
+    let mut axes: Vec<_> = Domain::ALL
+        .into_iter()
+        .map(|d| axis(domain_name(d), categories(&RISK_CATEGORIES)))
+        .collect();
+    axes.push(axis(OVERALL_KEY, categories(&RISK_CATEGORIES)));
+    axes.push(axis(PRECISION_KEY, categories(&PRECISION_CATEGORIES)));
+    axes.push(axis(CERTAINTY_KEY, categories(&CERTAINTY_CATEGORIES)));
+    axes
+}
+
+/// The checklist's sections, in checklist order, each once.
+fn sections() -> Vec<ChecklistSection> {
+    let mut out: Vec<ChecklistSection> = Vec::new();
+    for item in CHECKLIST.iter() {
+        if !out.contains(&item.section) {
+            out.push(item.section);
+        }
+    }
+    out
+}
+
+/// The axes of a review radar: one share per checklist section.
+pub fn prisma_axes() -> Vec<AxisSpec> {
+    sections()
+        .into_iter()
+        .map(|s| axis(s.as_str(), AxisScale::Share))
+        .collect()
+}
+
+/// `name` as a place on `scale_names`, or a gap (logged) when it is none.
+fn category(scale_names: &[&str], name: Option<&str>) -> AxisValue {
+    let Some(name) = name else {
+        return AxisValue::NotAssessed;
+    };
+    match scale_names.iter().position(|c| *c == name) {
+        Some(i) => AxisValue::Category {
+            value: name.into(),
+            position: category_position(i, scale_names.len()),
+        },
+        None => {
+            log::warn!("overview: {name:?} is not on the scale {scale_names:?}; left as a gap");
+            AxisValue::NotAssessed
+        }
+    }
+}
+
+/// The precision axis: the levels the ladder lost to imprecision (§4.2).
+fn precision(steps: &[LadderStepView]) -> AxisValue {
+    let loss: u32 = steps
+        .iter()
+        .filter(|s| PRECISION_REASONS.contains(&s.reason.as_str()))
+        .map(|s| u32::from(s.levels))
+        .sum();
+    let worst = u32::from(PRECISION_WORST_LOSS);
+    if loss > worst {
+        log::debug!("overview: {loss} levels lost to imprecision, drawn at the worst position");
+    }
+    let count = PRECISION_CATEGORIES.len();
+    AxisValue::Category {
+        value: if loss == 0 {
+            "0".into()
+        } else {
+            format!("-{loss}")
+        },
+        position: category_position(count - 1 - loss.min(worst) as usize, count),
+    }
+}
+
+/// A trial radar's values from the pieces: D1 to D5, overall, the ladder.
+fn trial_values(
+    domains: [Option<&str>; 5],
+    overall: Option<&str>,
+    ladder_level: Option<&str>,
+    steps: Option<&[LadderStepView]>,
+) -> Vec<AxisValue> {
+    let mut v: Vec<_> = domains
+        .iter()
+        .map(|j| category(&RISK_CATEGORIES, *j))
+        .collect();
+    v.push(category(&RISK_CATEGORIES, overall));
+    v.push(steps.map_or(AxisValue::NotAssessed, precision));
+    v.push(category(&CERTAINTY_CATEGORIES, ladder_level));
+    v
+}
+
+/// The values of a model's run for one of its outcomes, in [`trial_axes`]
+/// order. A pending or failed step has no judgement and so is a gap.
+pub fn run_values(run: &EvidenceRunView, outcome: &OutcomeView) -> Vec<AxisValue> {
+    let judged = |d: Domain| -> Option<&str> {
+        let name = domain_name(d);
+        let view = if d == Domain::D1 {
+            run.study.as_ref()
+        } else {
+            outcome.domains.iter().find(|v| v.domain == name)
+        };
+        view.and_then(|v| v.judgement.as_deref())
+    };
+    let ds = Domain::ALL.map(judged);
+    trial_values(
+        ds,
+        outcome.overall.as_deref(),
+        outcome.ladder.as_ref().map(|l| l.level.as_str()),
+        outcome.ladder.as_ref().map(|l| l.steps.as_slice()),
+    )
+}
+
+fn judgement_wire(j: Judgement) -> &'static str {
+    match j {
+        Judgement::Low => "low",
+        Judgement::SomeConcerns => "some_concerns",
+        Judgement::High => "high",
+    }
+}
+
+/// The values of the reviewer's appraisal, in the given version, for the
+/// confirmed outcome `outcome`: a reader's override wins over the derived
+/// verdict. The appraisal itself is not read; a version is all it takes.
+pub fn appraisal_values(
+    _appraisal: &StoredAppraisal,
+    version: &StoredVersion,
+    outcome: usize,
+) -> Vec<AxisValue> {
+    let judged = |d: Domain| -> Option<&'static str> {
+        let want = (d != Domain::D1).then_some(outcome);
+        version
+            .domains
+            .iter()
+            .find(|r| r.domain == d && r.outcome == want)
+            .and_then(|r| effective(r.derived, r.override_))
+            .map(judgement_wire)
+    };
+    let ds = Domain::ALL.map(judged);
+    let row = version.overalls.iter().find(|o| o.outcome == outcome);
+    let overall = row
+        .and_then(|o| effective(o.derived, o.override_))
+        .map(judgement_wire);
+    let steps: Option<Vec<LadderStepView>> = row
+        .and_then(|o| o.ladder_steps_json.as_deref())
+        .and_then(|json| {
+            serde_json::from_str(json)
+                .map_err(|e| log::warn!("overview: a stored ladder did not parse: {e}"))
+                .ok()
+        });
+    trial_values(
+        ds,
+        overall,
+        row.and_then(|o| o.ladder_level.as_deref()),
+        steps.as_deref(),
+    )
+}
+
+/// The values of a PRISMA run, in [`prisma_axes`] order: per section the
+/// share of applicable items reported (§4.2). A section with no applicable
+/// item, or with an item not assessed, is a gap.
+pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
+    sections()
+        .into_iter()
+        .map(|section| {
+            let mut credit = 0.0;
+            let mut applicable = 0usize;
+            for item in run.items.iter().filter(|i| i.section == section.as_str()) {
+                match item.judgement.as_deref() {
+                    Some("reported") => credit += 1.0,
+                    Some("partly_reported") => credit += PARTLY_REPORTED_CREDIT,
+                    Some("not_reported") => {}
+                    Some("not_applicable" | "reported_elsewhere") => continue,
+                    other => {
+                        if other.is_some() {
+                            log::warn!("overview: unknown PRISMA judgement {other:?}");
+                        }
+                        return AxisValue::NotAssessed;
+                    }
+                }
+                applicable += 1;
+            }
+            if applicable == 0 {
+                AxisValue::NotAssessed
+            } else {
+                AxisValue::Share {
+                    share: credit / applicable as f64,
+                }
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::appraisal_rows::{
+        AppraisalState, ReaderDomain, ReaderOverall, StoredAppraisal, StoredVersion,
+    };
+    use crate::evidence_store::{RunStatus, StepStatus};
+    use crate::evidence_view::{
+        DomainView, EvidenceRunView, LadderStepView, LadderView, OutcomeView, QuotesView,
+    };
+    use crate::prisma_view::{KeyGapsView, PrismaItemView, PrismaRunView};
+    use crate::store::PaperId;
+    use bmlib::quality::Domain;
+
+    fn quotes() -> QuotesView {
+        QuotesView {
+            citations: vec![],
+            quotes_not_found: vec![],
+            quotes_contradicted: vec![],
+            quotes_dropped: 0,
+        }
+    }
+
+    fn domain(name: &str, judgement: Option<&str>) -> DomainView {
+        DomainView {
+            domain: name.into(),
+            name: name.into(),
+            status: if judgement.is_some() {
+                StepStatus::Done
+            } else {
+                StepStatus::Pending
+            },
+            error: None,
+            judgement: judgement.map(String::from),
+            condensed: false,
+            answers: vec![],
+            ignored: vec![],
+            facts: None,
+            measurements: vec![],
+            analysis: None,
+        }
+    }
+
+    fn step(reason: &str, levels: u8) -> LadderStepView {
+        LadderStepView {
+            reason: reason.into(),
+            judgement: None,
+            n: None,
+            threshold: None,
+            levels,
+        }
+    }
+
+    fn ladder(level: &str, steps: Vec<LadderStepView>) -> LadderView {
+        LadderView {
+            start: "high".into(),
+            level: level.into(),
+            weight: 0.5,
+            steps,
+        }
+    }
+
+    fn outcome(
+        domains: Vec<DomainView>,
+        overall: Option<&str>,
+        ladder: Option<LadderView>,
+    ) -> OutcomeView {
+        OutcomeView {
+            index: 0,
+            name: "o".into(),
+            timepoint: None,
+            result: None,
+            result_error: None,
+            quotes: quotes(),
+            domains,
+            escalation: None,
+            escalation_error: None,
+            overall: overall.map(String::from),
+            ladder,
+            ladder_error: None,
+            second_look_failures: vec![],
+        }
+    }
+
+    fn run(study: Option<DomainView>, outcomes: Vec<OutcomeView>) -> EvidenceRunView {
+        EvidenceRunView {
+            id: 1,
+            canonical_id: 1,
+            model: "m".into(),
+            created_at: String::new(),
+            first_shown_at: None,
+            status: RunStatus::Complete,
+            kind: None,
+            earlier_rules: false,
+            too_long: false,
+            condensed: false,
+            design: None,
+            outcomes,
+            study,
+            assessed_outcomes: 0,
+            paper_weight: None,
+            failed_steps: vec![],
+            has_rob2_result: true,
+        }
+    }
+
+    fn cat(value: &str, position: f64) -> AxisValue {
+        AxisValue::Category {
+            value: value.into(),
+            position,
+        }
+    }
+
+    #[test]
+    fn outcome_keys() {
+        assert_eq!(
+            outcome_key("HbA1c, change", Some("12 Weeks")),
+            outcome_key("hba1c change", Some("12 weeks"))
+        );
+        assert_eq!(outcome_key("ﬁbrosis", None), outcome_key("fibrosis", None));
+        assert_ne!(outcome_key("IL-6", None), outcome_key("IL-β", None));
+        assert_eq!(outcome_key("x", None), outcome_key("x", Some("  ")));
+        assert_ne!(outcome_key("x", None), outcome_key("x", Some("6 months")));
+    }
+
+    #[test]
+    fn positions() {
+        assert_eq!(category_position(0, 3), 1.0 / 3.0);
+        assert_eq!(category_position(2, 3), 1.0);
+        assert_eq!(category_position(0, 4), 0.25);
+    }
+
+    #[test]
+    fn axes_are_in_order() {
+        let keys: Vec<_> = trial_axes().into_iter().map(|a| a.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "D1",
+                "D2",
+                "D3",
+                "D4",
+                "D5",
+                "overall",
+                "precision",
+                "certainty"
+            ]
+        );
+        let keys: Vec<_> = prisma_axes().into_iter().map(|a| a.key).collect();
+        assert_eq!(keys.first().map(String::as_str), Some("title"));
+        assert_eq!(keys.last().map(String::as_str), Some("other_information"));
+        assert_eq!(keys.len(), 7);
+    }
+
+    #[test]
+    fn pending_domains_are_gaps() {
+        let r = run(
+            Some(domain("D1", Some("some_concerns"))),
+            vec![outcome(
+                vec![
+                    domain("D2", Some("low")),
+                    domain("D3", None),
+                    domain("D4", None),
+                    domain("D5", None),
+                ],
+                None,
+                None,
+            )],
+        );
+        let v = run_values(&r, &r.outcomes[0]);
+        assert_eq!(v.len(), 8);
+        assert_eq!(v[0], cat("some_concerns", 2.0 / 3.0));
+        assert_eq!(v[1], cat("low", 1.0));
+        assert_eq!(v[2], AxisValue::NotAssessed);
+        assert_eq!(v[5], AxisValue::NotAssessed);
+        assert_eq!(v[6], AxisValue::NotAssessed);
+        assert_eq!(v[7], AxisValue::NotAssessed);
+    }
+
+    #[test]
+    fn precision_counts_only_imprecision() {
+        let mk = |steps| {
+            let r = run(
+                None,
+                vec![outcome(
+                    vec![],
+                    Some("low"),
+                    Some(ladder("moderate", steps)),
+                )],
+            );
+            run_values(&r, &r.outcomes[0])
+        };
+        let v = mk(vec![
+            step("risk_of_bias", 1),
+            step("crosses_no_effect", 1),
+            step("sample_size_unknown", 0),
+        ]);
+        assert_eq!(v[6], cat("-1", 2.0 / 3.0));
+        assert_eq!(v[7], cat("moderate", 0.75));
+        assert_eq!(v[5], cat("low", 1.0));
+        let v = mk(vec![step("small_trial", 2), step("no_interval", 1)]);
+        assert_eq!(v[6], cat("-3", 1.0 / 3.0));
+        let v = mk(vec![step("risk_of_bias", 1)]);
+        assert_eq!(v[6], cat("0", 1.0));
+    }
+
+    fn version(number: u32, derived: Option<&str>, over: Option<&str>) -> StoredVersion {
+        use bmlib::quality::Judgement as J;
+        let j = |s: &str| match s {
+            "low" => J::Low,
+            "high" => J::High,
+            _ => J::SomeConcerns,
+        };
+        StoredVersion {
+            id: number as i64,
+            number,
+            algorithm_version: String::new(),
+            ladder_version: String::new(),
+            earlier_rules: false,
+            created_at: String::new(),
+            frozen_at: None,
+            closed_at: None,
+            answers: vec![],
+            domains: vec![ReaderDomain {
+                domain: Domain::D2,
+                outcome: Some(0),
+                derived: derived.map(j),
+                override_: over.map(j),
+                note: None,
+            }],
+            overalls: vec![ReaderOverall {
+                outcome: 0,
+                escalate: None,
+                derived: Some(J::High),
+                override_: None,
+                ladder_start: None,
+                ladder_level: Some("low".into()),
+                ladder_weight: None,
+                ladder_error: None,
+                ladder_steps_json: Some(r#"[{"reason":"no_interval","judgement":null,"n":null,"threshold":null,"levels":1}]"#.into()),
+            }],
+        }
+    }
+
+    #[test]
+    fn appraisal_uses_overrides_and_the_given_version() {
+        let v0 = version(0, Some("high"), None);
+        let v1 = version(1, Some("high"), Some("low"));
+        let a = appraisal(vec![v0.clone(), v1.clone()]);
+        assert_eq!(appraisal_values(&a, &v1, 0)[1], cat("low", 1.0));
+        assert_eq!(appraisal_values(&a, &v0, 0)[1], cat("high", 1.0 / 3.0));
+        let v = appraisal_values(&a, &v1, 0);
+        assert_eq!(v[0], AxisValue::NotAssessed);
+        assert_eq!(v[5], cat("high", 1.0 / 3.0));
+        assert_eq!(v[6], cat("-1", 2.0 / 3.0));
+        assert_eq!(v[7], cat("low", 0.5));
+    }
+
+    fn appraisal(versions: Vec<StoredVersion>) -> StoredAppraisal {
+        StoredAppraisal {
+            id: 1,
+            paper: PaperId("p".into()),
+            canonical_id: 1,
+            text: bmlib::fulltext::canonical::canonical_from_markdown("# T\n\nx\n"),
+            blind: false,
+            started_at: String::new(),
+            confirmed_at: None,
+            revealed_at: None,
+            saved_at: None,
+            set_aside_at: None,
+            design: None,
+            rct_layout: None,
+            state: AppraisalState::Saved,
+            outcomes: vec![],
+            versions,
+        }
+    }
+
+    fn prisma_run(items: Vec<PrismaItemView>) -> PrismaRunView {
+        PrismaRunView {
+            id: 1,
+            canonical_id: 1,
+            model: "m".into(),
+            created_at: String::new(),
+            forced: false,
+            status: RunStatus::Complete,
+            suitability: None,
+            items,
+            sections: vec![],
+            key_gaps: KeyGapsView {
+                items: vec![],
+                gaps: 0,
+                elsewhere: 0,
+                total: 0,
+                complete: true,
+            },
+            failed_parts: vec![],
+            left_out: vec![],
+            halved: vec![],
+            unasked: vec![],
+            notes: vec![],
+        }
+    }
+
+    fn item(section: &str, j: Option<&str>) -> PrismaItemView {
+        PrismaItemView {
+            id: String::new(),
+            section: section.into(),
+            name: String::new(),
+            key: false,
+            judgement: j.map(String::from),
+            model_judgement: None,
+            unbacked: false,
+            condensed: false,
+            rechecked: false,
+            recheck_condensed: false,
+            first_judgement: None,
+            explanation: None,
+            citations: vec![],
+            quotes_not_found: vec![],
+            quotes_contradicted: vec![],
+            quotes_dropped: 0,
+        }
+    }
+
+    #[test]
+    fn prisma_shares() {
+        let mut items: Vec<_> = [
+            "reported",
+            "partly_reported",
+            "not_reported",
+            "not_applicable",
+        ]
+        .iter()
+        .map(|j| item("title", Some(j)))
+        .collect();
+        items.push(item("abstract", None));
+        items.push(item("methods", Some("not_applicable")));
+        items.push(item("results", Some("reported_elsewhere")));
+        items.push(item("discussion", Some("reported")));
+        let r = prisma_run(items);
+        let v = prisma_values(&r);
+        assert_eq!(v.len(), 7);
+        assert_eq!(v[0], AxisValue::Share { share: 0.5 });
+        assert_eq!(v[1], AxisValue::NotAssessed);
+        assert_eq!(v[2], AxisValue::NotAssessed); // no items
+        assert_eq!(v[3], AxisValue::NotAssessed);
+        assert_eq!(v[4], AxisValue::NotAssessed);
+        assert_eq!(v[5], AxisValue::Share { share: 1.0 });
+    }
+}

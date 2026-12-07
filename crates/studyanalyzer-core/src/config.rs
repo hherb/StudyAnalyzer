@@ -483,6 +483,18 @@ pub fn bmlib_rev() -> &'static str {
         .unwrap_or_default()
 }
 
+/// The ladder reasons that count as imprecision on the Overview's precision
+/// axis (Overview design §4.2): `sample_size_unknown` costs nothing.
+pub const PRECISION_REASONS: [&str; 3] = ["crosses_no_effect", "small_trial", "no_interval"];
+
+/// The most levels the precision axis draws (Overview design §4.2): a larger
+/// loss is drawn at the worst position and keeps its own value.
+pub const PRECISION_WORST_LOSS: u8 = 2;
+
+/// The credit a `partly_reported` PRISMA item earns in a section's share
+/// (Overview design §4.2); `reported` earns 1 and `not_reported` 0.
+pub const PARTLY_REPORTED_CREDIT: f64 = 0.5;
+
 #[cfg(test)]
 mod tests {
     use super::*;
