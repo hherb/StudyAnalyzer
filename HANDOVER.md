@@ -1,7 +1,8 @@
 # HANDOVER
 
 _Last updated: 2026-12-08 (this session: the re-pin to bmlib `7af8019b`,
-and the Overview's follow-ups #186 and #187, PR #188. Earlier sessions are in git history)._
+and the Overview's follow-ups #186 and #187, PR #188. Earlier sessions are
+in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
