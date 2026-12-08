@@ -19,8 +19,10 @@
   import {
     MODEL_PALETTE,
     axisLabel,
+    fetchOverview,
     modelColours,
     noteLine,
+    nothingToShow,
     radarTitle,
     runToOpen,
     valueLabel,
@@ -66,12 +68,15 @@
     working = true;
     failed = false;
     try {
-      view = await api.overview(paperId, reveal);
-    } catch (e) {
-      failed = true;
-      const err = api.toCommandError(e);
-      api.logFailure("overview", err);
-      onerror(err);
+      const got = await fetchOverview(
+        () => api.overview(paperId, reveal),
+        (err) => {
+          failed = true;
+          api.logFailure("overview", err);
+          onerror(err);
+        },
+      );
+      if (got) view = got;
     } finally {
       working = false;
     }
@@ -94,11 +99,6 @@
       ...radar.shapes.filter((s) => s.source.kind === "run"),
     ];
   }
-
-  /** Whether there is nothing to show: no radar, note, hidden run or withheld run. */
-  let empty = $derived(
-    view !== null && view.radars.length === 0 && view.notes.length === 0 && view.hidden.length === 0 && !view.withheld,
-  );
 
   onMount(() => {
     load(false);
@@ -191,7 +191,7 @@
         {/each}
       </ul>
     {/if}
-    {#if empty}
+    {#if nothingToShow(view)}
       <p class="muted">No assessment of this paper yet. Run one in the Evidence or PRISMA tab.</p>
     {/if}
   {/if}

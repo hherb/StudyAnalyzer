@@ -3,9 +3,9 @@
    * One Overview radar in plain SVG (design 2026-12-07, §4): the rings, a spoke
    * per axis, and a shape per model in its colour, filled faintly, under the
    * reviewer's own appraisal, drawn bold on top in the text colour with no fill. An
-   * axis nothing assessed has no point: the shape breaks there, with a dashed
-   * span across the gap (`shapeSegments`), and a shape with a gap has no fill,
-   * which would shade the axes it never assessed. The drawing is one image to a
+   * axis with nothing assessed, or an unreadable value, has no point: the shape
+   * breaks there, with a dashed span across the gap (`shapeSegments`), and a
+   * shape with a gap has no fill, which would shade the axes it never assessed. The drawing is one image to a
    * screen reader; the table beside it carries the values. The axis labels are
    * buttons laid over the drawing, so they can be clicked and reached by
    * keyboard. The SVG scales to its pane's width.
@@ -14,7 +14,15 @@
    * `onaxis(key)`: an axis label was clicked.
    */
   import type { AxisSpec, AxisValue, OverviewRadar } from "../lib/api";
-  import { SHARE_RINGS, axisLabel, point, radarTitle, shapeSegments, type Point } from "../lib/overview";
+  import {
+    SHARE_RINGS,
+    axisLabel,
+    point,
+    positionOf,
+    radarTitle,
+    shapeSegments,
+    type Point,
+  } from "../lib/overview";
 
   let {
     radar,
@@ -60,9 +68,10 @@
 
   /** The points of a shape's assessed axes, in axis order: its dots. */
   function assessedPoints(values: AxisValue[]): Point[] {
-    return values.flatMap((v, i) =>
-      v.kind === "not_assessed" ? [] : [point(i, n, v.kind === "share" ? v.share : v.position, RADIUS)],
-    );
+    return values.flatMap((v, i) => {
+      const r = positionOf(v);
+      return r === null ? [] : [point(i, n, r, RADIUS)];
+    });
   }
 
   /** Where an axis label sits, as percentages of the drawing, and which way it hangs from that point. */
@@ -103,7 +112,7 @@
       {@const seg = shapeSegments(shape.values, RADIUS)}
       <g class="shape" class:reference style:color={colour}>
         <title>{shape.source.kind === "run" ? shape.source.model : "Your appraisal"}</title>
-        {#if !reference && n > 0 && shape.values.every((v) => v.kind !== "not_assessed")}
+        {#if !reference && n > 0 && shape.values.every((v) => positionOf(v) !== null)}
           <polygon class="fill" points={pts(seg.solid[0])} />
         {/if}
         {#each seg.solid as run, j (j)}

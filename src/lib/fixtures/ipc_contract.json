@@ -7295,9 +7295,8 @@
                 "kind": "not_assessed"
               },
               {
-                "kind": "category",
-                "position": 0.3333333333333333,
-                "value": "high"
+                "kind": "unreadable",
+                "value": "unclear"
               },
               {
                 "kind": "category",
@@ -7344,9 +7343,8 @@
                 "kind": "not_assessed"
               },
               {
-                "kind": "category",
-                "position": 0.3333333333333333,
-                "value": "high"
+                "kind": "unreadable",
+                "value": "unclear"
               },
               {
                 "kind": "category",

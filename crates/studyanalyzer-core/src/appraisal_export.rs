@@ -227,8 +227,6 @@ pub fn build_export(
         let uuid = Uuid::new_v4().to_string();
         let (n_appraisals, n_runs) = (appraisals.len(), runs.len());
         let export = file::AppraisalFile {
-            format: file::FORMAT.into(),
-            format_version: file::FORMAT_VERSION,
             export: file::ExportInfo {
                 uuid: uuid.clone(),
                 kind: if full {

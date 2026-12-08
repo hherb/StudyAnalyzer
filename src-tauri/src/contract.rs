@@ -1418,11 +1418,14 @@ fn overview_fixture() -> OverviewView {
         value: value.into(),
         position,
     };
-    // Placeholders that pin the shape, not meaning: every axis but one is
-    // "high" at the same position, and axis 1 is a gap.
+    // Placeholders that pin the shape, not meaning: every axis but two is
+    // "high" at the same position, axis 1 is a gap, and axis 2 unreadable.
     let trial_values = |first: &str| {
         let mut v = vec![category(first, category_position(0, 3)); trial.len()];
         v[1] = AxisValue::NotAssessed;
+        v[2] = AxisValue::Unreadable {
+            value: "unclear".into(),
+        };
         v
     };
     let mut prisma_values = vec![AxisValue::Share { share: 0.5 }; prisma.len()];

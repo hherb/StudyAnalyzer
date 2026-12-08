@@ -569,7 +569,7 @@ describe("the Rust↔TS contract", () => {
     expect(kinds(view.radars.flatMap((r) => r.axes.map((a) => a.scale)))).toEqual(["categories", "share"]);
     expect(kinds(view.radars.flatMap((r) => r.shapes.map((s) => s.source)))).toEqual(["reference", "run"]);
     expect(kinds(view.radars.flatMap((r) => r.shapes.flatMap((s) => s.values)))).toEqual(
-      ["category", "not_assessed", "share"],
+      ["category", "not_assessed", "share", "unreadable"],
     );
   });
 

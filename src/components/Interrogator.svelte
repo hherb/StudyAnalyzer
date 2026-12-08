@@ -54,8 +54,8 @@
     versionEditable,
   } from "../lib/appraisal";
   import Reviewers from "./Reviewers.svelte";
-  import { REVIEWER_LABELS, canSwitch, currentReviewer } from "../lib/reviewers";
-  import { opensMachineSide } from "../lib/overview";
+  import { REVIEWER_LABELS, afterBlindingOff, canSwitch, currentReviewer } from "../lib/reviewers";
+  import { openFromOverview as openOverviewTarget } from "../lib/overview";
   import { AppraisalTab } from "../lib/appraisalTab.svelte";
   import { conversationCaption } from "../lib/interrogator";
   import { askBlockedNote } from "../lib/paper";
@@ -411,24 +411,24 @@
   }
 
   /**
-   * An Overview axis or row was clicked: opens the radar's tab and, when it
-   * names one, that run, as the tab's own history list does. An Evidence run
-   * already recorded shown to the reviewer also turns the tab to the
-   * machine's side, past the choice and beside a saved appraisal
-   * (`opensMachineSide`); one never shown leaves a blind reviewer the choice.
+   * An Overview axis or row was clicked: opens the radar's tab, and its run
+   * when it names one, through this component's tabs (`openFromOverview` in
+   * `lib/overview.ts` holds the steps, and when a click turns to the
+   * machine's side, with its tests).
    */
-  async function openFromOverview(target: "evidence" | "prisma", runId: number | null) {
-    if (target === "prisma") {
-      await openPrisma();
-      if (runId !== null) await prisma.openRun(runId);
-      return;
-    }
-    await openEvidence();
-    if (runId === null || reviewerPending) return;
-    if ((await evidence.openRun(runId)) && opensMachineSide(evidence.shown)) {
-      machineChosen = true;
-      machineRuns = true;
-    }
+  function openFromOverview(target: "evidence" | "prisma", runId: number | null): Promise<void> {
+    return openOverviewTarget(target, runId, {
+      openPrisma,
+      openPrismaRun: (id) => prisma.openRun(id),
+      openEvidence,
+      reviewerPending: () => reviewerPending,
+      openEvidenceRun: (id) => evidence.openRun(id),
+      shownEvidenceRun: () => evidence.shown,
+      toMachineSide: () => {
+        machineChosen = true;
+        machineRuns = true;
+      },
+    });
   }
 
   /**
@@ -532,15 +532,14 @@
       return;
     }
     blindingWrite = true;
-    try {
-      reviewers = await api.setReviewerBlinding(id, false);
-    } catch (e) {
-      report("set reviewer blinding", e);
-      return;
-    } finally {
-      blindingWrite = false;
-    }
-    await showMachine();
+    await afterBlindingOff(
+      () => api.setReviewerBlinding(id, false).finally(() => (blindingWrite = false)),
+      async (v) => {
+        reviewers = v;
+        await showMachine();
+      },
+      (e) => report("set reviewer blinding", e),
+    );
   }
 
   /**
