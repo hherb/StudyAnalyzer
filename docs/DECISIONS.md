@@ -607,6 +607,43 @@ in flight and what is owed stays in `HANDOVER.md`.
   is the radar's only shape; on the Evidence tab it switches to the machine
   side only for a run already recorded as shown.
 
+## Overview: retraction status (plan `2026-12-08-overview-2-retraction.md`)
+
+- **The axis** (`retraction` in `overview.rs`) is paper-level and the last
+  axis on every radar, the same value on every shape: `retracted`,
+  `concern`, `clear`, worst first. *Unchecked* (no copy, no DOI, Crossref
+  unreachable or not knowing the DOI, an unread notice) is a gap with its
+  reasons, never a point. *Clear* needs both the export consulted and
+  Crossref's answer for the paper's own DOI; an answer stored for another
+  DOI is due again and not used.
+- **Publication types are looked up at the first retraction check**, not
+  saved at open (design §5.3): one path for old and new papers, `open.rs`
+  untouched. A lookup that does not fully answer stores nothing and is asked
+  again.
+- **A Crossref answer that is not 200, or not readable for the DOI, is
+  stored as a failure**, never as a fresh answer, so a 503 is not trusted
+  for 7 days. A check is due when no answer is stored, it failed, or it is
+  older than `CROSSREF_CHECK_MAX_AGE_DAYS`; the tab asks once per paper per
+  visit (`shouldCheck`), so a failure shows and does not loop.
+- **One index per launch, in `RetractionSlot`.** The newest usable copy
+  (the library's `retraction-watch/` folder, else the app's own) is loaded
+  first and used at once, even when stale, while its successor downloads;
+  a refused or failed download keeps it. *Waiting…* shows only while no
+  usable copy exists. A copy that cannot be built, or holds < 95 % of the
+  notices in use, never replaces the one in use.
+- **When a refresh starts**: at launch, and when the Overview opens and
+  `wants_refresh` says so: nothing built; no contact email before and one
+  now; or the index unusable or older than `RETRACTION_WATCH_MAX_AGE_DAYS`,
+  24 h after the last try. A failed download is stored and not retried for
+  24 h across relaunches. One refresh runs at a time; it does not take
+  `library_op` (bmlib writes each copy atomically).
+- **Copies kept**: bmlib's `record_use` and `remove_unused` drop superseded
+  copies; once a library copy is in use the app's own `retraction-watch`
+  folder is removed whole (only this installation writes there, and bmlib
+  cannot remove a record). Listing problems (stray files) are logged only;
+  skipped copies and failed removals are shown in the window's status line
+  (`retraction_watch_status`).
+
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 
 - **The format** is `docs/handoff-format.md`, pinned by

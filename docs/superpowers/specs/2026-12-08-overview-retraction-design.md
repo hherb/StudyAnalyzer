@@ -1,6 +1,7 @@
 # The Overview, step 2: retraction status (and the export in the library)
 
-_2026-12-08. Status: approved by the maintainer 2026-12-08. Step 2 of the
+_2026-12-08. Status: approved by the maintainer 2026-12-08; built (plan
+`2026-12-08-overview-2-retraction.md`). Step 2 of the
 [Overview design](2026-12-07-overview-radar-design.md) §7. Builds on the
 [main design](2026-10-21-studyanalyzer-design.md) (bmlib first, persist
 everything, sandbox-ready), the

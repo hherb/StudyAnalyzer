@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-08 (this session: the re-pin to bmlib `7af8019b`,
-and the Overview's follow-ups #186 and #187, PR #188. Earlier sessions are
-in git history)._
+_Last updated: 2026-12-08 (this session: the Overview's step 2, retraction
+status, on bmlib `057cd3dd`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -19,13 +18,10 @@ while building* / *As built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7af8019b`, bmlib
-  PR #845's merge (2026-12-07). It brought the appraisal file's #837
-  (records held to each other), #839 (an outcome's `from_proposed` checked
-  against its first paired run's proposals; our export passes) and #840
-  (`AppraisalFile` no longer has `format` or `format_version`: the writer
-  writes them; dropped in `appraisal_export.rs` and `export_map.rs`'s test).
-  What each pin brought: `git log -p Cargo.toml` and this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `057cd3dd`, bmlib
+  PR #852's merge (2026-12-08, with #848): the Retraction Watch export's
+  `retraction-watch/` folder in the library (`ExportStore`). What each pin
+  brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
@@ -36,37 +32,29 @@ while building* / *As built*.
   merged (PR #151, on bmlib PR #805's agent); its hand check is owed
   (below). v0.2.0 (PR #158) is the first tagged release, a GitHub release
   with an unsigned macOS `.dmg`.
-- **Phase 3 (the shared paper library)**: bmlib's steps 1a–1c and
-  StudyAnalyzer's steps 2a, 2b, 2b′ and 2c are merged (PRs #116, #117,
-  #120, #123, #125; follow-ups #127 to #146, in git history). Steps 3
-  (macOS) and 4 (*Open in StudyAnalyzer*) are merged in bmlibrarian_lite.
-- **The Evidence weight tab** (risk of bias and paper weight) is merged in
-  phases, each with its plan's *Changed while building* and its calls in
-  `docs/DECISIONS.md`: the method (`2026-11-09-evidence-weight-design.md`;
+- **Phase 3 (the shared paper library)** is merged: bmlib's steps 1a–1c,
+  ours 2a–2c (PRs #116 to #146), and lite's steps 3 and 4.
+- **The Evidence weight tab** (design `2026-11-09-evidence-weight-design.md`;
   the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND and
-  never committed), the machine verdict (PR #164, follow-ups PR #167), the
-  reader's blinded appraisal (PR #172; `ipc_requests.json` pins the
-  requests the webview builds, PR #173), and phase 4: bmlib's appraisal file
-  (bmlib PR #827), reviewers and per-reviewer blinding (PR #175), consent
-  and the export (PR #178), follow-ups (PRs #181, #182, #184). Each run's
-  first showing is recorded per reviewer (`evidence_shown_marks`). Runs are
-  kept as they were made, never re-judged when bmlib's rules change.
-  Phase 4 is done here.
+  never committed) is merged: the machine verdict (PRs #164, #167), the
+  reader's blinded appraisal (PRs #172, #173) and phase 4, reviewers,
+  consent and the export (bmlib PR #827; PRs #175, #178, #181, #182, #184).
+  Runs are kept as made, never re-judged when bmlib's rules change.
 - **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
-  plan `2026-12-07-overview-1-tab.md` with its *Changed while building*;
-  merged as PR #185): one radar per primary outcome (D1 to D5, overall,
-  precision, certainty) and one for a review's PRISMA sections, a shape per
-  model's run and the reviewer's own saved appraisal as the bold outline.
-  Per-reviewer blinding setting (migration 20; Settings → *Reviewers*),
-  honoured by the Evidence tab too. `overview.rs` and `overview_view.rs`
-  (core), `overview` command, `OverviewTab.svelte`, `Radar.svelte`,
-  `src/lib/overview.ts`. Calls in `docs/DECISIONS.md`, *Overview*. Its
-  deferred follow-ups are fixed in PR #188: #186 (an off-scale stored value
-  reads *Unreadable: ‹value›*, `AxisValue::Unreadable`, not *Not assessed*)
-  and #187 (migration 20 and `NoPrimaryOutcome` tested; the tab's logic moved
-  into tested helpers: `nothingToShow`, `fetchOverview`, `openFromOverview`
-  in `overview.ts`, `afterBlindingOff` in `reviewers.ts`). Tests at head:
-  core 871 passed and 1 ignored, src-tauri 114, vitest 343.
+  plan `2026-12-07-overview-1-tab.md`; PRs #185, #188): one radar per
+  primary outcome and one for a review's PRISMA sections, a shape per
+  model's run, the reviewer's own saved appraisal as the bold outline, and a
+  per-reviewer blinding setting (migration 20). Calls in
+  `docs/DECISIONS.md`, *Overview*.
+- **The Overview, step 2: retraction status** (design
+  `2026-12-08-overview-retraction-design.md`, plan
+  `2026-12-08-overview-2-retraction.md`), built on `feat/retraction-axis`: a
+  paper-level `retraction` axis on every radar from the Retraction Watch
+  export (downloaded, or shared through the library; refreshed after 35
+  days) and the paper's Crossref answer (migration 21). Calls in
+  `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
+  copy in lite #854. Tests at head: core 900 passed and 1 ignored, src-tauri
+  118, vitest 350.
 
 ## Calls later work builds on
 
@@ -76,14 +64,8 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **The Overview, step 2: retraction status** (design
-   `2026-12-08-overview-retraction-design.md`, approved; plan
-   `2026-12-08-overview-2-retraction.md`), in progress on
-   `feat/retraction-axis`. bmlib's half, the export's `retraction-watch/`
-   folder in the library, is merged (bmlib PR #852, with #848); lite reads
-   the shared copy in its own PR (lite #854).
-   **Step 3: transparency**, first the port to bmlib on `condense_text`
-   (Rust and Python on par), then a tab and its axis.
+1. **The Overview, step 3: transparency**, first the port to bmlib on
+   `condense_text` (Rust and Python on par), then a tab and its axis.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -108,6 +90,19 @@ PRISMA, the hand-off, the paper library) are in
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Hand check of the retraction axis**, with `pnpm tauri dev`:
+  - [ ] a first launch with a contact email downloads the export (~65 MB);
+    the Overview reads *Waiting…* until it is built, then a verdict;
+  - [ ] with lite's copy already in the library, it is used, not
+    downloaded again;
+  - [ ] Wi-Fi off: the window's status line names the failure, the axis
+    reads *Crossref could not be reached*, and nothing loops;
+  - [ ] a retracted paper (DOI `10.1016/S0140-6736(20)31180-6`) reads
+    *Retracted* with its notice;
+  - [ ] no contact email: the axis says to set one; setting it starts the
+    download at the next Overview;
+  - [ ] a paper without a DOI: *unchecked*, the reason named.
 
 - **Hand check of the Overview tab** (nobody has seen a radar on screen),
   with `pnpm tauri dev`:
