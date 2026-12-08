@@ -31,7 +31,7 @@
    * `draft`: steps 1 and 2 as the reader edits them (the tab host's), null until the appraisal waits for confirmation.
    * A question armed for a mark is cancelled by the host whenever the version shown cannot be changed.
    */
-  import type { AppraisalEvent, AppraisalView, ConfirmInput } from "../lib/api";
+  import type { AppraisalView, ConfirmInput } from "../lib/api";
   import {
     APPRAISAL_LABELS,
     continueOffered,

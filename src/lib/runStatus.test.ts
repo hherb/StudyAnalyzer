@@ -146,8 +146,8 @@ describe("the Overview's runs", () => {
     ]);
   });
 
-  test("the blinded appraisal's run is named as the pane names it, with no note", () => {
-    const runs = overviewRuns(going(false), going(true, { kind: "progress", done: 4, total: 13 }), going(false));
+  test("the blinded appraisal's run is headed MACHINE, with no note", () => {
+    const runs = overviewRuns(going(false), going(true), going(false));
     expect(runs.map((r) => [r.name, r.note])).toEqual([[MACHINE, null]]);
   });
 

@@ -71,7 +71,9 @@ PRISMA, the hand-off, the paper library) are in
 
 1. **The Overview, step 3: transparency**, first the port to bmlib on
    `condense_text` (Rust and Python on par), then a tab and its axis. Step
-   2's minor follow-ups are **#189**.
+   2's minor follow-ups are **#189**. The run progress bars' follow-up (a
+   failed or overrunning step leaves the bar and estimate silent) is
+   **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -99,7 +101,7 @@ PRISMA, the hand-off, the paper library) are in
 
 - **Hand check of the run progress bars**, with `pnpm tauri dev`:
   - [ ] an Evidence run: *Step 1*, *Step 2* with a moving bar, then *n of
-    m steps* filling; *about … left* after the third step;
+    m steps* filling; *about … left* once the third step begins;
   - [ ] a PRISMA run: *Part k of n* and the bar; a PICO run: a moving bar,
     the start and elapsed time, no estimate;
   - [ ] the Overview while a run goes shows its bar, and the radar reloads

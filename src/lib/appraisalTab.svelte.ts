@@ -71,8 +71,6 @@ export class AppraisalTab {
   running = $state(false);
   /** Whether its stop was pressed. */
   stopping = $state(false);
-  /** Its latest counts; null before one arrives. */
-  progress = $state<api.AppraisalEvent | null>(null);
   /** The paired run's start and latest count, for its status bar (counts only, never a step's label). */
   readonly clock = new RunClock();
   /** Why an automatic run did not start: a missing model or key, or a text not yet confirmed. */
@@ -123,7 +121,6 @@ export class AppraisalTab {
     this.view = null;
     this.text = null;
     this.current = null;
-    this.progress = null;
     this.notice = null;
     this.marking = null;
   }
@@ -365,7 +362,6 @@ export class AppraisalTab {
     const gen = this.generation;
     this.running = true;
     this.stopping = false;
-    this.progress = null;
     this.notice = null;
     this.clock.begin(Date.now());
     const edits = this.edits;
@@ -375,7 +371,6 @@ export class AppraisalTab {
     try {
       next = await api.runAppraisal(id, again, (event) => {
         if (!this.running) return;
-        this.progress = event;
         this.clock.see(appraisalCount(event), Date.now());
       });
     } catch (e) {
@@ -387,8 +382,7 @@ export class AppraisalTab {
     } finally {
       this.running = false;
       this.stopping = false;
-      this.progress = null;
-      this.clock.end();
+        this.clock.end();
       ended();
     }
     const known = this.edits === edits ? next : null;

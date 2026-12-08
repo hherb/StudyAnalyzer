@@ -673,8 +673,8 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **The estimate** is the time per step finished in this call times the
   steps left, timed to when the count last moved, so it holds still while
   a step runs: none before a step finishes in this call (a *Continue*
-  starts afresh), always *about*, whole minutes, *under a minute* below
-  one. It jumps when a total grows.
+  starts afresh), *about n min* in whole minutes, or *under a minute*
+  (no *about*) below one. It jumps when a total grows.
 - **The blinded appraisal's bar** shows counts and times only, no note;
   on the Overview it is headed `MACHINE` (`appraisal.ts`).
 

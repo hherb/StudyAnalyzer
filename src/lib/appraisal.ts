@@ -4,7 +4,6 @@
 // what the machine judged before the reveal: a hidden run is counts and neutral failures only.
 import type {
   AppraisalEdit,
-  AppraisalEvent,
   AppraisalSummary,
   AppraisalView,
   CompareView,
@@ -241,12 +240,12 @@ export function runAgainOffered(a: AppraisalView, running: boolean): boolean {
 }
 
 /**
- * The paired run's one neutral line, never naming a step: its progress (from
- * `event` while it runs, else the view's counts), that it waits for another
- * paper's run, or why it stopped (the stored neutral messages, each once).
+ * The paired run's one neutral line while it is not running, never naming a
+ * step: the view's counts, that it waits for another paper's run, or why it
+ * stopped (the stored neutral messages, each once). While it runs, its
+ * status bar (`RunStatus`) shows the counts instead.
  */
-export function machineLine(m: MachineView, event?: AppraisalEvent): string {
-  if (event) return `${MACHINE}: ${event.done} of ${event.total} steps`;
+export function machineLine(m: MachineView): string {
   if (m.running_elsewhere) return `${MACHINE} waits for another paper's run.`;
   const stopped = (reason: string) => `${MACHINE} stopped: ${reason}`;
   if (m.failed.length) return stopped([...new Set(m.failed.map((f) => f.error))].join(" "));

@@ -313,10 +313,7 @@ describe("what the paired run offers", () => {
 });
 
 describe("the machine's line", () => {
-  test("progress, from the event while it runs, else from the view", () => {
-    expect(machineLine(answering.machine, { kind: "progress", done: 6, total: 11 })).toBe(
-      "The machine's assessment: 6 of 11 steps",
-    );
+  test("progress, from the view", () => {
     expect(machineLine(confirming.machine)).toBe("The machine's assessment: 2 of 2 steps");
   });
 

@@ -65,7 +65,7 @@ export function timeLine(startedAt: number, now: number, remaining: number | nul
   return remaining < MINUTE_MS ? `${so} · under a minute left` : `${so} · about ${minutes(remaining)} left`;
 }
 
-/** The count an evidence weight event carries: a step begun's; none for a condensation. */
+/** The count an evidence weight event carries: a step begun's; none for any other. */
 export function evidenceCount(e: EvidenceEvent): RunCount | null {
   return e.kind === "step" ? { done: e.done, total: e.total } : null;
 }
@@ -132,7 +132,7 @@ export class RunClock {
 /** The names the Overview heads each run's bar with. */
 export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020" };
 
-/** What the Overview needs of a tab's run state (a `RunTab` or the `AppraisalTab`). */
+/** What the Overview needs of a tab's run state (a `RunTab`). */
 export type Going<E> = { running: boolean; stopping: boolean; progress: E | null; clock: RunClock };
 
 /** A run going, as the Overview draws it: its name, its clock, and its tab's note (none for the blinded appraisal). */
@@ -140,12 +140,13 @@ export type OverviewRun = { name: string; clock: RunClock; note: string | null }
 
 /**
  * The runs going that feed the Overview, in its order: the evidence weight,
- * the appraisal's paired run (named as its pane names it, with no note, so
- * no step is named before the reveal), then PRISMA.
+ * the appraisal's paired run (headed `MACHINE`, the words the appraisal's
+ * machine line opens with, and with no note, so no step is named before the
+ * reveal), then PRISMA.
  */
 export function overviewRuns(
   evidence: Going<EvidenceEvent>,
-  appraisal: Going<AppraisalEvent>,
+  appraisal: { running: boolean; clock: RunClock },
   prisma: Going<PrismaEvent>,
 ): OverviewRun[] {
   const runs: OverviewRun[] = [];

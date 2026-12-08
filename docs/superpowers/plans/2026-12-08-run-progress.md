@@ -20,6 +20,22 @@ vitest.
 
 **Spec:** [docs/superpowers/specs/2026-12-08-run-progress-design.md](../specs/2026-12-08-run-progress-design.md)
 
+## Changed while building
+
+The spec and the tasks below are the plan as written; the code differs as
+follows.
+
+- The Evidence counts come from a new `evidence_store::step_progress`, whose
+  total is `None` until RoB 2 is planned; `appraisal_view::step_counts` stays
+  where it was, unchanged (spec §4.2, §6).
+- The estimate is timed to when the count last moved (`RunClock`'s
+  `movedAt`), not to now, so it holds still while a step runs (spec §4.3).
+  Below a minute it reads *under a minute left*, with no *about*.
+- The pure functions and `RunClock` live in `src/lib/runStatus.svelte.ts`
+  (it holds `$state`), not `runStatus.ts` (spec §4.3).
+- `Interrogator` passes the Overview `OverviewRun`s (`{ name, clock, note }`);
+  the counts and start are inside the `RunClock` (spec §4.4).
+
 ## Global Constraints
 
 - A blinded appraisal's bar shows counts and times only, never a step's label

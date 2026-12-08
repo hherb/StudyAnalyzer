@@ -263,7 +263,7 @@ describe("a run", () => {
     expect(errors.map((e) => e.kind)).toEqual(["needs_model"]);
   });
 
-  test("a second run while one goes is ignored, and a late event of an earlier run is dropped", async () => {
+  test("a second run while one goes is ignored, and a late event of an earlier run is dropped, from the clock too", async () => {
     let send: (e: string) => void = () => {};
     let finish: (v: View) => void = () => {};
     const start = vi.fn(
@@ -273,7 +273,7 @@ describe("a run", () => {
           finish = resolve;
         }),
     );
-    const { t } = tab({ start });
+    const { t } = tab({ start, countOf: () => ({ done: 9, total: 10 }) });
     const first = t.run(false);
     send("part 1");
     expect(t.progress).toBe("part 1");
@@ -285,6 +285,7 @@ describe("a run", () => {
     const second = t.run(false);
     late("from the first run");
     expect(t.progress).toBeNull();
+    expect(t.clock.count).toBeNull();
     finish({ current: null });
     await second;
   });
