@@ -366,7 +366,7 @@ dependencies = [
 [[package]]
 name = "bmlib"
 version = "0.5.0"
-source = "git+https://github.com/hherb/bmlib?rev=7af8019b#7af8019b05b1cf43dc926570ef183440fda576e9"
+source = "git+https://github.com/hherb/bmlib?rev=057cd3dd#057cd3dd11edf84d4512f445242821c6962e29f2"
 dependencies = [
  "chrono",
  "csv",
@@ -4610,7 +4610,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
