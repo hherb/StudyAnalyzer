@@ -76,10 +76,12 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **The Overview, step 2: retraction status** as a paper-level axis, on
-   bmlib's `retraction_status`. It waits for the Retraction Watch download
-   (the maintainer's decision, recorded in the design §7); its own plan
-   settles where the export lives and how often it is refreshed.
+1. **The Overview, step 2: retraction status** (design
+   `2026-12-08-overview-retraction-design.md`, approved; plan
+   `2026-12-08-overview-2-retraction.md`), in progress on
+   `feat/retraction-axis`. bmlib's half, the export's `retraction-watch/`
+   folder in the library, is merged (bmlib PR #852, with #848); lite reads
+   the shared copy in its own PR (lite #854).
    **Step 3: transparency**, first the port to bmlib on `condense_text`
    (Rust and Python on par), then a tab and its axis.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
