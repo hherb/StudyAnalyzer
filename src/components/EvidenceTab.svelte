@@ -36,6 +36,7 @@
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
    * `running` / `stopping`: a run is going / its stop was pressed.
    * `progress`: the latest event of the run going, null before one arrives.
+   * `clock`: the running run's clock, for its status bar (`RunStatus`).
    * `blocked`: why nothing can be run on this text, or null.
    * `needsModel`: no model is chosen, so the tab asks for one.
    * `chosenModel`: the model chosen in Settings, for *Continue*'s label.
@@ -48,6 +49,8 @@
    * `navBusy`: something on the paper screen is running; leaving for Settings waits.
    * `onrun`: a new run; `onstop`, `onsettings`: stop the run, open Settings.
    */
+  import RunStatus from "./RunStatus.svelte";
+  import type { RunClock } from "../lib/runStatus.svelte";
   import type { DamagedAppraisal, EvidenceEvent, EvidenceRunSummary, EvidenceRunView } from "../lib/api";
   import { APPRAISAL_LABELS, damagedNote, setAsideLine, type QuestionAt, type TabMode } from "../lib/appraisal";
   import type { AppraisalTab } from "../lib/appraisalTab.svelte";
@@ -81,6 +84,7 @@
     running,
     stopping,
     progress,
+    clock,
     blocked,
     needsModel,
     chosenModel,
@@ -116,6 +120,7 @@
     running: boolean;
     stopping: boolean;
     progress: EvidenceEvent | null;
+    clock: RunClock;
     blocked: string | null;
     needsModel: boolean;
     chosenModel: string | null;
@@ -225,7 +230,7 @@
         view={appraisal.view}
         running={appraisal.running}
         stopping={appraisal.stopping}
-        progress={appraisal.progress}
+        clock={appraisal.clock}
         idle={!appraisal.working && !appraisal.settingAside}
         notice={appraisal.notice}
         {current}
@@ -275,10 +280,7 @@
 
   <div class="body">
     {#if running}
-      <div class="status" aria-live="polite">
-        <p>{runningNote(progress, stopping)}</p>
-        <button onclick={onstop} disabled={stopping}>Stop</button>
-      </div>
+      <RunStatus {clock} note={runningNote(progress, stopping)} {stopping} {onstop} />
     {/if}
     {#if blocked && !run}
       <p class="muted">{blocked}</p>
@@ -448,11 +450,6 @@
   }
   .small {
     font-size: 0.8rem;
-  }
-  .status {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
   }
   .actions {
     display: flex;

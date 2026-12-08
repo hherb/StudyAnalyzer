@@ -1198,6 +1198,8 @@ mod tests {
         assert!(total > done);
         let step = EvidenceEvent::Step {
             label: "Outcome 1 of 1: the overall judgement".into(),
+            done: 0,
+            total: None,
         };
         let e = appraisal_event(&mut c, aid, &step).unwrap().unwrap();
         assert_eq!(

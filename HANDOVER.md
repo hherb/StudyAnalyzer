@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-08 (this session: the Overview's step 2, retraction
-status, on bmlib `057cd3dd`. Earlier sessions are in git history)._
+_Last updated: 2026-12-08 (this session: run progress bars, on bmlib
+`057cd3dd`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
@@ -53,8 +53,13 @@ while building* / *As built*.
   export (downloaded, or shared through the library; refreshed after 35
   days) and the paper's Crossref answer (migration 21). Calls in
   `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
-  copy in lite #854. Tests at head: core 908 passed and 1 ignored, src-tauri
-  121, vitest 350.
+  copy in lite #854.
+- **Run progress** (design `2026-12-08-run-progress-design.md`, plan
+  `2026-12-08-run-progress.md`), built on `feat/run-progress`: a status bar
+  (bar, steps done of planned, start, elapsed, about how long is left) in
+  each run's tab, and the running bars on the Overview. Calls in
+  `docs/DECISIONS.md`, *Run progress*. Tests at head: core 909 passed and 1
+  ignored, src-tauri 121, vitest 368.
 
 ## Calls later work builds on
 
@@ -66,7 +71,9 @@ PRISMA, the hand-off, the paper library) are in
 
 1. **The Overview, step 3: transparency**, first the port to bmlib on
    `condense_text` (Rust and Python on par), then a tab and its axis. Step
-   2's minor follow-ups are **#189**.
+   2's minor follow-ups are **#189**. The run progress bars' follow-up (a
+   failed or overrunning step leaves the bar and estimate silent) is
+   **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -91,6 +98,16 @@ PRISMA, the hand-off, the paper library) are in
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Hand check of the run progress bars**, with `pnpm tauri dev`:
+  - [ ] an Evidence run: *Step 1*, *Step 2* with a moving bar, then *n of
+    m steps* filling; *about … left* once the third step begins;
+  - [ ] a PRISMA run: *Part k of n* and the bar; a PICO run: a moving bar,
+    the start and elapsed time, no estimate;
+  - [ ] the Overview while a run goes shows its bar, and the radar reloads
+    when it ends; two runs at once show two bars;
+  - [ ] a blind appraisal's paired run: counts and times only, in its pane
+    and on the Overview.
 
 - **Hand check of the retraction axis**, with `pnpm tauri dev`:
   - [ ] a first launch with a contact email downloads the export (~65 MB);

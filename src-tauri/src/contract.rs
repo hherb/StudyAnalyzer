@@ -1394,7 +1394,12 @@ fn contract() -> Value {
         "prisma_condensed": PrismaEvent::Condensed,
         "prisma_rechecking": PrismaEvent::Rechecking { item: "7".into() },
         "prisma_other": PrismaEvent::Other { stage: "s".into(), message: "m".into() },
-        "evidence_step": EvidenceEvent::Step { label: "Study design".into() },
+        "evidence_step": EvidenceEvent::Step { label: "Study design".into(), done: 0, total: None },
+        "evidence_step_planned": EvidenceEvent::Step {
+            label: "Outcome 1 of 2: D3, missing outcome data".into(),
+            done: 5,
+            total: Some(17),
+        },
         "evidence_condensing": EvidenceEvent::Condensing { batch: 1, batches: 2, level: 0 },
         "evidence_condensed": EvidenceEvent::Condensed,
         "evidence_other": EvidenceEvent::Other { stage: "s".into(), message: "m".into() },

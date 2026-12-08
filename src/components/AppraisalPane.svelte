@@ -19,7 +19,7 @@
    * one opens the next revision, never writing a frozen or closed version.
    * `view`: the appraisal to show.
    * `running` / `stopping`: its paired run goes / its stop was pressed.
-   * `progress`: the paired run's latest counts, null before one arrives.
+   * `clock`: the paired run's clock, for its status bar: counts and times only.
    * `idle`: nothing runs or loads here, so actions may start.
    * `notice`: why an automatic run did not start, or null (`onsettings` when Settings can fix it).
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
@@ -31,7 +31,7 @@
    * `draft`: steps 1 and 2 as the reader edits them (the tab host's), null until the appraisal waits for confirmation.
    * A question armed for a mark is cancelled by the host whenever the version shown cannot be changed.
    */
-  import type { AppraisalEvent, AppraisalView, ConfirmInput } from "../lib/api";
+  import type { AppraisalView, ConfirmInput } from "../lib/api";
   import {
     APPRAISAL_LABELS,
     continueOffered,
@@ -53,6 +53,8 @@
   import { ANSWER_LABELS, ladderLine, notCoveredLine, resultLine, type EvidenceCite } from "../lib/evidence";
   import type { PicoNotice } from "../lib/pico";
   import AppraisalCompare from "./AppraisalCompare.svelte";
+  import RunStatus from "./RunStatus.svelte";
+  import type { RunClock } from "../lib/runStatus.svelte";
   import AppraisalConfirm from "./AppraisalConfirm.svelte";
   import AppraisalDomain from "./AppraisalDomain.svelte";
   import AppraisalVerdict from "./AppraisalVerdict.svelte";
@@ -61,7 +63,7 @@
     view,
     running,
     stopping,
-    progress,
+    clock,
     idle,
     notice,
     current,
@@ -85,7 +87,7 @@
     view: AppraisalView;
     running: boolean;
     stopping: boolean;
-    progress: AppraisalEvent | null;
+    clock: RunClock;
     idle: boolean;
     notice: PicoNotice | null;
     current: EvidenceCite | null;
@@ -140,8 +142,11 @@
 </header>
 
 <section class="machine" data-area="machine" aria-label="The machine">
-  {#if running || view.machine.run_id !== null}
-    <p class="line" aria-live="polite">{machineLine(view.machine, progress ?? undefined)}</p>
+  {#if running}
+    <!-- counts and times only: the paired run's steps are never named before the reveal -->
+    <RunStatus {clock} />
+  {:else if view.machine.run_id !== null}
+    <p class="line" aria-live="polite">{machineLine(view.machine)}</p>
   {/if}
   <div class="actions">
     {#if running}<button onclick={onstop} disabled={stopping}>{stopping ? "Stopping…" : "Stop"}</button>{/if}

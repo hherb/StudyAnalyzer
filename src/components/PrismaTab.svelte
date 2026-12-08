@@ -20,6 +20,7 @@
    *   clicked, `toPaper` false for a key row (the phone stays on the checklist).
    * `running` / `stopping`: a run is going / its stop was pressed.
    * `progress`: the latest event of the run going, null before one arrives.
+   * `clock`: the running run's clock, for its status bar (`RunStatus`).
    * `blocked`: why nothing can be run on this text, or null.
    * `needsModel`: no model is chosen, so the tab asks for one.
    * `chosenModel`: the model chosen in Settings, for *Continue*'s label.
@@ -33,6 +34,8 @@
    * `onrun(force)`: a new run; `oncontinue`: the shown run's remaining parts;
    *   `onstop`, `onsettings`: stop the run, open Settings.
    */
+  import RunStatus from "./RunStatus.svelte";
+  import type { RunClock } from "../lib/runStatus.svelte";
   import { tick } from "svelte";
   import type { PrismaEvent, PrismaRunSummary, PrismaRunView } from "../lib/api";
   import { CREATED_AT_FORMAT, parseSqliteUtc } from "../lib/interrogator";
@@ -62,6 +65,7 @@
     running,
     stopping,
     progress,
+    clock,
     blocked,
     needsModel,
     chosenModel,
@@ -86,6 +90,7 @@
     running: boolean;
     stopping: boolean;
     progress: PrismaEvent | null;
+    clock: RunClock;
     blocked: string | null;
     needsModel: boolean;
     chosenModel: string | null;
@@ -152,10 +157,7 @@
 
 <div class="body">
   {#if running}
-    <div class="status" aria-live="polite">
-      <p>{runningNote(progress, stopping)}</p>
-      <button onclick={onstop} disabled={stopping}>Stop</button>
-    </div>
+    <RunStatus {clock} note={runningNote(progress, stopping)} {stopping} {onstop} />
   {/if}
   {#if blocked && !run}
     <p class="muted">{blocked}</p>
@@ -348,11 +350,6 @@
   .failed {
     color: var(--err-ink);
     font-size: 0.85rem;
-  }
-  .status {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
   }
   .actions {
     display: flex;

@@ -263,7 +263,7 @@ describe("a run", () => {
     expect(errors.map((e) => e.kind)).toEqual(["needs_model"]);
   });
 
-  test("a second run while one goes is ignored, and a late event of an earlier run is dropped", async () => {
+  test("a second run while one goes is ignored, and a late event of an earlier run is dropped, from the clock too", async () => {
     let send: (e: string) => void = () => {};
     let finish: (v: View) => void = () => {};
     const start = vi.fn(
@@ -273,7 +273,7 @@ describe("a run", () => {
           finish = resolve;
         }),
     );
-    const { t } = tab({ start });
+    const { t } = tab({ start, countOf: () => ({ done: 9, total: 10 }) });
     const first = t.run(false);
     send("part 1");
     expect(t.progress).toBe("part 1");
@@ -285,8 +285,50 @@ describe("a run", () => {
     const second = t.run(false);
     late("from the first run");
     expect(t.progress).toBeNull();
+    expect(t.clock.count).toBeNull();
     finish({ current: null });
     await second;
+  });
+
+  test("keeps a clock while it runs: its start, and the last count an event carried", async () => {
+    let send: (e: string) => void = () => {};
+    let fail: (e: unknown) => void = () => {};
+    const start = vi.fn(
+      (_force: boolean, onEvent: (e: string) => void) =>
+        new Promise<View>((_resolve, reject) => {
+          send = onEvent;
+          fail = reject;
+        }),
+    );
+    const { t } = tab({ start, countOf: (e) => (e === "step" ? { done: 1, total: 4 } : null) });
+    const going = t.run(false);
+    expect(t.clock.startedAt).toEqual(expect.any(Number));
+    send("step");
+    send("condensing");
+    expect(t.clock.count).toEqual({ done: 1, total: 4 });
+    fail(failure("llm"));
+    await going;
+    expect([t.clock.startedAt, t.clock.count]).toEqual([null, null]);
+  });
+
+  test("without countOf the clock keeps the start only, and clears it after a run that stored its result", async () => {
+    let send: (e: string) => void = () => {};
+    let finish: (v: View) => void = () => {};
+    const start = vi.fn(
+      (_force: boolean, onEvent: (e: string) => void) =>
+        new Promise<View>((resolve) => {
+          send = onEvent;
+          finish = resolve;
+        }),
+    );
+    const { t } = tab({ start });
+    const going = t.run(false);
+    send("step");
+    expect(t.clock.startedAt).toEqual(expect.any(Number));
+    expect(t.clock.count).toBeNull();
+    finish({ current: null });
+    await going;
+    expect(t.clock.startedAt).toBeNull();
   });
 });
 

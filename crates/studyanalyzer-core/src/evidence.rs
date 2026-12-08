@@ -37,8 +37,8 @@ use crate::evidence_rows::{
 use crate::evidence_store::{
     create_repaired_run, create_run, fail_step, finish_run, from_a_request, is_hidden,
     latest_paired_run, mark_too_long, pending_steps, reset_for_continue, run as stored_run,
-    save_design, save_domain, save_escalation, save_outcomes, EvidenceStep, RunStatus, StepFailure,
-    StepStatus, StoredEvidenceRun,
+    save_design, save_domain, save_escalation, save_outcomes, step_progress, EvidenceStep,
+    RunStatus, StepFailure, StepStatus, StoredEvidenceRun,
 };
 use crate::interrogate::{full_text, AskError};
 use crate::pico::{is_set, paper_budget_chars, PicoEvent, PicoRunError};
@@ -83,10 +83,16 @@ pub struct EvidenceContext<'a> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EvidenceEvent {
-    /// A step has begun; `label` is [`step_label`]'s.
+    /// A step has begun; `label` is [`step_label`]'s, the counts
+    /// [`step_progress`]'s.
     Step {
         /// What the step assesses, as the tab shows it.
         label: String,
+        /// The run's steps done before this one.
+        done: usize,
+        /// The run's steps planned; `None` until RoB 2 is planned, when the
+        /// outcomes are known.
+        total: Option<usize>,
     },
     /// Batch `batch` of `batches` of a condensation is being condensed; as
     /// [`PicoEvent::Condensing`].
@@ -823,8 +829,11 @@ fn drive(
             run_id,
             label: step_label(&next.step, outcomes.len()),
         };
+        let (done, total) = step_progress(ctx.db, run_id)?;
         calls.emit(EvidenceEvent::Step {
             label: step.label.clone(),
+            done,
+            total,
         });
         let paper = Paper {
             title,
@@ -1948,7 +1957,8 @@ mod tests {
     }
 
     /// Each step is announced in plan order, its label before its
-    /// condensation's events.
+    /// condensation's events, with the steps done before it and the plan's
+    /// length once RoB 2 is planned (after the design and outcomes steps).
     #[test]
     fn events_name_each_step() {
         let filler = "Filler sentence about nothing at all. ".repeat(4000);
@@ -1969,7 +1979,7 @@ mod tests {
         let labels: Vec<String> = events
             .iter()
             .filter_map(|e| match e {
-                EvidenceEvent::Step { label } => Some(label.clone()),
+                EvidenceEvent::Step { label, .. } => Some(label.clone()),
                 _ => None,
             })
             .collect();
@@ -1980,22 +1990,31 @@ mod tests {
             .map(|s| step_label(&s.step, 2))
             .collect();
         assert_eq!(labels, plan);
+        let counts: Vec<(usize, Option<usize>)> = events
+            .iter()
+            .filter_map(|e| match e {
+                EvidenceEvent::Step { done, total, .. } => Some((*done, *total)),
+                _ => None,
+            })
+            .collect();
+        let n = plan.len();
+        let expected: Vec<(usize, Option<usize>)> =
+            (0..n).map(|i| (i, (i >= 2).then_some(n))).collect();
+        assert_eq!(counts, expected);
         let condensing = events
             .iter()
             .position(|e| matches!(e, EvidenceEvent::Condensing { .. }))
             .unwrap();
         let second = events
             .iter()
-            .position(|e| {
-                *e == EvidenceEvent::Step {
-                    label: OUTCOMES_LABEL.into(),
-                }
-            })
+            .position(|e| matches!(e, EvidenceEvent::Step { label, .. } if label == OUTCOMES_LABEL))
             .unwrap();
         assert_eq!(
             events[0],
             EvidenceEvent::Step {
-                label: DESIGN_LABEL.into()
+                label: DESIGN_LABEL.into(),
+                done: 0,
+                total: None,
             }
         );
         assert!(condensing < second);

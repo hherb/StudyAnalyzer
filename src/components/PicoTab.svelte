@@ -10,6 +10,7 @@
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
    * `running` / `stopping`: a run is going / its stop was pressed.
    * `progress`: how far a long paper's condensation has got, null before it reports.
+   * `clock`: the running run's clock, for its status bar (`RunStatus`).
    * `blocked`: why nothing can be run on this text, or null.
    * `needsModel`: no model is chosen, so the tab asks for one.
    * `notice`: why a run did not start, or null; `settings` when Settings can fix it
@@ -21,6 +22,8 @@
    * `navBusy`: something on the paper screen is running; leaving for Settings waits.
    * `onrun(force)`, `onstop`, `onsettings`: start a run, stop it, open Settings.
    */
+  import RunStatus from "./RunStatus.svelte";
+  import type { RunClock } from "../lib/runStatus.svelte";
   import type { PicoEvent, PicoRunSummary, PicoRunView } from "../lib/api";
   import { CREATED_AT_FORMAT, parseSqliteUtc } from "../lib/interrogator";
   import { rerunForced, runningNote, type PicoNotice } from "../lib/pico";
@@ -34,6 +37,7 @@
     running,
     stopping,
     progress,
+    clock,
     blocked,
     needsModel,
     notice,
@@ -54,6 +58,7 @@
     running: boolean;
     stopping: boolean;
     progress: PicoEvent | null;
+    clock: RunClock;
     blocked: string | null;
     needsModel: boolean;
     notice: PicoNotice | null;
@@ -98,12 +103,7 @@
 
 <div class="body">
   {#if running}
-    <div class="status" aria-live="polite">
-      <p>
-        {runningNote(progress, stopping)}
-      </p>
-      <button onclick={onstop} disabled={stopping}>Stop</button>
-    </div>
+    <RunStatus {clock} note={runningNote(progress, stopping)} {stopping} {onstop} />
   {/if}
   {#if blocked && !run}
     <p class="muted">{blocked}</p>
@@ -179,11 +179,6 @@
   }
   .body p {
     margin: 0;
-  }
-  .status {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
   }
   .actions {
     display: flex;

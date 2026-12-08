@@ -73,6 +73,7 @@
   import EmbedderDownload from "./EmbedderDownload.svelte";
   import EvidenceTab from "./EvidenceTab.svelte";
   import OverviewTab from "./OverviewTab.svelte";
+  import { evidenceCount, overviewRuns, prismaCount } from "../lib/runStatus.svelte";
   import OriginalPdf from "./OriginalPdf.svelte";
   import PaperPane from "./PaperPane.svelte";
   import PicoTab from "./PicoTab.svelte";
@@ -163,6 +164,7 @@
     start: (s, onEvent) => api.runPrisma(view.paper_id, s.force, s.continueRun, onEvent),
     stop: api.stopPrisma,
     reloadOnEnd: true,
+    countOf: prismaCount,
   });
   /** The Evidence tab's run state, started with the run to continue (null for a new one); reloaded as PRISMA's. */
   const evidence = new RunTab<api.EvidenceView, api.EvidenceRunView, number | null, api.EvidenceEvent, EvidenceCite>({
@@ -173,6 +175,7 @@
     start: (continueRun, onEvent) => api.runEvidence(view.paper_id, continueRun, onEvent),
     stop: api.stopEvidence,
     reloadOnEnd: true,
+    countOf: evidenceCount,
   });
 
   /** Whether the reader chose *Show the machine's verdict* here: each paper asks once, and it is not remembered. */
@@ -626,7 +629,7 @@
     {:else}
       {@render appraising(reviewers)}
       {#key reviewers.current}
-        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} />
+        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} runs={overviewRuns(evidence, appraisal, prisma)} />
       {/key}
     {/if}
   {:else if tab === "pico"}
@@ -647,6 +650,7 @@
           running={pico.running}
           stopping={pico.stopping}
           progress={pico.progress}
+          clock={pico.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           notice={pico.notice}
@@ -684,6 +688,7 @@
           running={prisma.running}
           stopping={prisma.stopping}
           progress={prisma.progress}
+          clock={prisma.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           {chosenModel}
@@ -739,6 +744,7 @@
           running={evidence.running}
           stopping={evidence.stopping}
           progress={evidence.progress}
+          clock={evidence.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           {chosenModel}

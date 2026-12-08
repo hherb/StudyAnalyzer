@@ -947,8 +947,11 @@ export interface RetractionView {
 }
 /** What arrives while an evidence weight run works. */
 export type EvidenceEvent =
-  /** A step has begun, named by its progress label. */
-  | { kind: "step"; label: string }
+  /**
+   * A step has begun, named by its progress label: `done` steps are done
+   * before it, of `total` planned (null until RoB 2 is planned).
+   */
+  | { kind: "step"; label: string; done: number; total: number | null }
   /** Batch `batch` of `batches` of a condensation is being condensed. */
   | { kind: "condensing"; batch: number; batches: number; level: number }
   /** The condensation has ended, whether it succeeded or failed. */

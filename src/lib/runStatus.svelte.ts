@@ -1,0 +1,168 @@
+// A running run's status (design 2026-12-08, run progress): how many steps it
+// has done of those planned, when it started, and about how long is left. The
+// timing is the frontend's: each tab controller keeps a `RunClock`, and
+// `RunStatus.svelte` draws it with the words made here.
+import type { AppraisalEvent, EvidenceEvent, PrismaEvent } from "./api";
+import { MACHINE } from "./appraisal";
+import { runningNote as evidenceNote } from "./evidence";
+import { runningNote as prismaNote } from "./prisma";
+
+/** A run's steps done, of `total` planned; a null total is not known yet. */
+export type RunCount = { done: number; total: number | null };
+
+/** How often a status bar's times move, in milliseconds. */
+export const TICK_MS = 1000;
+
+/** One minute in milliseconds. */
+const MINUTE_MS = 60_000;
+
+/**
+ * About how long run `count` has left, in milliseconds: the time per step
+ * finished in this call (`elapsedMs`, from the call's start to when the count
+ * last moved, over the steps done since `baseDone`, the count this call
+ * started from) times the steps left. Null while that cannot be known: no
+ * count, no total, or no step finished in this call yet.
+ */
+export function remainingMs(count: RunCount | null, baseDone: number | null, elapsedMs: number): number | null {
+  if (count === null || count.total === null || baseDone === null) return null;
+  const finished = count.done - baseDone;
+  if (finished <= 0) return null;
+  return (elapsedMs / finished) * Math.max(0, count.total - count.done);
+}
+
+/** The count in words: "5 of 17 steps", or "Step 2" (the step begun) while the total is not known; null without a count. */
+export function countLine(count: RunCount | null): string | null {
+  if (count === null) return null;
+  return count.total === null ? `Step ${count.done + 1}` : `${count.done} of ${count.total} steps`;
+}
+
+/** The bar's value and max, never past full; null (an indeterminate bar) without a count or a total. */
+export function fraction(count: RunCount | null): { value: number; max: number } | null {
+  if (count === null || count.total === null) return null;
+  return { value: Math.min(count.done, count.total), max: count.total };
+}
+
+/** Clock time `ms` as local `HH:MM`. */
+function clockTime(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** A duration in whole minutes ("7 min"), or "under a minute" below one. */
+function minutes(ms: number): string {
+  return ms < MINUTE_MS ? "under a minute" : `${Math.round(ms / MINUTE_MS)} min`;
+}
+
+/**
+ * The status bar's times: "Started 14:02 · 7 min so far", and once an
+ * estimate is known " · about 16 min left" (below a minute, "under a minute
+ * left", with no *about*).
+ */
+export function timeLine(startedAt: number, now: number, remaining: number | null): string {
+  const so = `Started ${clockTime(startedAt)} · ${minutes(now - startedAt)} so far`;
+  if (remaining === null) return so;
+  return remaining < MINUTE_MS ? `${so} · under a minute left` : `${so} · about ${minutes(remaining)} left`;
+}
+
+/** The count an evidence weight event carries: a step begun's; none for any other. */
+export function evidenceCount(e: EvidenceEvent): RunCount | null {
+  return e.kind === "step" ? { done: e.done, total: e.total } : null;
+}
+
+/** The count a PRISMA event carries: a part begun counts the parts before it; none for any other. */
+export function prismaCount(e: PrismaEvent): RunCount | null {
+  return e.kind === "part" ? { done: e.index - 1, total: e.of } : null;
+}
+
+/** The count of the blinded appraisal's paired run. */
+export function appraisalCount(e: AppraisalEvent): RunCount {
+  return { done: e.done, total: e.total };
+}
+
+/**
+ * One run's clock, kept by its tab controller so it survives a tab switch:
+ * when this call started and the latest count. `begin` when the run starts,
+ * `see` each event's count, `end` when it ends, whatever the end.
+ */
+export class RunClock {
+  /** When the running call started (ms since the epoch); null while none runs. */
+  startedAt = $state<number | null>(null);
+  /** The latest count; null before one arrives. */
+  count = $state<RunCount | null>(null);
+  /** The first count of this call, so only steps finished in it are timed; null before one. */
+  private baseDone: number | null = null;
+  /**
+   * When the count's `done` last moved; null before a count. The estimate is
+   * timed to it, not to now, so it holds still while a step runs.
+   */
+  private movedAt: number | null = null;
+
+  /** A run starts at `now`: the clock starts afresh. */
+  begin(now: number): void {
+    this.startedAt = now;
+    this.count = null;
+    this.baseDone = null;
+    this.movedAt = null;
+  }
+
+  /** An event arrived at `now` with `count`; one with none (null) keeps the last count. */
+  see(count: RunCount | null, now: number): void {
+    if (count === null) return;
+    if (this.baseDone === null) this.baseDone = count.done;
+    if (this.movedAt === null || count.done !== this.count?.done) this.movedAt = now;
+    this.count = count;
+  }
+
+  /** The run ended: the clock is cleared. */
+  end(): void {
+    this.startedAt = null;
+    this.count = null;
+    this.baseDone = null;
+    this.movedAt = null;
+  }
+
+  /** About how long is left (`remainingMs`, timed to when the count last moved); null while it cannot be known or nothing runs. */
+  remaining(): number | null {
+    if (this.startedAt === null || this.movedAt === null) return null;
+    return remainingMs(this.count, this.baseDone, this.movedAt - this.startedAt);
+  }
+}
+
+/** The names the Overview heads each run's bar with. */
+export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020" };
+
+/** What the Overview needs of a tab's run state (a `RunTab`). */
+export type Going<E> = { running: boolean; stopping: boolean; progress: E | null; clock: RunClock };
+
+/** A run going, as the Overview draws it: its name, its clock, and its tab's note (none for the blinded appraisal). */
+export type OverviewRun = { name: string; clock: RunClock; note: string | null };
+
+/**
+ * The runs going that feed the Overview, in its order: the evidence weight,
+ * the appraisal's paired run (headed `MACHINE`, the words the appraisal's
+ * machine line opens with, and with no note, so no step is named before the
+ * reveal), then PRISMA.
+ */
+export function overviewRuns(
+  evidence: Going<EvidenceEvent>,
+  appraisal: { running: boolean; clock: RunClock },
+  prisma: Going<PrismaEvent>,
+): OverviewRun[] {
+  const runs: OverviewRun[] = [];
+  if (evidence.running)
+    runs.push({
+      name: RUN_NAMES.evidence,
+      clock: evidence.clock,
+      note: evidenceNote(evidence.progress, evidence.stopping),
+    });
+  if (appraisal.running) runs.push({ name: MACHINE, clock: appraisal.clock, note: null });
+  if (prisma.running)
+    runs.push({ name: RUN_NAMES.prisma, clock: prisma.clock, note: prismaNote(prisma.progress, prisma.stopping) });
+  return runs;
+}
+
+/** Whether a run named in `before` is gone from `now`: it ended, so the Overview loads again. */
+export function anyEnded(before: readonly string[], now: readonly string[]): boolean {
+  return before.some((name) => !now.includes(name));
+}

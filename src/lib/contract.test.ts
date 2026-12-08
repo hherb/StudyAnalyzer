@@ -223,6 +223,7 @@ const keysMatch: [
   SameKeys<Outcome["domains"][number]["measurements"][number], MeasurementView>,
   SameKeys<NonNullable<Outcome["domains"][number]["analysis"]>, AnalysisView>,
   SameKeys<typeof fixture.evidence_step, Extract<EvidenceEvent, { kind: "step" }>>,
+  SameKeys<typeof fixture.evidence_step_planned, Extract<EvidenceEvent, { kind: "step" }>>,
   SameKeys<typeof fixture.evidence_condensing, Extract<EvidenceEvent, { kind: "condensing" }>>,
   SameKeys<typeof fixture.evidence_condensed, Extract<EvidenceEvent, { kind: "condensed" }>>,
   SameKeys<typeof fixture.evidence_other, Extract<EvidenceEvent, { kind: "other" }>>,
@@ -272,7 +273,7 @@ const keysMatch: [
   SameKeys<(typeof fixture.library_listing.papers)[number]["files"][number], ListedFile>,
   SameKeys<typeof fixture.library_listing_empty, LibraryListing>,
 ] = [
-  true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
@@ -333,6 +334,7 @@ const valuesMatch: [
   Widen<EvidenceEvent>,
   Widen<EvidenceEvent>,
   Widen<EvidenceEvent>,
+  Widen<EvidenceEvent>,
   Widen<AppraisalView>,
   Widen<AppraisalView>,
   Widen<AppraisalView>,
@@ -385,6 +387,7 @@ const valuesMatch: [
   fixture.evidence_run_not_covered,
   fixture.evidence_run_no_primary_outcome,
   fixture.evidence_step,
+  fixture.evidence_step_planned,
   fixture.evidence_condensing,
   fixture.evidence_condensed,
   fixture.evidence_other,
@@ -543,10 +546,16 @@ describe("the Rust↔TS contract", () => {
 
   test("evidence events, step statuses and run kinds carry Rust's tags, and a citation slices to the paper's wording", () => {
     expect(
-      [fixture.evidence_step, fixture.evidence_condensing, fixture.evidence_condensed, fixture.evidence_other].map(
-        (e) => e.kind,
-      ),
-    ).toEqual(["step", "condensing", "condensed", "other"]);
+      [
+        fixture.evidence_step,
+        fixture.evidence_step_planned,
+        fixture.evidence_condensing,
+        fixture.evidence_condensed,
+        fixture.evidence_other,
+      ].map((e) => e.kind),
+    ).toEqual(["step", "step", "condensing", "condensed", "other"]);
+    // The total is null until RoB 2 is planned, a number after.
+    expect([fixture.evidence_step.total, fixture.evidence_step_planned.total]).toEqual([null, 17]);
     const run = fixture.evidence_run_assessed as EvidenceRunView;
     // The fixture holds every step status and run kind, so each list is exactly Rust's.
     const statuses = new Set([run.study?.status, ...run.outcomes.flatMap((o) => o.domains.map((d) => d.status))]);

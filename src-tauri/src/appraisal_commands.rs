@@ -1000,6 +1000,8 @@ mod tests {
         let sink = progress_sink(s.connect().unwrap(), id, &events);
         sink(EvidenceEvent::Step {
             label: "Study design".into(),
+            done: 0,
+            total: None,
         });
         sink(EvidenceEvent::Condensed);
         std::fs::remove_dir_all(&dir).unwrap();
