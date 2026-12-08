@@ -407,7 +407,7 @@ describe("noMachineVerdictBeforeReveal", () => {
   test("while the paired run goes, its bar shows counts and times only, no step's label", () => {
     const clock = new RunClock();
     clock.begin(Date.now());
-    clock.see({ done: 4, total: 13 });
+    clock.see({ done: 4, total: 13 }, Date.now());
     const area = machineArea(pane(answering, { running: true, clock }));
     expect(area).toContain("4 of 13 steps");
     expect(area).toContain("Started ");

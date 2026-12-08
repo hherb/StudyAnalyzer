@@ -376,7 +376,7 @@ export class AppraisalTab {
       next = await api.runAppraisal(id, again, (event) => {
         if (!this.running) return;
         this.progress = event;
-        this.clock.see(appraisalCount(event));
+        this.clock.see(appraisalCount(event), Date.now());
       });
     } catch (e) {
       const err = api.toCommandError(e);

@@ -53,7 +53,7 @@
     </div>
     {#if note}<p>{note}</p>{/if}
     <div class="times">
-      <span>{timeLine(clock.startedAt, now, clock.remaining(now))}</span>
+      <span>{timeLine(clock.startedAt, now, clock.remaining())}</span>
       {#if onstop}<button onclick={onstop} disabled={stopping}>Stop</button>{/if}
     </div>
   </div>

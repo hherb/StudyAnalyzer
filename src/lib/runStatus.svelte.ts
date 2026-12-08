@@ -18,9 +18,10 @@ const MINUTE_MS = 60_000;
 
 /**
  * About how long run `count` has left, in milliseconds: the time per step
- * finished in this call (`elapsedMs` over the steps done since `baseDone`, the
- * count this call started from) times the steps left. Null while that cannot
- * be known: no count, no total, or no step finished in this call yet.
+ * finished in this call (`elapsedMs`, from the call's start to when the count
+ * last moved, over the steps done since `baseDone`, the count this call
+ * started from) times the steps left. Null while that cannot be known: no
+ * count, no total, or no step finished in this call yet.
  */
 export function remainingMs(count: RunCount | null, baseDone: number | null, elapsedMs: number): number | null {
   if (count === null || count.total === null || baseDone === null) return null;
@@ -91,18 +92,25 @@ export class RunClock {
   count = $state<RunCount | null>(null);
   /** The first count of this call, so only steps finished in it are timed; null before one. */
   private baseDone: number | null = null;
+  /**
+   * When the count's `done` last moved; null before a count. The estimate is
+   * timed to it, not to now, so it holds still while a step runs.
+   */
+  private movedAt: number | null = null;
 
   /** A run starts at `now`: the clock starts afresh. */
   begin(now: number): void {
     this.startedAt = now;
     this.count = null;
     this.baseDone = null;
+    this.movedAt = null;
   }
 
-  /** An event arrived with `count`; one with none (null) keeps the last count. */
-  see(count: RunCount | null): void {
+  /** An event arrived at `now` with `count`; one with none (null) keeps the last count. */
+  see(count: RunCount | null, now: number): void {
     if (count === null) return;
     if (this.baseDone === null) this.baseDone = count.done;
+    if (this.movedAt === null || count.done !== this.count?.done) this.movedAt = now;
     this.count = count;
   }
 
@@ -111,12 +119,13 @@ export class RunClock {
     this.startedAt = null;
     this.count = null;
     this.baseDone = null;
+    this.movedAt = null;
   }
 
-  /** About how long is left at `now` (`remainingMs`); null while it cannot be known or nothing runs. */
-  remaining(now: number): number | null {
-    if (this.startedAt === null) return null;
-    return remainingMs(this.count, this.baseDone, now - this.startedAt);
+  /** About how long is left (`remainingMs`, timed to when the count last moved); null while it cannot be known or nothing runs. */
+  remaining(): number | null {
+    if (this.startedAt === null || this.movedAt === null) return null;
+    return remainingMs(this.count, this.baseDone, this.movedAt - this.startedAt);
   }
 }
 

@@ -89,24 +89,37 @@ describe("the run's clock", () => {
     const clock = new RunClock();
     clock.begin(START);
     expect([clock.startedAt, clock.count]).toEqual([START, null]);
-    clock.see({ done: 7, total: 17 });
-    expect(clock.remaining(START + min(1))).toBeNull();
-    clock.see({ done: 8, total: 17 });
-    expect(clock.remaining(START + min(1))).toBe(min(9));
+    clock.see({ done: 7, total: 17 }, START);
+    expect(clock.remaining()).toBeNull();
+    clock.see({ done: 8, total: 17 }, START + min(1));
+    expect(clock.remaining()).toBe(min(9));
   });
 
   test("an event with no count keeps the last one; the end clears it, and the next run takes a new base", () => {
     const clock = new RunClock();
     clock.begin(START);
-    clock.see({ done: 2, total: 9 });
-    clock.see(null);
+    clock.see({ done: 2, total: 9 }, START);
+    clock.see(null, START + min(1));
     expect(clock.count).toEqual({ done: 2, total: 9 });
     clock.end();
-    expect([clock.startedAt, clock.count, clock.remaining(START)]).toEqual([null, null, null]);
+    expect([clock.startedAt, clock.count, clock.remaining()]).toEqual([null, null, null]);
     clock.begin(START);
-    clock.see({ done: 5, total: 9 });
-    clock.see({ done: 6, total: 9 });
-    expect(clock.remaining(START + min(2))).toBe(min(6));
+    clock.see({ done: 5, total: 9 }, START);
+    clock.see({ done: 6, total: 9 }, START + min(2));
+    expect(clock.remaining()).toBe(min(6));
+  });
+
+  test("the estimate holds still while a step runs: timed to when the count last moved", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: 16 }, START);
+    clock.see({ done: 1, total: 16 }, START + min(1));
+    expect(clock.remaining()).toBe(min(15));
+    // A count that did not move (the same step's events) leaves the timing as it was.
+    clock.see({ done: 1, total: 16 }, START + min(3));
+    expect(clock.remaining()).toBe(min(15));
+    clock.see({ done: 2, total: 16 }, START + min(4));
+    expect(clock.remaining()).toBe(min(28));
   });
 });
 

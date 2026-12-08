@@ -59,7 +59,7 @@ while building* / *As built*.
   (bar, steps done of planned, start, elapsed, about how long is left) in
   each run's tab, and the running bars on the Overview. Calls in
   `docs/DECISIONS.md`, *Run progress*. Tests at head: core 909 passed and 1
-  ignored, src-tauri 121, vitest 367.
+  ignored, src-tauri 121, vitest 368.
 
 ## Calls later work builds on
 

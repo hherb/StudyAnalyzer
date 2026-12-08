@@ -193,7 +193,7 @@ export class RunTab<
       next = await this.opts.start(args, (event) => {
         if (!this.running || this.runCount !== mine) return;
         this.progress = event;
-        this.clock.see(this.opts.countOf?.(event) ?? null);
+        this.clock.see(this.opts.countOf?.(event) ?? null, Date.now());
       });
     } catch (e) {
       const err = api.toCommandError(e);
