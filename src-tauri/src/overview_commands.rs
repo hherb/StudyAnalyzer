@@ -38,10 +38,10 @@ fn overview_with(
         ));
     }
     let index = lock(&s.retraction.index).clone();
-    let retraction = retraction::retraction_view(&mut db, &paper, &index)?;
-    let view = overview_view::overview_view(&mut db, &paper, reviewer, reveal, retraction)?;
     let email_set =
         store::get_setting(&mut db, CONTACT_EMAIL_KEY)?.is_some_and(|e| !e.trim().is_empty());
+    let retraction = retraction::retraction_view(&mut db, &paper, &index, email_set)?;
+    let view = overview_view::overview_view(&mut db, &paper, reviewer, reveal, retraction)?;
     let today = today(&mut db)?;
     Ok((view, wants_refresh(&s.retraction, email_set, &today)))
 }

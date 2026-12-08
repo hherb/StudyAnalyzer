@@ -624,13 +624,17 @@ in flight and what is owed stays in `HANDOVER.md`.
   stored as a failure**, never as a fresh answer, so a 503 is not trusted
   for 7 days. A check is due when no answer is stored, it failed, or it is
   older than `CROSSREF_CHECK_MAX_AGE_DAYS`; the tab asks once per paper per
-  visit (`shouldCheck`), so a failure shows and does not loop.
+  visit (`shouldCheck`), so a failure shows and does not loop. Without a
+  contact email no check is due (it would be refused); the unasked lookup
+  reads *set a contact email* (`Unanswered::NoEmail`).
 - **One index per launch, in `RetractionSlot`.** The newest usable copy
   (the library's `retraction-watch/` folder, else the app's own) is loaded
   first and used at once, even when stale, while its successor downloads;
   a refused or failed download keeps it. *Waiting…* shows only while no
   usable copy exists. A copy that cannot be built, or holds < 95 % of the
-  notices in use, never replaces the one in use.
+  notices in use, never replaces the one in use. A download that cannot be
+  saved (a read-only library, a full disk) is used until the app quits, and
+  the status line says so; it is not a failed download.
 - **When a refresh starts**: at launch, and when the Overview opens and
   `wants_refresh` says so: nothing built; no contact email before and one
   now; or the index unusable or older than `RETRACTION_WATCH_MAX_AGE_DAYS`,

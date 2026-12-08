@@ -7506,6 +7506,9 @@
             "kind": "not_asked"
           },
           {
+            "kind": "no_email"
+          },
+          {
             "kind": "crossref_unreachable",
             "why": "x"
           },

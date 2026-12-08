@@ -439,9 +439,14 @@ describe("the retraction axis", () => {
 
   test("an unchecked paper names each lookup that did not answer", () => {
     const line = retractionLine(
-      judged("unchecked", null, [{ kind: "no_doi" }, { kind: "crossref_unreachable", why: "timed out" }]),
+      judged("unchecked", null, [
+        { kind: "no_doi" },
+        { kind: "crossref_unreachable", why: "timed out" },
+        { kind: "no_email" },
+      ]),
     );
     expect(line).toContain("Not checked");
+    expect(line).toContain("set a contact email in Settings so Crossref can be asked");
     expect(line).toContain("no DOI");
     expect(line).toContain("Crossref could not be reached: timed out");
   });

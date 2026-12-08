@@ -918,6 +918,7 @@ export type Unanswered =
   | { kind: "unread_notice"; source: string }
   | { kind: "no_doi" }
   | { kind: "not_asked" }
+  | { kind: "no_email" }
   | { kind: "crossref_unreachable"; why: string }
   | { kind: "crossref_not_known" };
 /** Where the paper's retraction status stands. */

@@ -53,7 +53,7 @@ while building* / *As built*.
   export (downloaded, or shared through the library; refreshed after 35
   days) and the paper's Crossref answer (migration 21). Calls in
   `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
-  copy in lite #854. Tests at head: core 900 passed and 1 ignored, src-tauri
+  copy in lite #854. Tests at head: core 902 passed and 1 ignored, src-tauri
   118, vitest 350.
 
 ## Calls later work builds on

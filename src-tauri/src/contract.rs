@@ -1537,6 +1537,7 @@ fn retraction_fixture() -> RetractionView {
                 },
                 Unanswered::NoDoi,
                 Unanswered::NotAsked,
+                Unanswered::NoEmail,
                 Unanswered::CrossrefUnreachable { why: "x".into() },
                 Unanswered::CrossrefNotKnown,
             ],

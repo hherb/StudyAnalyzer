@@ -353,6 +353,8 @@ function unansweredLine(u: Unanswered): string {
       return "no DOI, so Crossref cannot be asked";
     case "not_asked":
       return "Crossref not asked yet";
+    case "no_email":
+      return "set a contact email in Settings so Crossref can be asked";
     case "crossref_unreachable":
       return `Crossref could not be reached: ${u.why}`;
     case "crossref_not_known":

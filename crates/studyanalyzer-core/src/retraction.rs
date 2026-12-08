@@ -63,6 +63,8 @@ pub enum Unanswered {
     NoDoi,
     /// Crossref has not been asked yet.
     NotAsked,
+    /// Crossref cannot be asked: no contact email is set.
+    NoEmail,
     /// Crossref could not be reached or its answer could not be read.
     CrossrefUnreachable {
         /// Why.
@@ -120,7 +122,8 @@ fn doi_and_pmid(
 /// `paper`'s retraction status with the index as `index` holds it (§5.3,
 /// §5.5): bmlib's verdict from the export, the stored Crossref answer and
 /// the stored publication types. While no index is built there is no
-/// verdict at all; *unchecked* is a gap on the axis.
+/// verdict at all; *unchecked* is a gap on the axis. Without a contact
+/// email (`email_set` false) no check is due, since it would be refused.
 ///
 /// # Errors
 ///
@@ -129,6 +132,7 @@ pub fn retraction_view(
     db: &mut dyn Db,
     paper: &PaperId,
     index: &IndexState,
+    email_set: bool,
 ) -> Result<RetractionView, StoreError> {
     let (doi, pmid, identified) = doi_and_pmid(db, paper)?;
     let stored = match &doi {
@@ -136,8 +140,9 @@ pub fn retraction_view(
         None => None,
     };
     let types = publication_types(db, paper)?;
-    let check_due = (doi.is_some() && !stored.as_ref().is_some_and(|s| s.fresh))
-        || (types.is_none() && identified);
+    let check_due = email_set
+        && ((doi.is_some() && !stored.as_ref().is_some_and(|s| s.fresh))
+            || (types.is_none() && identified));
     let gap = |state| RetractionView {
         value: AxisValue::NotAssessed,
         state,
@@ -179,6 +184,7 @@ pub fn retraction_view(
             },
             RetractionLookup::Crossref => match (&doi, &crossref) {
                 (None, _) => Unanswered::NoDoi,
+                (_, None) if !email_set => Unanswered::NoEmail,
                 (_, None) => Unanswered::NotAsked,
                 (_, Some(CrossrefResult::Unreachable { reason })) => {
                     Unanswered::CrossrefUnreachable {
@@ -406,7 +412,7 @@ mod tests {
 
     /// The view, unwrapped.
     fn view(db: &mut Connection, p: &PaperId, index: &IndexState) -> RetractionView {
-        retraction_view(db, p, index).unwrap()
+        retraction_view(db, p, index, true).unwrap()
     }
 
     /// The verdict's status and unanswered lookups.
@@ -455,6 +461,18 @@ mod tests {
         assert_eq!(d.source, RetractionSource::RetractionWatchExport);
         assert_eq!(d.date.as_deref(), Some("2021-03-04"));
         assert_eq!(v.data_as_of.as_deref(), Some("2026-12-01"));
+    }
+
+    /// Without a contact email no check is due (it would be refused) and
+    /// the unasked Crossref lookup says why.
+    #[test]
+    fn no_check_is_due_without_an_email() {
+        let (mut db, p) = paper(Some("5"), Some("10.9/zz"));
+        let v = retraction_view(&mut db, &p, &ready(), false).unwrap();
+        assert_eq!(judged(&v), ("unchecked", &[Unanswered::NoEmail][..]));
+        assert!(!v.check_due);
+        let v = retraction_view(&mut db, &p, &IndexState::NoEmail, false).unwrap();
+        assert!(!v.check_due);
     }
 
     /// Clear needs the export consulted and Crossref's answer for the DOI;

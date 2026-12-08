@@ -12,7 +12,10 @@ use std::time::Duration;
 
 use bmlib::db::Db;
 use bmlib::http::UreqClient;
-use bmlib::library::{sha256_hex, ExportCopy, ExportStore, Installation, RETRACTION_WATCH_DIR};
+use bmlib::library::{
+    export_name, sha256_hex, ExportCopy, ExportStore, Installation, DIGEST_PREFIX_HEX,
+    RETRACTION_WATCH_DIR,
+};
 use bmlib::publications::fetchers::registry::HttpClient;
 use bmlib::publications::retraction_status::RetractionIndex;
 
@@ -304,10 +307,12 @@ pub fn refresh(
         counted.as_ref(),
         &mut out.problems,
     ) {
-        Ok(new) => {
+        Ok((new, saved)) => {
             let new = Arc::new(new);
             on_loaded(new.clone());
-            put_in_use(db, places, &new, &mut out.problems)?;
+            if saved {
+                put_in_use(db, places, &new, &mut out.problems)?;
+            }
             clear_failure(db)?;
             out.loaded = Some(new);
         }
@@ -320,7 +325,10 @@ pub fn refresh(
     Ok(out)
 }
 
-/// Downloads, builds, checks and saves a new copy (see [`refresh`]).
+/// Downloads, builds, checks and saves a new copy (see [`refresh`]); with
+/// whether it was saved. One that cannot be saved (a read-only library, a
+/// full disk) is still returned, to be used this launch, and the save error
+/// is a line in `problems`.
 #[allow(clippy::too_many_arguments)]
 fn fetch_new(
     places: &Places,
@@ -331,7 +339,7 @@ fn fetch_new(
     today: &str,
     in_use: Option<&InUse>,
     problems: &mut Vec<String>,
-) -> Result<LoadedExport, String> {
+) -> Result<(LoadedExport, bool), String> {
     log::info!("downloading the Retraction Watch export");
     let bytes = download(http, email, attempts, base_delay)
         .map_err(|e| format!("the download failed: {e}"))?;
@@ -341,21 +349,40 @@ fn fetch_new(
     note_unknown(&built.unknown_natures, problems);
     accept(built.index.len(), in_use, &sha256)
         .map_err(|e| format!("the downloaded export is refused: {e}"))?;
-    let copy = places
-        .write
-        .save(&bytes, today)
-        .map_err(|e| format!("the downloaded export could not be saved: {e}"))?;
-    log::info!(
-        "the Retraction Watch export {} saved ({} notices)",
-        copy.name,
-        built.index.len()
-    );
-    Ok(LoadedExport {
-        index: built.index,
-        copy,
-        sha256,
-        from_library: places.in_library,
-    })
+    let (copy, saved) = match places.write.save(&bytes, today) {
+        Ok(copy) => {
+            log::info!(
+                "the Retraction Watch export {} saved ({} notices)",
+                copy.name,
+                built.index.len()
+            );
+            (copy, true)
+        }
+        Err(e) => {
+            problems.push(said(format!(
+                "the downloaded Retraction Watch export could not be saved in {}, so it is used \
+                 only until the app quits: {e}",
+                places.write.dir().display()
+            )));
+            let unsaved = ExportCopy {
+                name: export_name(today, &sha256).map_err(|e| e.to_string())?,
+                downloaded_on: today.to_string(),
+                digest_prefix: sha256.chars().take(DIGEST_PREFIX_HEX).collect(),
+                size: bytes.len() as u64,
+                not_downloaded: false,
+            };
+            (unsaved, false)
+        }
+    };
+    Ok((
+        LoadedExport {
+            index: built.index,
+            copy,
+            sha256,
+            from_library: places.in_library,
+        },
+        saved,
+    ))
 }
 
 /// The newest usable copy in `places` (see [`refresh`]); each copy skipped
@@ -808,6 +835,30 @@ mod tests {
         let (r, seen) = run(&mut db, &p, &Never, Some("a@b.org"));
         assert_eq!(r.error.as_deref(), Some("x"));
         assert!(r.loaded.is_none() && seen.is_empty());
+    }
+
+    /// A download that cannot be saved is still used this launch, and the
+    /// save error is shown, not taken for a failed download.
+    #[test]
+    fn an_unsaved_download_is_used_this_launch() {
+        let mut db = open_memory_store().unwrap();
+        let data = folder();
+        // A file where the folder should be: every save fails.
+        std::fs::write(data.join(RETRACTION_WATCH_DIR), b"x").unwrap();
+        let p = own_places(&data);
+        let http = Serve::new(200, export(3));
+        let (r, seen) = run(&mut db, &p, &http, Some("a@b.org"));
+        let loaded = r.loaded.expect("the download is used");
+        assert_eq!(loaded.index.len(), 3);
+        assert_eq!(seen, vec![loaded.copy.name.clone()]);
+        assert!(r.error.is_none());
+        assert!(
+            r.problems.iter().any(|l| l.contains("could not be saved")),
+            "{:?}",
+            r.problems
+        );
+        assert!(recent_failure(&mut db).unwrap().is_none());
+        assert!(export_in_use(&mut db).unwrap().is_none());
     }
 
     /// Without a contact email nothing is downloaded.

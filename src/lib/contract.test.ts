@@ -590,6 +590,7 @@ describe("the Rust↔TS contract", () => {
       "unread_notice",
       "no_doi",
       "not_asked",
+      "no_email",
       "crossref_unreachable",
       "crossref_not_known",
     ]);
