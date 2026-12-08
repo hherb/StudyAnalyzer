@@ -150,11 +150,11 @@ blinding setting) is merged (PR #185; its follow-ups #186 and #187 in PR
 transparency: the port to bmlib on `condense_text` (Rust and Python on par),
 then a tab and its axis.
 
-Further analysis tabs (transparency: the Overview's step 3 above), each its own tab on the PICO pattern (the PRISMA 2020 tab is
-built and its shared run-tab lifecycle is the one to reuse); "study
-assessment" is covered by the Evidence weight tab (a non-goal of the
-Overview's design); fetching a
-review's supplements (and open registry records), so *reported elsewhere, not
-checked* can be checked (PRISMA design §11); PRISMA extensions (ScR, NMA),
-later; store submission (blocked on #20, MuPDF's licence); fine-tuning the
-embedder; other senders (bmlibrarian_lite's desktop app).
+Further analysis tabs (transparency: the Overview's step 3 above), each its
+own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
+run-tab lifecycle is the one to reuse); "study assessment" is covered by the
+Evidence weight tab (a non-goal of the Overview's design); fetching a
+review's supplements (and open registry records), so *reported elsewhere,
+not checked* can be checked (PRISMA design §11); PRISMA extensions (ScR,
+NMA), later; store submission (blocked on #20, MuPDF's licence); fine-tuning
+the embedder; other senders (bmlibrarian_lite's desktop app).
