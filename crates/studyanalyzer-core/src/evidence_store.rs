@@ -525,6 +525,21 @@ pub fn pending_steps(db: &mut dyn Db, run_id: i64) -> Result<Vec<PendingStep>, S
         .collect())
 }
 
+/// How far run `run_id` has got: its steps done, and its steps planned once
+/// RoB 2 is planned (`None` before: only the design and outcomes steps exist
+/// then, and the outcomes decide the rest). A failed step counts in the
+/// total, not in done.
+///
+/// # Errors
+///
+/// Any store failure as [`StoreError`].
+pub fn step_progress(db: &mut dyn Db, run_id: i64) -> Result<(usize, Option<usize>), StoreError> {
+    let all = steps(db, run_id)?;
+    let done = all.iter().filter(|s| s.status == StepStatus::Done).count();
+    let planned = all.iter().any(|s| matches!(s.step, EvidenceStep::Rob2(_)));
+    Ok((done, planned.then_some(all.len())))
+}
+
 /// What a save needs of the run a pending step belongs to.
 struct PendingRun {
     /// The run's id.
@@ -2026,6 +2041,32 @@ pub(crate) mod tests {
             assert_eq!(got.steps[0].condensed, Some(false));
             assert!(!got.earlier_rules);
         }
+    }
+
+    /// A run's progress counts its done steps, and knows its total only once
+    /// RoB 2 is planned; a failed step counts in the total, not in done.
+    #[test]
+    fn step_progress_counts_done_and_knows_the_plan_once_rob2_is_planned() {
+        let mut c = open_memory_store().unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let run_id = create_run(&mut c, &p, cid, "m", None).unwrap();
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (0, None));
+        let first = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &first);
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (1, None));
+        let second = pending_steps(&mut c, run_id).unwrap().remove(0);
+        save_step(&mut c, &p, cid, &second);
+        let total = 2 + plan_rob2(2).len();
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, Some(total)));
+        let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
+        let failed = DomainResult::Failed {
+            domain: Domain::D1,
+            reason: "the server is busy".into(),
+            retryable: true,
+            status: Some(500),
+        };
+        save_domain(&mut c, d1.id, &failed).unwrap();
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, Some(total)));
     }
 
     /// A trial whose paper names no primary outcome ends as such, complete.

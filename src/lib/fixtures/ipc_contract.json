@@ -5654,8 +5654,16 @@
     "too_long": false
   },
   "evidence_step": {
+    "done": 0,
     "kind": "step",
-    "label": "Study design"
+    "label": "Study design",
+    "total": null
+  },
+  "evidence_step_planned": {
+    "done": 5,
+    "kind": "step",
+    "label": "Outcome 1 of 2: D3, missing outcome data",
+    "total": 17
   },
   "evidence_view": {
     "any_shown": true,
