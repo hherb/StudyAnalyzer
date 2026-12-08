@@ -13,6 +13,7 @@ import {
 } from "./appraisal";
 import type { EvidenceCite } from "./evidence";
 import { runFailure, type PicoNotice } from "./pico";
+import { RunClock, appraisalCount } from "./runStatus.svelte";
 
 /** What the appraisal's state needs from its host. */
 export interface AppraisalTabOptions {
@@ -72,6 +73,8 @@ export class AppraisalTab {
   stopping = $state(false);
   /** Its latest counts; null before one arrives. */
   progress = $state<api.AppraisalEvent | null>(null);
+  /** The paired run's start and latest count, for its status bar (counts only, never a step's label). */
+  readonly clock = new RunClock();
   /** Why an automatic run did not start: a missing model or key, or a text not yet confirmed. */
   notice = $state<PicoNotice | null>(null);
   /** Whether the appraisal is loading or being started. */
@@ -364,13 +367,16 @@ export class AppraisalTab {
     this.stopping = false;
     this.progress = null;
     this.notice = null;
+    this.clock.begin(Date.now());
     const edits = this.edits;
     let next: api.AppraisalView | null = null;
     let ended = () => {};
     this.runDone = new Promise((resolve) => (ended = resolve));
     try {
       next = await api.runAppraisal(id, again, (event) => {
-        if (this.running) this.progress = event;
+        if (!this.running) return;
+        this.progress = event;
+        this.clock.see(appraisalCount(event));
       });
     } catch (e) {
       const err = api.toCommandError(e);
@@ -382,6 +388,7 @@ export class AppraisalTab {
       this.running = false;
       this.stopping = false;
       this.progress = null;
+      this.clock.end();
       ended();
     }
     const known = this.edits === edits ? next : null;

@@ -69,10 +69,12 @@ describe("opening", () => {
   test("continues a pending paired run on its own, its events to the progress", async () => {
     api.appraisal.mockResolvedValue(answering);
     const seen: Array<AppraisalEvent | null> = [];
+    const clocks: unknown[] = [];
     const { t, views } = tab();
     api.runAppraisal.mockImplementation(async (_id: number, _again: boolean, on: (e: AppraisalEvent) => void) => {
       on({ kind: "progress", done: 4, total: 13 });
       seen.push(t.progress);
+      clocks.push(t.clock.count, t.clock.startedAt === null);
       return done;
     });
     await t.open(1);
@@ -82,6 +84,8 @@ describe("opening", () => {
     expect(t.view).toEqual(done);
     expect(t.running).toBe(false);
     expect(t.progress).toBeNull();
+    expect(clocks).toEqual([{ done: 4, total: 13 }, false]);
+    expect([t.clock.startedAt, t.clock.count]).toEqual([null, null]);
     expect(views.at(-1)).toEqual(done);
     // Opened once: a second open loads nothing.
     await t.open(1);

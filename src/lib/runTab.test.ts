@@ -288,6 +288,47 @@ describe("a run", () => {
     finish({ current: null });
     await second;
   });
+
+  test("keeps a clock while it runs: its start, and the last count an event carried", async () => {
+    let send: (e: string) => void = () => {};
+    let fail: (e: unknown) => void = () => {};
+    const start = vi.fn(
+      (_force: boolean, onEvent: (e: string) => void) =>
+        new Promise<View>((_resolve, reject) => {
+          send = onEvent;
+          fail = reject;
+        }),
+    );
+    const { t } = tab({ start, countOf: (e) => (e === "step" ? { done: 1, total: 4 } : null) });
+    const going = t.run(false);
+    expect(t.clock.startedAt).toEqual(expect.any(Number));
+    send("step");
+    send("condensing");
+    expect(t.clock.count).toEqual({ done: 1, total: 4 });
+    fail(failure("llm"));
+    await going;
+    expect([t.clock.startedAt, t.clock.count]).toEqual([null, null]);
+  });
+
+  test("without countOf the clock keeps the start only, and clears it after a run that stored its result", async () => {
+    let send: (e: string) => void = () => {};
+    let finish: (v: View) => void = () => {};
+    const start = vi.fn(
+      (_force: boolean, onEvent: (e: string) => void) =>
+        new Promise<View>((resolve) => {
+          send = onEvent;
+          finish = resolve;
+        }),
+    );
+    const { t } = tab({ start });
+    const going = t.run(false);
+    send("step");
+    expect(t.clock.startedAt).toEqual(expect.any(Number));
+    expect(t.clock.count).toBeNull();
+    finish({ current: null });
+    await going;
+    expect(t.clock.startedAt).toBeNull();
+  });
 });
 
 describe("a stop", () => {

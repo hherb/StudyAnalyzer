@@ -4,6 +4,7 @@
 // since the tabs remount on every switch: leaving a tab mid-run loses nothing.
 import * as api from "./api";
 import { runFailure, type PicoNotice } from "./pico";
+import { RunClock, type RunCount } from "./runStatus.svelte";
 
 /** What a tab's run state needs from its commands and its host. */
 export interface RunTabOptions<V, R, A, E> {
@@ -34,6 +35,8 @@ export interface RunTabOptions<V, R, A, E> {
   reloadOnEnd: boolean;
   /** Milliseconds before a stop that found no run is sent again (tests pass a shorter wait). */
   stopResendMs?: number;
+  /** The steps count an event carries, or null for none; a run with no steps (PICO) leaves it out. */
+  countOf?: (event: E) => RunCount | null;
 }
 
 /**
@@ -61,6 +64,8 @@ export class RunTab<
   stopping = $state(false);
   /** The running run's latest event; null before one arrives. */
   progress = $state<E | null>(null);
+  /** The running run's start and latest count, for its status bar. */
+  readonly clock = new RunClock();
   /** Whether a run was started since the host mounted, whatever its end: so the tab auto-runs at most once. */
   attempted = $state(false);
   /** Why a run did not start: a missing model or key on an automatic run, or a text not yet confirmed. */
@@ -180,12 +185,15 @@ export class RunTab<
     this.stopping = false;
     this.progress = null;
     this.notice = null;
+    this.clock.begin(Date.now());
     const mine = this.runCount;
     const resets = this.resetCount;
     let next: V | null = null;
     try {
       next = await this.opts.start(args, (event) => {
-        if (this.running && this.runCount === mine) this.progress = event;
+        if (!this.running || this.runCount !== mine) return;
+        this.progress = event;
+        this.clock.see(this.opts.countOf?.(event) ?? null);
       });
     } catch (e) {
       const err = api.toCommandError(e);
@@ -198,6 +206,7 @@ export class RunTab<
       this.running = false;
       this.stopping = false;
       this.progress = null;
+      this.clock.end();
     }
     // A view read for the reviewer before a reset is not theirs to show.
     if (resets !== this.resetCount) return;
