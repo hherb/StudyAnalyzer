@@ -55,6 +55,9 @@ pub struct RetractionSlot {
     pub last_try: Mutex<Option<Instant>>,
     /// What the last refresh could not do.
     pub status: Mutex<RetractionWatchStatus>,
+    /// Whether the last refresh kept a stale copy for want of a contact
+    /// email, so one is downloaded as soon as an email is set.
+    pub waits_on_email: AtomicBool,
 }
 
 impl Default for RetractionSlot {
@@ -65,6 +68,7 @@ impl Default for RetractionSlot {
             running: AtomicBool::new(false),
             last_try: Mutex::new(None),
             status: Mutex::new(RetractionWatchStatus::default()),
+            waits_on_email: AtomicBool::new(false),
         }
     }
 }
@@ -73,7 +77,8 @@ impl Default for RetractionSlot {
 /// built; with no email before, once `email_set`; and when the index is
 /// unusable, or its copy older than [`RETRACTION_WATCH_MAX_AGE_DAYS`] on
 /// `today`, once [`RETRACTION_WATCH_RETRY_HOURS`] have passed since the
-/// last try (the stored failure keeps the download itself to that wait too).
+/// last try (the stored failure keeps the download itself to that wait too),
+/// or at once for a stale copy kept for want of an email, once `email_set`.
 pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> bool {
     if slot.running.load(Ordering::SeqCst) {
         return false;
@@ -86,7 +91,7 @@ pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> boo
         IndexState::NoEmail => email_set,
         IndexState::Unusable(_) => waited,
         IndexState::Ready(l) => {
-            waited
+            (waited || (email_set && slot.waits_on_email.load(Ordering::SeqCst)))
                 && days_between(&l.copy.downloaded_on, today)
                     .is_none_or(|days| days > RETRACTION_WATCH_MAX_AGE_DAYS)
         }
@@ -123,8 +128,9 @@ pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
 
 /// One refresh of `s`'s index over `http` (core's `refresh`), unless one
 /// runs: a copy loaded is put in the slot at once, and at the end the slot
-/// holds the copy in use or why there is none, and the status what could
-/// not be done. `changed` is called after each change. A database failure is
+/// holds the copy loaded for this launch or why there is none, and the
+/// status what could not be done. A database failure keeps an index already
+/// built. `changed` is called after each change. A database failure is
 /// logged and is the status's error.
 pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     if s.retraction.running.swap(true, Ordering::SeqCst) {
@@ -159,6 +165,9 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     })();
     let status = match result {
         Ok(r) => {
+            s.retraction
+                .waits_on_email
+                .store(r.no_email, Ordering::SeqCst);
             *lock(&s.retraction.index) = match (r.loaded, r.no_email, &r.error) {
                 (Some(l), _, _) => IndexState::Ready(l),
                 (None, true, _) => IndexState::NoEmail,
@@ -190,7 +199,8 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
 }
 
 /// [`check_retraction`]'s work: `invalid_input` for an unknown paper or with
-/// no contact email set.
+/// no contact email set; `internal`, after the rest is stored, when the
+/// record sources did not answer for the publication types.
 fn check_with(s: &AppState, paper_id: &str) -> Result<(), CommandError> {
     let mut db = s.connect()?;
     let paper = known_paper(&mut db, paper_id)?;
@@ -208,7 +218,7 @@ fn check_with(s: &AppState, paper_id: &str) -> Result<(), CommandError> {
         Limit::new(RETRIEVAL_DEADLINE),
         &configured,
     );
-    Ok(check_paper(
+    match check_paper(
         &mut db,
         &paper,
         &source,
@@ -216,12 +226,15 @@ fn check_with(s: &AppState, paper_id: &str) -> Result<(), CommandError> {
         &email,
         RETRIEVAL_ATTEMPTS,
         RETRY_BASE_DELAY,
-    )?)
+    )? {
+        Some(why) => Err(CommandError::new(ErrorKind::Internal, why)),
+        None => Ok(()),
+    }
 }
 
 /// Asks Crossref and the record sources what is due about the paper's
 /// retraction status, and stores the answers (core's `check_paper`); a
-/// network failure is stored as one, not returned.
+/// Crossref failure is stored as one, a record lookup's is returned.
 #[tauri::command]
 pub async fn check_retraction<R: Runtime>(
     app: AppHandle<R>,
@@ -274,7 +287,7 @@ mod tests {
         s
     }
 
-    /// A day past the retry wait.
+    /// Just past the retry wait (25 hours).
     const DAY: Duration = Duration::from_secs(25 * 60 * 60);
 
     /// A refresh is wanted while nothing is built, when an email was set
@@ -320,6 +333,10 @@ mod tests {
             today
         ));
         assert!(wants_refresh(&slot(ready("2026-10-01"), None), true, today));
+        let kept = slot(ready("2026-10-01"), Some(Duration::ZERO));
+        kept.waits_on_email.store(true, Ordering::SeqCst);
+        assert!(!wants_refresh(&kept, false, today));
+        assert!(wants_refresh(&kept, true, today), "an email was set");
     }
 
     /// A client that must never be asked.
@@ -349,7 +366,51 @@ mod tests {
         );
         assert!(told.load(Ordering::SeqCst) >= 1);
         assert!(lock(&s.retraction.last_try).is_some());
+        assert!(!s.retraction.running.load(Ordering::SeqCst));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// With no contact email, a stale copy on disk is still used, and the
+    /// slot remembers it waits on an email.
+    #[test]
+    fn a_stale_copy_without_email_is_used() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let csv = "Record ID,Title,RetractionDate,RetractionDOI,OriginalPaperDOI,OriginalPaperPubMedID,RetractionNature\n1,T,1/1/2020 0:00,10.9/n,10.9/p,1000,Retraction\n";
+        bmlib::library::ExportStore::at(&dir.join(bmlib::library::RETRACTION_WATCH_DIR))
+            .save(csv.as_bytes(), "2000-01-01")
+            .unwrap();
+        refresh_with(&s, &Never, &|| {});
+        assert!(matches!(*lock(&s.retraction.index), IndexState::Ready(_)));
+        assert!(s.retraction.waits_on_email.load(Ordering::SeqCst));
+        assert!(!lock(&s.retraction.status).problems.is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// While a refresh runs, another does nothing at all.
+    #[test]
+    fn a_running_refresh_is_not_doubled() {
+        let (s, _dir) = temp_state();
+        s.retraction.running.store(true, Ordering::SeqCst);
+        refresh_with(&s, &Never, &|| panic!("nothing changed"));
+        assert!(lock(&s.retraction.last_try).is_none());
+        assert!(matches!(*lock(&s.retraction.index), IndexState::Waiting));
+        assert!(s.retraction.running.load(Ordering::SeqCst));
+    }
+
+    /// A refresh the database fails keeps the index already built, and the
+    /// status names the failure.
+    #[test]
+    fn a_failed_refresh_keeps_a_built_index() {
+        let (s, dir) = temp_state();
+        // A file where the data folder should be: the database cannot open.
+        std::fs::write(&dir, b"x").unwrap();
+        *lock(&s.retraction.index) = ready("2026-12-01");
+        refresh_with(&s, &Never, &|| {});
+        assert!(matches!(*lock(&s.retraction.index), IndexState::Ready(_)));
+        assert!(lock(&s.retraction.status).error.is_some());
+        assert!(!s.retraction.running.load(Ordering::SeqCst));
+        std::fs::remove_file(&dir).unwrap();
     }
 
     /// Checking a paper needs a contact email.

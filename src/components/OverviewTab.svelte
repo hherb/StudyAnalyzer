@@ -162,7 +162,7 @@
     {/if}
     <p class="retraction" role="status">
       <strong>Retraction:</strong>
-      {checking ? "Checking Crossref…" : retractionLine(view.retraction)}
+      {checking ? "Checking the retraction sources…" : retractionLine(view.retraction)}
     </p>
     {#if view.hidden.length > 0}
       <div class="notice">

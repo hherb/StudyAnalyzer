@@ -443,8 +443,10 @@ describe("the retraction axis", () => {
         { kind: "no_doi" },
         { kind: "crossref_unreachable", why: "timed out" },
         { kind: "no_email" },
+        { kind: "label_not_looked_up" },
       ]),
     );
+    expect(line).toContain("PubMed's label not looked up yet");
     expect(line).toContain("Not checked");
     expect(line).toContain("set a contact email in Settings so Crossref can be asked");
     expect(line).toContain("no DOI");

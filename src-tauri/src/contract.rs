@@ -1540,6 +1540,7 @@ fn retraction_fixture() -> RetractionView {
                 Unanswered::NoEmail,
                 Unanswered::CrossrefUnreachable { why: "x".into() },
                 Unanswered::CrossrefNotKnown,
+                Unanswered::LabelNotLookedUp,
             ],
         },
         data_as_of: Some("2026-12-01".into()),

@@ -593,6 +593,7 @@ describe("the Rust↔TS contract", () => {
       "no_email",
       "crossref_unreachable",
       "crossref_not_known",
+      "label_not_looked_up",
     ]);
     expect(judged.deciding?.source).toBe("retraction_watch_export");
   });

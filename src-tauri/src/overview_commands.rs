@@ -1,8 +1,10 @@
 //! The Overview tab's command (design 2026-12-07, §4): one read of every
 //! stored assessment of a paper for the reviewer appraising now. Blinding and
 //! the marks of what was shown are the core's
-//! ([`overview_view::overview_view`]); this file only finds the reviewer and
-//! the paper and names the errors.
+//! ([`overview_view::overview_view`]); this file finds the reviewer and the
+//! paper, names the errors, reads the paper's retraction status with this
+//! launch's index, and starts a refresh of that index when `wants_refresh`
+//! says so.
 
 use studyanalyzer_core::config::CONTACT_EMAIL_KEY;
 use studyanalyzer_core::config::NO_FULL_TEXT_YET;

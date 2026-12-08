@@ -359,6 +359,8 @@ function unansweredLine(u: Unanswered): string {
       return `Crossref could not be reached: ${u.why}`;
     case "crossref_not_known":
       return "Crossref does not know this DOI";
+    case "label_not_looked_up":
+      return "PubMed's label not looked up yet (asked again at the next check)";
   }
 }
 

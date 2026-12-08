@@ -53,12 +53,17 @@ pub struct Places {
 pub fn places(configured: &Configured, data_dir: &Path, who: Installation) -> Places {
     let own = ExportStore::at(&data_dir.join(RETRACTION_WATCH_DIR));
     match configured {
-        Configured::Ready(LibraryAt { library, .. }) => Places {
-            write: library.retraction_watch(),
-            read_also: Some(own),
-            in_library: true,
-            who,
-        },
+        Configured::Ready(LibraryAt { library, .. }) => {
+            let write = library.retraction_watch();
+            // A library set to the app data folder itself: its folder is ours, never removed.
+            let read_also = (write.dir() != own.dir()).then_some(own);
+            Places {
+                write,
+                read_also,
+                in_library: true,
+                who,
+            }
+        }
         Configured::None | Configured::Unreachable(_) => Places {
             write: own,
             read_also: None,
@@ -84,7 +89,9 @@ pub struct LoadedExport {
 /// What a [`refresh`] left.
 #[derive(Debug, Default)]
 pub struct Refreshed {
-    /// The copy in use now, if any is usable.
+    /// The copy loaded for this launch, if any is usable: not necessarily
+    /// recorded in use (a stale copy, or a download that could not be
+    /// saved; see [`refresh`]).
     pub loaded: Option<Arc<LoadedExport>>,
     /// No contact email is set, so nothing could be downloaded.
     pub no_email: bool,
@@ -162,11 +169,13 @@ pub fn export_client() -> UreqClient {
     }
 }
 
-/// Why one download try failed, and whether another try may help.
+/// Why one HTTP try failed (the export's download, a Crossref request or a
+/// record lookup), and whether another try may help.
 pub(crate) struct Failed {
     /// Why, in words.
     pub(crate) why: String,
-    /// A transport failure, a timeout, a 408, a 429 or a server error.
+    /// A transport failure, a timeout, a 408, a 429, a server error or a
+    /// record source that did not answer.
     pub(crate) retryable: bool,
 }
 
@@ -178,9 +187,9 @@ impl std::fmt::Display for Failed {
 }
 
 /// Downloads the export with `email` as its `mailto`, streamed and read
-/// whole (a plain GET is capped at 10 MB), retrying a transport failure, a
-/// 408, a 429 or a server error up to `attempts` times with backoff from
-/// `base_delay`.
+/// whole (a plain GET is capped at 10 MB), trying up to `attempts` times
+/// with backoff from `base_delay` while a try fails with a transport
+/// failure, a 408, a 429 or a server error.
 ///
 /// # Errors
 ///
@@ -240,8 +249,10 @@ struct Candidate<'a> {
 /// put in use. Otherwise, with a contact `email` and no failure in the last
 /// day, the export is downloaded (`attempts`, `base_delay`: see
 /// [`download`]), built, checked against the copy in use, saved to
-/// `places.write`, handed to `on_loaded` and put in use. A failure is stored
-/// and returned as `error`, and the stale copy stays loaded.
+/// `places.write` and handed to `on_loaded`; once saved it is put in use (one
+/// that cannot be saved is used this launch only, see `fetch_new`). A
+/// failure is stored and returned as `error`, and the stale copy stays
+/// loaded; without an email a stale copy is kept, and a problem says so.
 ///
 /// Putting a copy in use writes this installation's record, keeps its
 /// notice count, removes the copies no record names (bmlib's
@@ -281,6 +292,12 @@ pub fn refresh(
     out.loaded = loaded;
     let Some(email) = email.filter(|e| !e.trim().is_empty()) else {
         log::info!("no contact email: the Retraction Watch export is not downloaded");
+        if let Some(l) = &out.loaded {
+            out.problems.push(said(format!(
+                "the copy from {} is out of date; set a contact email in Settings to update it",
+                l.copy.downloaded_on
+            )));
+        }
         out.no_email = true;
         return Ok(out);
     };
@@ -379,7 +396,7 @@ fn fetch_new(
             index: built.index,
             copy,
             sha256,
-            from_library: places.in_library,
+            from_library: saved && places.in_library,
         },
         saved,
     ))
@@ -399,11 +416,11 @@ fn load_best(
         match store.list() {
             Ok(listing) => {
                 for p in &listing.problems {
-                    log::warn!(
+                    problems.push(said(format!(
                         "the Retraction Watch folder {}: {}",
                         store.dir().display(),
                         p.describe()
-                    );
+                    )));
                 }
                 found.extend(
                     listing
@@ -497,7 +514,7 @@ fn put_in_use(
                 )));
             }
             if let Some(why) = removal.withheld {
-                log::warn!("old Retraction Watch copies are kept: {why}");
+                problems.push(said(format!("old Retraction Watch copies are kept: {why}")));
             }
         }
         Err(e) => problems.push(said(format!(
@@ -861,13 +878,65 @@ mod tests {
         assert!(export_in_use(&mut db).unwrap().is_none());
     }
 
-    /// Without a contact email nothing is downloaded.
+    /// Without a contact email nothing is downloaded; a stale copy is kept
+    /// loaded, and a problem says it is out of date.
     #[test]
     fn no_email_downloads_nothing() {
         let mut db = open_memory_store().unwrap();
         let p = own_places(&folder());
         let (r, _) = run(&mut db, &p, &Never, None);
         assert!(r.no_email && r.loaded.is_none() && r.error.is_none());
+        assert!(r.problems.is_empty());
+        let old = days_ago(&mut db, 40);
+        p.write.save(&export(2), &old).unwrap();
+        let (r, _) = run(&mut db, &p, &Never, None);
+        assert!(r.no_email && r.loaded.is_some());
+        assert!(
+            r.problems.iter().any(|l| l.contains("out of date")),
+            "{:?}",
+            r.problems
+        );
+    }
+
+    /// With no copy recorded in use, a download is checked against the
+    /// stale copy loaded: a shrunk one is refused and the old copy kept.
+    #[test]
+    fn a_download_is_checked_against_the_loaded_copy() {
+        let mut db = open_memory_store().unwrap();
+        let p = own_places(&folder());
+        let old = days_ago(&mut db, 40);
+        let stale = p.write.save(&export(10), &old).unwrap();
+        let (r, _) = run(&mut db, &p, &Serve::new(200, export(5)), Some("a@b.org"));
+        assert_eq!(r.loaded.unwrap().copy.name, stale.name);
+        let e = r.error.unwrap();
+        assert!(e.contains('5') && e.contains("10"), "{e}");
+        assert!(recent_failure(&mut db).unwrap().is_some());
+        assert_eq!(p.write.list().unwrap().copies.len(), 1);
+    }
+
+    /// A download that does not build (a captive portal's page) is refused
+    /// before it is saved, and the failure stored.
+    #[test]
+    fn a_download_that_does_not_build_is_not_saved() {
+        let mut db = open_memory_store().unwrap();
+        let p = own_places(&folder());
+        let http = Serve::new(200, b"<html>captive portal</html>".to_vec());
+        let (r, seen) = run(&mut db, &p, &http, Some("a@b.org"));
+        let e = r.error.unwrap();
+        assert!(e.contains("cannot be read"), "{e}");
+        assert!(r.loaded.is_none() && seen.is_empty());
+        assert!(recent_failure(&mut db).unwrap().is_some());
+        assert!(p.write.list().map_or(true, |l| l.copies.is_empty()));
+        assert!(export_in_use(&mut db).unwrap().is_none());
+    }
+
+    /// A library set to the app data folder itself: its folder is the
+    /// app's own, so it is not also read, and never removed.
+    #[test]
+    fn a_library_in_the_data_folder_is_not_its_own_folder_twice() {
+        let data = folder();
+        let p = library_places(&data, &data);
+        assert!(p.in_library && p.read_also.is_none());
     }
 
     /// Once the library's copy is in use, the app's own folder goes.

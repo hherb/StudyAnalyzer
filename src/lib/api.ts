@@ -920,7 +920,8 @@ export type Unanswered =
   | { kind: "not_asked" }
   | { kind: "no_email" }
   | { kind: "crossref_unreachable"; why: string }
-  | { kind: "crossref_not_known" };
+  | { kind: "crossref_not_known" }
+  | { kind: "label_not_looked_up" };
 /** Where the paper's retraction status stands. */
 export type RetractionState =
   /** No Retraction Watch index yet this launch: no verdict at all. */

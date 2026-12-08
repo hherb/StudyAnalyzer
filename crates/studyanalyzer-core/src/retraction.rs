@@ -72,6 +72,9 @@ pub enum Unanswered {
     },
     /// Crossref does not know the paper's DOI.
     CrossrefNotKnown,
+    /// The record's publication types (PubMed's *Retracted Publication*
+    /// label) have not been looked up yet; the next check asks again.
+    LabelNotLookedUp,
 }
 
 /// Where the paper's retraction status stands.
@@ -103,12 +106,16 @@ pub struct RetractionView {
     pub state: RetractionState,
     /// The download day of the Retraction Watch copy it used.
     pub data_as_of: Option<String>,
-    /// Whether [`check_paper`] has something to ask: Crossref's answer is
-    /// missing or not fresh, or the record's types were never looked up.
+    /// Whether [`check_paper`] has something to ask (and a contact email is
+    /// set): Crossref's answer is missing, not fresh or no longer readable,
+    /// or the record's types were never looked up for a paper with a PMID
+    /// or DOI.
     pub check_due: bool,
 }
 
-/// The paper's DOI, and its PMID when it is one (a preprint accession is not).
+/// The paper's DOI; its PMID when it is one (a preprint accession is not);
+/// and whether it has any PMID or DOI at all (a preprint accession counts),
+/// which decides whether its record is looked up.
 fn doi_and_pmid(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -124,6 +131,9 @@ fn doi_and_pmid(
 /// the stored publication types. While no index is built there is no
 /// verdict at all; *unchecked* is a gap on the axis. Without a contact
 /// email (`email_set` false) no check is due, since it would be refused.
+/// While the types of a paper with a PMID or DOI were never looked up, the
+/// label is unanswered, and *clear* is withheld (unchecked): only the label
+/// may be what retracts it.
 ///
 /// # Errors
 ///
@@ -140,9 +150,18 @@ pub fn retraction_view(
         None => None,
     };
     let types = publication_types(db, paper)?;
-    let check_due = email_set
-        && ((doi.is_some() && !stored.as_ref().is_some_and(|s| s.fresh))
-            || (types.is_none() && identified));
+    let fresh = stored.as_ref().is_some_and(|s| s.fresh);
+    let crossref = match (&doi, stored) {
+        (Some(d), Some(s)) => Some(match s.answer {
+            Ok((status, body)) => crossref_result(status, &body, d),
+            Err(why) => CrossrefResult::Unreachable { reason: why },
+        }),
+        _ => None,
+    };
+    // An answer stored fresh but no longer readable (bmlib's parsing changed) is asked again.
+    let readable = !matches!(crossref, Some(CrossrefResult::Unreachable { .. }));
+    let label_missing = types.is_none() && identified;
+    let check_due = email_set && ((doi.is_some() && !(fresh && readable)) || label_missing);
     let gap = |state| RetractionView {
         value: AxisValue::NotAssessed,
         state,
@@ -158,20 +177,13 @@ pub fn retraction_view(
             Some(l.index.data_as_of().to_string()),
         ),
     };
-    let crossref = match (&doi, stored) {
-        (Some(d), Some(s)) => Some(match s.answer {
-            Ok((status, body)) => crossref_result(status, &body, d),
-            Err(why) => CrossrefResult::Unreachable { reason: why },
-        }),
-        _ => None,
-    };
     let verdict = retraction_status(
         doi.as_deref(),
         export.as_deref(),
         crossref.as_ref(),
         &types.unwrap_or_default(),
     );
-    let unanswered = verdict
+    let mut unanswered: Vec<Unanswered> = verdict
         .unanswered
         .iter()
         .map(|lookup| match lookup {
@@ -205,13 +217,20 @@ pub fn retraction_view(
             },
         })
         .collect();
-    let rank = match verdict.status {
-        RetractionStatus::Retracted => Some(0),
-        RetractionStatus::Concern => Some(1),
-        RetractionStatus::Clear => Some(2),
-        RetractionStatus::Unchecked => None,
+    let mut status = match verdict.status {
+        RetractionStatus::Retracted => "retracted",
+        RetractionStatus::Concern => "concern",
+        RetractionStatus::Clear => "clear",
+        RetractionStatus::Unchecked => "unchecked",
     };
-    let status = rank.map_or("unchecked", |i| RETRACTION_CATEGORIES[i]);
+    if label_missing && status != "retracted" {
+        unanswered.push(Unanswered::LabelNotLookedUp);
+        if status == "clear" {
+            status = "unchecked";
+        }
+    }
+    // Found by name, so the category list's order cannot misplace a verdict.
+    let rank = RETRACTION_CATEGORIES.iter().position(|c| *c == status);
     Ok(RetractionView {
         value: rank.map_or(AxisValue::NotAssessed, |i| AxisValue::Category {
             value: RETRACTION_CATEGORIES[i].into(),
@@ -244,11 +263,13 @@ fn crossref_result(status: u16, body: &[u8], doi: &str) -> CrossrefResult {
 /// paper has a PMID or DOI. Network failures are retried (`attempts`,
 /// `base_delay`), then stored as failures in words (Crossref) or left for
 /// the next check (the record: types from a lookup a source did not answer
-/// are not stored). `email` is Crossref's `mailto`.
+/// are not stored, and why is returned for the user). A lookup bmlib
+/// refuses is not retried and is stored as no types, so it settles.
+/// `email` is Crossref's `mailto`.
 ///
 /// # Errors
 ///
-/// A database failure; every network failure is stored or logged instead.
+/// A database failure; every network failure is stored or returned instead.
 pub fn check_paper(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -257,11 +278,20 @@ pub fn check_paper(
     email: &str,
     attempts: u32,
     base_delay: Duration,
-) -> Result<(), StoreError> {
+) -> Result<Option<String>, StoreError> {
     let ids = paper_identifiers(db, paper)?;
     if let Some(doi) = &ids.doi {
-        let fresh = crossref_answer(db, paper, doi)?.is_some_and(|s| s.fresh);
-        if !fresh {
+        // As in the view: a fresh answer that no longer reads is asked again.
+        let current = crossref_answer(db, paper, doi)?.is_some_and(|s| {
+            s.fresh
+                && s.answer.as_ref().is_ok_and(|(status, body)| {
+                    !matches!(
+                        crossref_result(*status, body, doi),
+                        CrossrefResult::Unreachable { .. }
+                    )
+                })
+        });
+        if !current {
             let answer = ask_crossref(http, doi, email, attempts, base_delay);
             match &answer {
                 Ok(_) => log::info!("paper {}: Crossref answered for {doi}", paper.as_str()),
@@ -282,13 +312,19 @@ pub fn check_paper(
         let looked = with_backoff(
             attempts,
             base_delay,
-            |_: &String| true,
+            |f: &Failed| f.retryable,
             || match source.lookup(&ids) {
                 Ok(l) => match failed_sources(&l) {
-                    Some(failed) => Err(format!("record sources unreachable: {failed}")),
+                    Some(failed) => Err(Failed {
+                        why: format!("record sources unreachable: {failed}"),
+                        retryable: true,
+                    }),
                     None => Ok(l),
                 },
-                Err(e) => Err(format!("record lookup refused: {e}")),
+                Err(e) => Err(Failed {
+                    why: format!("record lookup refused: {e}"),
+                    retryable: false,
+                }),
             },
         );
         match looked {
@@ -296,13 +332,28 @@ pub fn check_paper(
                 let types = l.record.map(|r| r.publication_types).unwrap_or_default();
                 save_publication_types(db, paper, &types)?;
             }
-            Err(why) => log::warn!(
-                "paper {}: its publication types were not looked up ({why}); asked again at the next check",
-                paper.as_str()
-            ),
+            Err(Failed {
+                why,
+                retryable: false,
+            }) => {
+                log::warn!(
+                    "paper {}: its record cannot be looked up ({why}); stored as no types",
+                    paper.as_str()
+                );
+                save_publication_types(db, paper, &[])?;
+            }
+            Err(Failed { why, .. }) => {
+                log::warn!(
+                    "paper {}: its publication types were not looked up ({why}); asked again at the next check",
+                    paper.as_str()
+                );
+                return Ok(Some(format!(
+                    "PubMed's label could not be looked up: {why}"
+                )));
+            }
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Crossref's answer about `doi`, as its body: retried on a transport
@@ -425,8 +476,8 @@ mod tests {
         }
     }
 
-    /// While no index is built there is no verdict at all, even one
-    /// Crossref could give.
+    /// While no index is built there is no verdict at all, even with
+    /// Crossref's answer stored.
     #[test]
     fn waiting_gives_no_verdict() {
         let (mut db, p) = paper(Some("1000"), Some("10.9/p0"));
@@ -469,7 +520,13 @@ mod tests {
     fn no_check_is_due_without_an_email() {
         let (mut db, p) = paper(Some("5"), Some("10.9/zz"));
         let v = retraction_view(&mut db, &p, &ready(), false).unwrap();
-        assert_eq!(judged(&v), ("unchecked", &[Unanswered::NoEmail][..]));
+        assert_eq!(
+            judged(&v),
+            (
+                "unchecked",
+                &[Unanswered::NoEmail, Unanswered::LabelNotLookedUp][..]
+            )
+        );
         assert!(!v.check_due);
         let v = retraction_view(&mut db, &p, &IndexState::NoEmail, false).unwrap();
         assert!(!v.check_due);
@@ -503,12 +560,18 @@ mod tests {
     fn unanswered_in_words() {
         let (mut db, p) = paper(Some("5"), None);
         let v = view(&mut db, &p, &ready());
-        assert_eq!(judged(&v).1, &[Unanswered::NoDoi]);
+        assert_eq!(
+            judged(&v).1,
+            &[Unanswered::NoDoi, Unanswered::LabelNotLookedUp]
+        );
         assert!(v.check_due, "a PMID and no types: the record is looked up");
         save_publication_types(&mut db, &p, &[]).unwrap();
-        assert!(!view(&mut db, &p, &ready()).check_due);
+        let v = view(&mut db, &p, &ready());
+        assert_eq!(judged(&v).1, &[Unanswered::NoDoi]);
+        assert!(!v.check_due);
 
         let (mut db, p) = paper(None, Some("10.9/zz"));
+        save_publication_types(&mut db, &p, &[]).unwrap();
         save_crossref(&mut db, &p, "10.9/zz", Err("timed out")).unwrap();
         let v = view(&mut db, &p, &ready());
         assert_eq!(
@@ -530,6 +593,56 @@ mod tests {
         );
     }
 
+    /// While the label was never looked up, a paper the export and Crossref
+    /// clear is unchecked, with the label unanswered and a check due.
+    #[test]
+    fn clear_waits_for_the_label() {
+        let (mut db, p) = paper(Some("5"), Some("10.9/zz"));
+        save_crossref(&mut db, &p, "10.9/zz", Ok((200, &served("10.9/zz")))).unwrap();
+        let v = view(&mut db, &p, &ready());
+        assert_eq!(
+            judged(&v),
+            ("unchecked", &[Unanswered::LabelNotLookedUp][..])
+        );
+        assert_eq!(v.value, AxisValue::NotAssessed);
+        assert!(v.check_due);
+    }
+
+    /// A paper with no PMID or DOI (a file or a paste) has no record to
+    /// look up: no label is missing, and no check is due.
+    #[test]
+    fn no_identifier_no_check() {
+        let (mut db, p) = paper(None, None);
+        let v = view(&mut db, &p, &ready());
+        assert_eq!(
+            judged(&v),
+            (
+                "unchecked",
+                &[Unanswered::NoIdentifier, Unanswered::NoDoi][..]
+            )
+        );
+        assert!(!v.check_due);
+    }
+
+    /// A fresh answer that no longer reads as one is unreachable, and asked
+    /// again by the view's check and by `check_paper`.
+    #[test]
+    fn an_unreadable_fresh_answer_is_due() {
+        let (mut db, p) = paper(None, Some("10.9/zz"));
+        save_publication_types(&mut db, &p, &[]).unwrap();
+        save_crossref(&mut db, &p, "10.9/zz", Ok((200, b"<html>"))).unwrap();
+        let v = view(&mut db, &p, &ready());
+        assert!(matches!(
+            judged(&v).1,
+            [Unanswered::CrossrefUnreachable { .. }]
+        ));
+        assert!(v.check_due);
+        let h = Crossref::new(200, served("10.9/zz"));
+        check(&mut db, &p, &Source::with_types(&[]), &h);
+        assert_eq!(h.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(judged(&view(&mut db, &p, &ready())).0, "clear");
+    }
+
     /// PubMed's label alone retracts a paper the other sources clear.
     #[test]
     fn the_label_retracts() {
@@ -539,9 +652,11 @@ mod tests {
         assert_eq!(judged(&view(&mut db, &p, &ready())).0, "retracted");
     }
 
-    /// A record source answering with `types`, or with PubMed unreached.
+    /// A record source answering with `types`, with PubMed unreached, or
+    /// refusing the lookup.
     struct Source {
         lookup: RecordLookup,
+        refuse: bool,
         calls: AtomicUsize,
     }
 
@@ -554,6 +669,7 @@ mod tests {
                     record: Some(record),
                     ..no_record()
                 },
+                refuse: false,
                 calls: AtomicUsize::new(0),
             }
         }
@@ -566,11 +682,21 @@ mod tests {
             };
             s
         }
+
+        fn refused() -> Self {
+            Source {
+                refuse: true,
+                ..Source::with_types(&[])
+            }
+        }
     }
 
     impl FullTextSource for Source {
         fn lookup(&self, _ids: &Identifiers) -> Result<RecordLookup, LookupError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            if self.refuse {
+                return Err(LookupError::NoIdentifier);
+            }
             Ok(self.lookup.clone())
         }
 
@@ -605,8 +731,8 @@ mod tests {
     }
 
     /// Checks `p` with no waits between retries.
-    fn check(db: &mut Connection, p: &PaperId, s: &Source, h: &Crossref) {
-        check_paper(db, p, s, h, "a@b.org", 2, Duration::ZERO).unwrap();
+    fn check(db: &mut Connection, p: &PaperId, s: &Source, h: &Crossref) -> Option<String> {
+        check_paper(db, p, s, h, "a@b.org", 2, Duration::ZERO).unwrap()
     }
 
     /// Only what is due is asked: nothing with a fresh answer and stored
@@ -652,11 +778,26 @@ mod tests {
 
         let (mut db, p) = paper(Some("5"), None);
         let s = Source::unreached();
-        check(&mut db, &p, &s, &Crossref::new(200, vec![]));
+        let why = check(&mut db, &p, &s, &Crossref::new(200, vec![])).unwrap();
+        assert!(why.contains("PubMed's label"), "{why}");
         assert_eq!(s.calls.load(Ordering::SeqCst), 2, "retried once");
         assert_eq!(
             crate::retraction_store::publication_types(&mut db, &p).unwrap(),
             None
+        );
+
+        let (mut db, p) = paper(Some("5"), None);
+        let s = Source::refused();
+        assert_eq!(check(&mut db, &p, &s, &Crossref::new(200, vec![])), None);
+        assert_eq!(
+            s.calls.load(Ordering::SeqCst),
+            1,
+            "a refusal is not retried"
+        );
+        assert_eq!(
+            crate::retraction_store::publication_types(&mut db, &p).unwrap(),
+            Some(vec![]),
+            "a refusal settles"
         );
     }
 

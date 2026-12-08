@@ -336,7 +336,8 @@ const SCHEMA_V21: [&str; 2] = [
     "CREATE TABLE crossref_checks (paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
   doi TEXT NOT NULL, asked_at TEXT NOT NULL DEFAULT (datetime('now')),
   http_status INTEGER, body BLOB, error TEXT,
-  CHECK ((error IS NULL) = (http_status IS NOT NULL AND body IS NOT NULL)))",
+  CHECK ((error IS NULL AND http_status IS NOT NULL AND body IS NOT NULL)
+      OR (error IS NOT NULL AND http_status IS NULL AND body IS NULL)))",
     "CREATE TABLE publication_types (paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
   types_json TEXT NOT NULL, looked_up_at TEXT NOT NULL DEFAULT (datetime('now')))",
 ];

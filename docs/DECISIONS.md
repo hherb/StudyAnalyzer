@@ -618,12 +618,17 @@ in flight and what is owed stays in `HANDOVER.md`.
   DOI is due again and not used.
 - **Publication types are looked up at the first retraction check**, not
   saved at open (design §5.3): one path for old and new papers, `open.rs`
-  untouched. A lookup that does not fully answer stores nothing and is asked
-  again.
+  untouched. A lookup that does not fully answer stores nothing, is asked
+  again at the next check, and its reason is reported; until the types are
+  stored the label is unanswered (`Unanswered::LabelNotLookedUp`) and
+  *clear* is withheld (unchecked), since only the label may retract the
+  paper. A lookup bmlib refuses is not retried and settles as no types.
 - **A Crossref answer that is not 200, or not readable for the DOI, is
   stored as a failure**, never as a fresh answer, so a 503 is not trusted
-  for 7 days. A check is due when no answer is stored, it failed, or it is
-  older than `CROSSREF_CHECK_MAX_AGE_DAYS`; the tab asks once per paper per
+  for 7 days. A check is due when no answer is stored, it failed, it is
+  older than `CROSSREF_CHECK_MAX_AGE_DAYS` or no longer reads as an answer
+  (bmlib's parsing changed), or the types of a paper with a PMID or DOI
+  were never looked up; the tab asks once per paper per
   visit (`shouldCheck`), so a failure shows and does not loop. Without a
   contact email no check is due (it would be refused); the unasked lookup
   reads *set a contact email* (`Unanswered::NoEmail`).
@@ -637,16 +642,20 @@ in flight and what is owed stays in `HANDOVER.md`.
   the status line says so; it is not a failed download.
 - **When a refresh starts**: at launch, and when the Overview opens and
   `wants_refresh` says so: nothing built; no contact email before and one
-  now; or the index unusable or older than `RETRACTION_WATCH_MAX_AGE_DAYS`,
-  24 h after the last try. A failed download is stored and not retried for
-  24 h across relaunches. One refresh runs at a time; it does not take
-  `library_op` (bmlib writes each copy atomically).
+  now; or the index unusable or older than
+  `RETRACTION_WATCH_MAX_AGE_DAYS`, 24 h after the last try, or at once
+  once an email is set when the stale copy was kept for want of one (the
+  status line says it is out of date). A failed download is stored and not
+  retried for 24 h across relaunches. One refresh runs at a time; it does
+  not take `library_op` (bmlib writes each copy atomically).
 - **Copies kept**: bmlib's `record_use` and `remove_unused` drop superseded
   copies; once a library copy is in use the app's own `retraction-watch`
   folder is removed whole (only this installation writes there, and bmlib
-  cannot remove a record). Listing problems (stray files) are logged only;
-  skipped copies and failed removals are shown in the window's status line
-  (`retraction_watch_status`).
+  cannot remove a record). A library set to the app data folder itself is
+  not also read as the app's own, so that folder is never removed. Listing
+  problems (stray files, a misnamed record), skipped copies, failed
+  removals and removals bmlib withholds are shown in the window's status
+  line (`retraction_watch_status`).
 
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 

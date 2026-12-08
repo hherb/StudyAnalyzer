@@ -26,6 +26,17 @@
 - **Publication types are looked up at the first retraction check**, not saved at open (§5.3): one code path for papers old and new (a paper opened before the migration needs this path anyway), and `open.rs` stays untouched. A lookup that does not fully answer stores nothing and is asked again at the next check.
 - **A stale copy is used while its successor downloads**, and a refused or failed download keeps it in use (§5.1 keeps the old copy): the axis then shows a verdict with its *data as of* date. *Waiting…* is only for a launch with no usable copy yet.
 
+## Changed while building
+
+The Interfaces below are the plan as written; the code differs as follows.
+
+- Signatures gained `attempts` and `base_delay` (`download`, `refresh`, `check_paper`), `email_set` (`retraction_view`); `Places` has `in_library`; `Unanswered` has `NoEmail` and `LabelNotLookedUp`. Only 408, 429 and 5xx (and transport failures) are retried; a 404 is not.
+- `check_paper` returns the record lookup's failure in words, which `check_retraction` reports; a lookup bmlib refuses settles as no types. While the types are not stored, *clear* is withheld.
+- The slot's field is `index`, and it has `waits_on_email`; `RetractionWatchStatus` has no `downloading`. `wants_refresh` refreshes `NoEmail` only once an email is set, `Unusable` and a stale copy only after `RETRACTION_WATCH_RETRY_HOURS`, or a stale copy kept for want of an email at once once one is set.
+- Once a library copy is in use the app's own `retraction-watch/` folder is removed whole (not `remove_unused` on it). A download that cannot be saved is used this launch but not put in use.
+- `checkOnce` was built as `shouldCheck(view, checked): boolean`; `ipc_requests.json` is untouched (the argument keys are pinned in `contract.rs` and `contract.test.ts`). The tab says *Checking the retraction sources…*.
+- Identifiers are read with `paper_identifiers` (not `stored_ids`).
+
 ## Review Focus
 
 1. **A 65 MB body**: bmlib's `get()` reads through `read_to_vec`, which `ureq` caps at 10 MB. The download must use `get_with_headers_stream` and read the stream whole (Task 3 test `a_large_body_is_read_whole`, 11 MB through a fake stream).

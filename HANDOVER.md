@@ -53,8 +53,8 @@ while building* / *As built*.
   export (downloaded, or shared through the library; refreshed after 35
   days) and the paper's Crossref answer (migration 21). Calls in
   `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
-  copy in lite #854. Tests at head: core 902 passed and 1 ignored, src-tauri
-  118, vitest 350.
+  copy in lite #854. Tests at head: core 908 passed and 1 ignored, src-tauri
+  121, vitest 350.
 
 ## Calls later work builds on
 
@@ -102,7 +102,11 @@ PRISMA, the hand-off, the paper library) are in
   - [ ] a retracted paper (DOI `10.1016/S0140-6736(20)31180-6`) reads
     *Retracted* with its notice;
   - [ ] no contact email: the axis says to set one; setting it starts the
-    download at the next Overview;
+    download at the next Overview, also when a stale copy is in use (the
+    status line said it is out of date);
+  - [ ] PubMed unreachable on a paper's first check: the error banner names
+    the label lookup, and the axis reads *unchecked* with *PubMed's label
+    not looked up yet*, never *Clear*;
   - [ ] a paper without a DOI: *unchecked*, the reason named.
 
 - **Hand check of the Overview tab** (nobody has seen a radar on screen),
