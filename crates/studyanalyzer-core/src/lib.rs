@@ -35,6 +35,7 @@ pub mod prisma;
 pub mod prisma_store;
 pub mod prisma_view;
 pub mod prompt;
+pub mod retraction_store;
 pub mod retrieval;
 pub mod retry;
 pub mod reviewers;
