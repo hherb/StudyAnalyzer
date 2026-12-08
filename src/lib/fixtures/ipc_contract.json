@@ -4015,6 +4015,9 @@
     },
     "cancel_download": {},
     "cancel_lookup": {},
+    "check_retraction": {
+      "paperId": "string"
+    },
     "choose_library": {
       "bring": "boolean"
     },
@@ -4135,6 +4138,7 @@
     "reopen_paper": {
       "paperId": "string"
     },
+    "retraction_watch_status": {},
     "reveal_appraisal": {
       "appraisalId": "number"
     },
@@ -7469,6 +7473,59 @@
         }
       }
     ],
+    "retraction": {
+      "check_due": true,
+      "data_as_of": "2026-12-01",
+      "state": {
+        "deciding": {
+          "date": "2021-03-04",
+          "kind": "retraction",
+          "notice_doi": "10.9/n0",
+          "raw_kind": "Retraction",
+          "record_id": "1",
+          "source": "retraction_watch_export"
+        },
+        "kind": "judged",
+        "status": "retracted",
+        "unanswered": [
+          {
+            "kind": "no_copy",
+            "why": "x"
+          },
+          {
+            "kind": "no_identifier"
+          },
+          {
+            "kind": "unread_notice",
+            "source": "Crossref"
+          },
+          {
+            "kind": "no_doi"
+          },
+          {
+            "kind": "not_asked"
+          },
+          {
+            "kind": "no_email"
+          },
+          {
+            "kind": "crossref_unreachable",
+            "why": "x"
+          },
+          {
+            "kind": "crossref_not_known"
+          },
+          {
+            "kind": "label_not_looked_up"
+          }
+        ]
+      },
+      "value": {
+        "kind": "category",
+        "position": 0.3333333333333333,
+        "value": "retracted"
+      }
+    },
     "withheld": false
   },
   "paper_summary": {
@@ -10538,6 +10595,35 @@
       }
     ]
   },
+  "retraction_states": [
+    {
+      "check_due": false,
+      "data_as_of": null,
+      "state": {
+        "kind": "waiting"
+      },
+      "value": {
+        "kind": "not_assessed"
+      }
+    },
+    {
+      "check_due": false,
+      "data_as_of": null,
+      "state": {
+        "kind": "no_email"
+      },
+      "value": {
+        "kind": "not_assessed"
+      }
+    }
+  ],
+  "retraction_watch_event": "retraction-watch",
+  "retraction_watch_status": {
+    "error": "the download failed",
+    "problems": [
+      "a copy is not used"
+    ]
+  },
   "returns": {
     "add_reviewer": "ReviewersView",
     "appraisal": "AppraisalView",
@@ -10546,6 +10632,7 @@
     "attach_paste": "OpenOutcome",
     "cancel_download": "boolean",
     "cancel_lookup": "boolean",
+    "check_retraction": "void",
     "choose_library": "Changed | null",
     "choose_reviewer": "ReviewersView",
     "clear_context_tokens": "void",
@@ -10592,6 +10679,7 @@
     "remove_library_file": "void",
     "remove_library_paper": "void",
     "reopen_paper": "OpenOutcome",
+    "retraction_watch_status": "RetractionWatchStatus",
     "reveal_appraisal": "AppraisalView",
     "reviewers": "ReviewersView",
     "run_appraisal": "AppraisalView",

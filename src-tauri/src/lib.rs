@@ -12,6 +12,7 @@ mod evidence_commands;
 mod grants;
 mod handoff;
 mod overview_commands;
+mod retraction_commands;
 mod reviewer_commands;
 mod state;
 
@@ -120,6 +121,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_op: Mutex::new(()),
         library_access: Mutex::new(library_access),
         library_launch_note: Mutex::new(library_launch_note),
+        retraction: Default::default(),
     };
     std::fs::create_dir_all(state.scratch_dir())?;
     clear_scratch(&state.scratch_dir());
@@ -222,6 +224,8 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         evidence_commands::run_evidence,
         evidence_commands::stop_evidence,
         overview_commands::overview,
+        retraction_commands::check_retraction,
+        retraction_commands::retraction_watch_status,
         reviewer_commands::reviewers,
         reviewer_commands::add_reviewer,
         reviewer_commands::choose_reviewer,
@@ -671,6 +675,7 @@ pub fn run() {
             match setup_state(app) {
                 Ok(()) => {
                     settle_waiting(app.handle(), true);
+                    retraction_commands::refresh_retraction_watch(app.handle());
                     setup_handoffs(app.handle(), current);
                 }
                 Err(e) => {

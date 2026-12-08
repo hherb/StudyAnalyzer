@@ -170,6 +170,41 @@ pub const DB_FILE_NAME: &str = "studyanalyzer.sqlite3";
 /// The settings key under which the contact email for retrieval is stored.
 pub const CONTACT_EMAIL_KEY: &str = "contact_email";
 
+/// Crossref's public export of the Retraction Watch database (a CC0 CSV of
+/// about 65 MB, monthly), lite's `RETRACTION_WATCH_EXPORT_URL`; it is sent
+/// with `?mailto=` and the contact email (design 2026-12-08, §5.1).
+pub const RETRACTION_WATCH_URL: &str = "https://api.labs.crossref.org/data/retractionwatch";
+
+/// Days after its download date a copy of the export is stale and a new one
+/// is fetched (lite's `RETRACTION_WATCH_MAX_AGE_DAYS`).
+pub const RETRACTION_WATCH_MAX_AGE_DAYS: i64 = 35;
+
+/// The least share of the notices of the copy in use a new copy must hold to
+/// replace it; fewer means a truncated or partial download (lite's
+/// `RETRACTION_WATCH_MIN_KEEP_RATIO`, §5.2).
+pub const RETRACTION_WATCH_MIN_KEEP_RATIO: f64 = 0.95;
+
+/// Hours a failed or refused download of the export waits before it is
+/// tried again, across relaunches (as lite's `.refused`, §5.1).
+pub const RETRACTION_WATCH_RETRY_HOURS: f64 = 24.0;
+
+/// Seconds the export's download may wait for each read of its body (lite's
+/// download timeout): a slow download is never cut off, a stalled one is.
+pub const RETRACTION_WATCH_IDLE_SECONDS: u64 = 120;
+
+/// Days a paper's stored Crossref answer stays fresh before the Overview
+/// asks again (lite's `RETRACTION_CHECK_MAX_AGE_DAYS`, §5.3).
+pub const CROSSREF_CHECK_MAX_AGE_DAYS: f64 = 7.0;
+
+/// The settings key holding the export copy in use: its SHA-256 and how many
+/// notices its index holds, so a new copy's count is checked against it
+/// without rebuilding the old one (§5.2).
+pub const RETRACTION_WATCH_IN_USE_KEY: &str = "retraction_watch_in_use";
+
+/// The settings key holding the last failed download of the export: when it
+/// failed and why (§5.1).
+pub const RETRACTION_WATCH_FAILED_KEY: &str = "retraction_watch_failed";
+
 /// The settings key holding the shared paper library's folder, when the
 /// user has chosen one (design 2026-11-13); without it, sources stay in the
 /// app's own storage.

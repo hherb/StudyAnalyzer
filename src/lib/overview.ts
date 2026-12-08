@@ -12,6 +12,10 @@ import type {
   OverviewView,
   RadarOutcome,
   RadarTab,
+  RetractionEvidence,
+  RetractionView,
+  RetractionWatchStatus,
+  Unanswered,
 } from "./api";
 import { DOMAIN_LABELS, JUDGEMENT_LABELS, LEVEL_LABELS, designLine, labelOf } from "./evidence";
 import { NOT_ASSESSED_LABEL, SECTION_HEADINGS } from "./prisma";
@@ -45,6 +49,24 @@ const AXIS_LABELS: Record<string, string> = {
   overall: "Risk of bias",
   precision: "Precision",
   certainty: "Certainty",
+  retraction: "Retraction",
+};
+
+/** The retraction axis's key: paper-level, with no tab behind it (design 2026-12-08, §5.5). */
+const RETRACTION_KEY = "retraction";
+/** The words of the retraction statuses, the axis's categories and *unchecked*. */
+const RETRACTION_LABELS: Record<string, string> = {
+  retracted: "Retracted",
+  concern: "Expression of concern",
+  clear: "Clear",
+  unchecked: "Not checked",
+};
+/** Where a retraction notice came from, in words. */
+const RETRACTION_SOURCES: Record<string, string> = {
+  retraction_watch_export: "Retraction Watch",
+  crossref_retraction_watch: "Crossref (from Retraction Watch)",
+  crossref_publisher: "Crossref (from the publisher)",
+  pubmed_label: "PubMed's label",
 };
 
 /** The precision axis's key: its categories are levels lost, `"0"` to `"-n"`. */
@@ -133,6 +155,7 @@ export function valueLabel(axis: AxisSpec, value: AxisValue): string {
   if (value.kind === "share") return `${Math.round(value.share * PERCENT)} %`;
   if (axis.key === PRECISION_KEY) return precisionLabel(value.value);
   if (axis.key === CERTAINTY_KEY) return labelOf(LEVEL_LABELS, value.value);
+  if (axis.key === RETRACTION_KEY) return labelOf(RETRACTION_LABELS, value.value);
   return labelOf(JUDGEMENT_LABELS, value.value);
 }
 
@@ -303,4 +326,66 @@ export async function openFromOverview(
   await t.openEvidence();
   if (runId === null || t.reviewerPending()) return;
   if ((await t.openEvidenceRun(runId)) && opensMachineSide(t.shownEvidenceRun())) t.toMachineSide();
+}
+
+/** Whether a click on axis `key` opens a tab: every axis but the paper-level retraction one (§5.5). */
+export function opensTab(key: string): boolean {
+  return key !== RETRACTION_KEY;
+}
+
+/** The notice that decided a retraction verdict, in words: its kind, its date, its source. */
+function decidingLine(e: RetractionEvidence): string {
+  const kind = e.raw_kind ?? e.kind.replaceAll("_", " ");
+  const date = e.date ? ` of ${e.date}` : "";
+  return `${kind}${date}, from ${RETRACTION_SOURCES[e.source] ?? e.source}`;
+}
+
+/** A lookup that did not answer, in words (§5.5). */
+function unansweredLine(u: Unanswered): string {
+  switch (u.kind) {
+    case "no_copy":
+      return `no usable Retraction Watch copy: ${u.why}`;
+    case "no_identifier":
+      return "the paper has no PMID or DOI to look up in Retraction Watch";
+    case "unread_notice":
+      return `${u.source} holds a notice of a kind this version cannot read`;
+    case "no_doi":
+      return "no DOI, so Crossref cannot be asked";
+    case "not_asked":
+      return "Crossref not asked yet";
+    case "no_email":
+      return "set a contact email in Settings so Crossref can be asked";
+    case "crossref_unreachable":
+      return `Crossref could not be reached: ${u.why}`;
+    case "crossref_not_known":
+      return "Crossref does not know this DOI";
+    case "label_not_looked_up":
+      return "PubMed's label not looked up yet (asked again at the next check)";
+  }
+}
+
+/**
+ * The paper's retraction status in words, shown above the radars (§5.5): the
+ * waiting states, or the verdict with what decided it, each lookup that did not
+ * answer, and the Retraction Watch data's date.
+ */
+export function retractionLine(r: RetractionView): string {
+  if (r.state.kind === "waiting") return "Waiting for the Retraction Watch database to download…";
+  if (r.state.kind === "no_email") return "Set a contact email in Settings to check retractions";
+  const status = labelOf(RETRACTION_LABELS, r.state.status);
+  let line = r.state.deciding ? `${status}: ${decidingLine(r.state.deciding)}.` : `${status}.`;
+  if (r.state.unanswered.length > 0) line += ` Not answered: ${r.state.unanswered.map(unansweredLine).join("; ")}.`;
+  if (r.data_as_of) line += ` Retraction Watch data as of ${r.data_as_of}.`;
+  return line;
+}
+
+/** The status line for the Retraction Watch database: a failed download and lesser problems, or null. */
+export function retractionStatusLine(s: RetractionWatchStatus): string | null {
+  const said = [...(s.error ? [s.error] : []), ...s.problems];
+  return said.length > 0 ? `The Retraction Watch database: ${said.join("; ")}` : null;
+}
+
+/** Whether the tab asks for the paper's retraction check: one is due and none was asked since the tab mounted. */
+export function shouldCheck(view: OverviewView, checked: boolean): boolean {
+  return view.retraction.check_due && !checked;
 }

@@ -13,6 +13,7 @@
   import * as api from "./lib/api";
   import { LOOKING, OPENING, handoffBusyText, nextHandoff, waitingNote } from "./lib/handoff";
   import { settledNote, unreachableNote } from "./lib/library";
+  import { retractionStatusLine } from "./lib/overview";
   import { bannerNotes, bannerText, retryIdentifier } from "./lib/paper";
 
   const CANCELLING = "Cancelling…";
@@ -53,6 +54,8 @@
   let libraryNote = $state<string | null>(null);
   /** The status line from the last settle (files moved, files still waiting, or its failure), or null; cleared by the next `run`. */
   let settled = $state<string | null>(null);
+  /** The status line for the Retraction Watch database (a failed download, a copy not used), or null. */
+  let retractionNote = $state<string | null>(null);
   /** The kind of the last failure `run` showed, so a caller can react to it. */
   let lastErrorKind: api.CommandError["kind"] | null = null;
 
@@ -301,8 +304,30 @@
     }
   }
 
+  /** Rereads what the last refresh of the Retraction Watch database could not do, for its status line; a failure is logged and shown there. */
+  async function readRetraction() {
+    try {
+      retractionNote = retractionStatusLine(await api.retractionWatchStatus());
+    } catch (e) {
+      const err = api.toCommandError(e);
+      api.logFailure("Retraction Watch status", err);
+      retractionNote = `The Retraction Watch database's status could not be read: ${err.message}`;
+    }
+  }
+
   onMount(() => {
     readLibrary();
+    // Listening first, then reading, so a refresh that ends in between is not missed.
+    let unlistenRetraction: (() => void) | undefined;
+    api
+      .onRetractionWatch(readRetraction)
+      .then((u) => (unlistenRetraction = u))
+      .catch((e) => {
+        const err = api.toCommandError(e);
+        api.logFailure("Retraction Watch setup", err);
+        retractionNote = `Changes to the Retraction Watch database will not be shown: ${err.message}`;
+      })
+      .finally(readRetraction);
     window.addEventListener("focus", readLibrary);
     let unlistenSettled: (() => void) | undefined;
     /** Shows what a settle did and rereads the library's status. */
@@ -374,6 +399,7 @@
       unlistenSettled?.();
       unlisten?.();
       unlistenHandoff?.();
+      unlistenRetraction?.();
     };
   });
 </script>
@@ -394,6 +420,7 @@
 {#if waiting}<p class="waiting" role="status">{waiting}</p>{/if}
 {#if libraryNote}<p class="waiting" role="status">{libraryNote}</p>{/if}
 {#if settled}<p class="waiting" role="status">{settled}</p>{/if}
+{#if retractionNote}<p class="waiting" role="status">{retractionNote}</p>{/if}
 
 {#if screen === "start"}
   <StartScreen

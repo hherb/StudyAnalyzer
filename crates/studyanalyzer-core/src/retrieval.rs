@@ -288,7 +288,7 @@ fn named_reports(lookup: &RecordLookup) -> [(&'static str, &SourceReport); 3] {
 /// The sources of `lookup` that did not answer (the request failed) or whose
 /// answer could not be read (a maintenance page, say), each with its message,
 /// or `None` when every source asked answered. Both are worth a retry.
-fn failed_sources(lookup: &RecordLookup) -> Option<String> {
+pub(crate) fn failed_sources(lookup: &RecordLookup) -> Option<String> {
     let failed: Vec<String> = named_reports(lookup)
         .into_iter()
         .filter(|(_, r)| {

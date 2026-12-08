@@ -5,6 +5,9 @@ use bmlib::fulltext::canonical::TextSpan;
 use bmlib::fulltext::canonical::{
     assess_full_text, canonical_from_markdown, BlockKind, CanonicalText,
 };
+use bmlib::publications::retraction_status::{
+    RetractionEvidence, RetractionKind, RetractionSource,
+};
 use serde_json::{json, Value};
 use studyanalyzer_core::appraisal_store::{
     confirm, edit, save, start_appraisal, AppraisalEdit, ConfirmInput, ConfirmedOutcomeInput,
@@ -45,6 +48,7 @@ use studyanalyzer_core::prisma_store::{
     PrismaCheck,
 };
 use studyanalyzer_core::prisma_view::{prisma_run_view, prisma_view, PrismaRunView, PrismaView};
+use studyanalyzer_core::retraction::{RetractionState, RetractionView, Unanswered};
 use studyanalyzer_core::reviewers::{
     add_reviewer, choose_reviewer, give_consent, reviewers_view, ReviewersView,
 };
@@ -61,6 +65,7 @@ use crate::commands::{DownloadProgress, EmbedderStatus};
 use crate::error::{CommandError, ErrorKind};
 use crate::grants::GrantedFile;
 use crate::handoff::{FILES_DROPPED_EVENT, HANDOFF_EVENT};
+use crate::retraction_commands::{RetractionWatchStatus, RETRACTION_WATCH_EVENT};
 use crate::reviewer_commands::ExportOutcome;
 use crate::{LibrarySettled, LIBRARY_SETTLED_EVENT};
 
@@ -187,6 +192,8 @@ fn commands() -> Value {
         "run_evidence": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
         "stop_evidence": {},
         "overview": {"paperId": "string", "reveal": "boolean"},
+        "check_retraction": {"paperId": "string"},
+        "retraction_watch_status": {},
         "reviewers": {},
         "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
         "choose_reviewer": {"reviewerId": "number"},
@@ -226,7 +233,8 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 30] = [
+const RETURN_TYPES: [(&str, &str); 31] = [
+    ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
     ("PaperView", "PaperView"),
@@ -289,6 +297,7 @@ fn returns() -> Value {
         include_str!("commands.rs"),
         include_str!("evidence_commands.rs"),
         include_str!("overview_commands.rs"),
+        include_str!("retraction_commands.rs"),
         include_str!("reviewer_commands.rs"),
         include_str!("appraisal_commands.rs")
     );
@@ -1270,6 +1279,7 @@ fn contract() -> Value {
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "overview_view": overview_fixture(),
+        "retraction_states": retraction_states(),
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
         "export_nothing_new": ExportOutcome::NothingNew {
@@ -1293,6 +1303,11 @@ fn contract() -> Value {
         "files_dropped_event": FILES_DROPPED_EVENT,
         "handoff_event": HANDOFF_EVENT,
         "library_settled_event": LIBRARY_SETTLED_EVENT,
+        "retraction_watch_event": RETRACTION_WATCH_EVENT,
+        "retraction_watch_status": RetractionWatchStatus {
+            error: Some("the download failed".into()),
+            problems: vec!["a copy is not used".into()],
+        },
         "library_settled": LibrarySettled { moved: 2, left: 1, error: None },
         "library_status": library_status(),
         "library_status_empty": LibraryStatus {
@@ -1492,7 +1507,58 @@ fn overview_fixture() -> OverviewView {
                 error: "bad row".into(),
             },
         ],
+        retraction: retraction_fixture(),
     }
+}
+
+/// A retraction verdict holding a deciding notice and every [`Unanswered`]
+/// (bmlib's rule never gives these all at once; this pins the shape).
+fn retraction_fixture() -> RetractionView {
+    RetractionView {
+        value: AxisValue::Category {
+            value: "retracted".into(),
+            position: category_position(0, 3),
+        },
+        state: RetractionState::Judged {
+            status: "retracted".into(),
+            deciding: Some(RetractionEvidence {
+                source: RetractionSource::RetractionWatchExport,
+                kind: RetractionKind::Retraction,
+                date: Some("2021-03-04".into()),
+                notice_doi: Some("10.9/n0".into()),
+                record_id: Some("1".into()),
+                raw_kind: Some("Retraction".into()),
+            }),
+            unanswered: vec![
+                Unanswered::NoCopy { why: "x".into() },
+                Unanswered::NoIdentifier,
+                Unanswered::UnreadNotice {
+                    source: "Crossref".into(),
+                },
+                Unanswered::NoDoi,
+                Unanswered::NotAsked,
+                Unanswered::NoEmail,
+                Unanswered::CrossrefUnreachable { why: "x".into() },
+                Unanswered::CrossrefNotKnown,
+                Unanswered::LabelNotLookedUp,
+            ],
+        },
+        data_as_of: Some("2026-12-01".into()),
+        check_due: true,
+    }
+}
+
+/// The retraction states [`retraction_fixture`] does not hold.
+fn retraction_states() -> Vec<RetractionView> {
+    [RetractionState::Waiting, RetractionState::NoEmail]
+        .into_iter()
+        .map(|state| RetractionView {
+            value: AxisValue::NotAssessed,
+            state,
+            data_as_of: None,
+            check_due: false,
+        })
+        .collect()
 }
 
 /// The values serialise exactly as the committed fixture. After a deliberate

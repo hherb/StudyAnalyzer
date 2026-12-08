@@ -27,6 +27,11 @@ const PRECISION_CATEGORIES: [&str; 3] = ["-2", "-1", "0"];
 const _: () = assert!(PRECISION_CATEGORIES.len() == PRECISION_WORST_LOSS as usize + 1);
 /// The certainty scale, worst to best.
 const CERTAINTY_CATEGORIES: [&str; 4] = ["very_low", "low", "moderate", "high"];
+/// The paper-level retraction scale, worst to best (design 2026-12-08,
+/// §5.5); *unchecked* is a gap, never a category.
+pub const RETRACTION_CATEGORIES: [&str; 3] = ["retracted", "concern", "clear"];
+/// The key of the retraction axis.
+pub const RETRACTION_KEY: &str = "retraction";
 /// The key of the overall risk-of-bias axis.
 const OVERALL_KEY: &str = "overall";
 /// The key of the precision axis.
@@ -215,6 +220,12 @@ pub fn trial_axes() -> Vec<AxisSpec> {
     axes.push(axis(PRECISION_KEY, categories(&PRECISION_CATEGORIES)));
     axes.push(axis(CERTAINTY_KEY, categories(&CERTAINTY_CATEGORIES)));
     axes
+}
+
+/// The paper-level retraction axis, last on every radar of a paper (design
+/// 2026-12-08, §5.5).
+pub fn retraction_axis() -> AxisSpec {
+    axis(RETRACTION_KEY, categories(&RETRACTION_CATEGORIES))
 }
 
 /// The checklist's sections, in checklist order, each once.

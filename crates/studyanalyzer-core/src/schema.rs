@@ -328,6 +328,20 @@ const SCHEMA_V18: [&str; 8] = [
 const SCHEMA_V20: [&str; 1] =
     ["ALTER TABLE reviewers ADD COLUMN blind INTEGER NOT NULL DEFAULT 1 CHECK (blind IN (0, 1))"];
 
+/// The DDL of migration 21: the stored inputs of a paper's retraction status
+/// (design 2026-12-08, §5.3). Crossref's raw answer for the paper's DOI, an
+/// HTTP status and body or the failure in words (never both), parsed again
+/// each time it is read; and the record's publication types, as JSON.
+const SCHEMA_V21: [&str; 2] = [
+    "CREATE TABLE crossref_checks (paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+  doi TEXT NOT NULL, asked_at TEXT NOT NULL DEFAULT (datetime('now')),
+  http_status INTEGER, body BLOB, error TEXT,
+  CHECK ((error IS NULL AND http_status IS NOT NULL AND body IS NOT NULL)
+      OR (error IS NOT NULL AND http_status IS NULL AND body IS NULL)))",
+    "CREATE TABLE publication_types (paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+  types_json TEXT NOT NULL, looked_up_at TEXT NOT NULL DEFAULT (datetime('now')))",
+];
+
 /// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
 /// each get a `uuid`, the name they keep in every exported file (design
 /// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
@@ -467,6 +481,11 @@ pub fn migrations() -> Vec<Migration> {
         Migration::new(20, "a reviewer's blinding setting", |db| {
             run_all(db, &SCHEMA_V20)
         }),
+        Migration::new(
+            21,
+            "retraction checks: Crossref answers and publication types",
+            |db| run_all(db, &SCHEMA_V21),
+        ),
     ]
 }
 
@@ -488,7 +507,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
         );
     }
 }
