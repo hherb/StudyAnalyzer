@@ -128,7 +128,7 @@ export const SCALE_LABELS: Record<string, string> = { ratio: "Ratio", difference
 const PERCENT = 100;
 
 /** The machine line's opening words, which every form of it starts with. */
-const MACHINE = "The machine's assessment";
+export const MACHINE = "The machine's assessment";
 
 /** Why a paired run too long for its window cannot go on. */
 const TOO_LONG_REASON =

@@ -16,8 +16,10 @@
    * `onopen(tab, runId)`: an axis or a table row was clicked; opens the radar's
    *   tab, on `runId` when one model's run is the radar's only run shape.
    * `onerror`: called with every failure to show, already logged.
+   * `runs`: the runs going that feed it (`overviewRuns`), each drawn as its
+   *   status bar on top; when one ends, the tab loads again.
    */
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import * as api from "../lib/api";
   import {
     MODEL_PALETTE,
@@ -35,13 +37,17 @@
     withheldLine,
   } from "../lib/overview";
   import Radar from "./Radar.svelte";
+  import RunStatus from "./RunStatus.svelte";
+  import { anyEnded, type OverviewRun } from "../lib/runStatus.svelte";
 
   let {
     paperId,
     onopen,
     onerror,
+    runs,
   }: {
     paperId: string;
+    runs: OverviewRun[];
     onopen: (tab: "evidence" | "prisma", runId: number | null) => void;
     onerror: (err: api.CommandError) => void;
   } = $props();
@@ -130,6 +136,15 @@
     ];
   }
 
+  /** The names of the runs going at the last look, so an ended one is noticed. */
+  let goingBefore: string[] = [];
+  $effect(() => {
+    const going = runs.map((r) => r.name);
+    // A run that ended has stored what it found: show it.
+    if (anyEnded(goingBefore, going)) untrack(() => load(revealed));
+    goingBefore = going;
+  });
+
   onMount(() => {
     load(false);
     const stop = api.onRetractionWatch(() => load(revealed));
@@ -149,6 +164,9 @@
 {/snippet}
 
 <section class="overview" aria-label="Overview" aria-busy={working}>
+  {#each runs as run (run.name)}
+    <RunStatus clock={run.clock} heading={run.name} note={run.note} />
+  {/each}
   {#if failed}
     <p class="notice">
       The Overview could not be loaded.

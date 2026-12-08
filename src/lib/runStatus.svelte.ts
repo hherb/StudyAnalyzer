@@ -3,6 +3,9 @@
 // timing is the frontend's: each tab controller keeps a `RunClock`, and
 // `RunStatus.svelte` draws it with the words made here.
 import type { AppraisalEvent, EvidenceEvent, PrismaEvent } from "./api";
+import { MACHINE } from "./appraisal";
+import { runningNote as evidenceNote } from "./evidence";
+import { runningNote as prismaNote } from "./prisma";
 
 /** A run's steps done, of `total` planned; a null total is not known yet. */
 export type RunCount = { done: number; total: number | null };
@@ -115,4 +118,41 @@ export class RunClock {
     if (this.startedAt === null) return null;
     return remainingMs(this.count, this.baseDone, now - this.startedAt);
   }
+}
+
+/** The names the Overview heads each run's bar with. */
+export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020" };
+
+/** What the Overview needs of a tab's run state (a `RunTab` or the `AppraisalTab`). */
+export type Going<E> = { running: boolean; stopping: boolean; progress: E | null; clock: RunClock };
+
+/** A run going, as the Overview draws it: its name, its clock, and its tab's note (none for the blinded appraisal). */
+export type OverviewRun = { name: string; clock: RunClock; note: string | null };
+
+/**
+ * The runs going that feed the Overview, in its order: the evidence weight,
+ * the appraisal's paired run (named as its pane names it, with no note, so
+ * no step is named before the reveal), then PRISMA.
+ */
+export function overviewRuns(
+  evidence: Going<EvidenceEvent>,
+  appraisal: Going<AppraisalEvent>,
+  prisma: Going<PrismaEvent>,
+): OverviewRun[] {
+  const runs: OverviewRun[] = [];
+  if (evidence.running)
+    runs.push({
+      name: RUN_NAMES.evidence,
+      clock: evidence.clock,
+      note: evidenceNote(evidence.progress, evidence.stopping),
+    });
+  if (appraisal.running) runs.push({ name: MACHINE, clock: appraisal.clock, note: null });
+  if (prisma.running)
+    runs.push({ name: RUN_NAMES.prisma, clock: prisma.clock, note: prismaNote(prisma.progress, prisma.stopping) });
+  return runs;
+}
+
+/** Whether a run named in `before` is gone from `now`: it ended, so the Overview loads again. */
+export function anyEnded(before: readonly string[], now: readonly string[]): boolean {
+  return before.some((name) => !now.includes(name));
 }

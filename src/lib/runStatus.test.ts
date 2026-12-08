@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
+import type { EvidenceEvent, PrismaEvent } from "./api";
+import { MACHINE } from "./appraisal";
+import { runningNote as evidenceNote } from "./evidence";
+import { runningNote as prismaNote } from "./prisma";
 import {
+  RUN_NAMES,
   RunClock,
+  anyEnded,
   appraisalCount,
+  overviewRuns,
+  type Going,
   countLine,
   evidenceCount,
   fraction,
@@ -99,5 +107,40 @@ describe("the run's clock", () => {
     clock.see({ done: 5, total: 9 });
     clock.see({ done: 6, total: 9 });
     expect(clock.remaining(START + min(2))).toBe(min(6));
+  });
+});
+
+describe("the Overview's runs", () => {
+  /** A tab's run state: `running`, its latest event and a clock. */
+  const going = <E>(running: boolean, progress: E | null = null): Going<E> => ({
+    running,
+    stopping: false,
+    progress,
+    clock: new RunClock(),
+  });
+
+  test("none running, none shown", () => {
+    expect(overviewRuns(going(false), going(false), going(false))).toEqual([]);
+  });
+
+  test("two at once, each under its own name with its tab's note", () => {
+    const step: EvidenceEvent = { kind: "step", label: "Study design", done: 0, total: null };
+    const part: PrismaEvent = { kind: "part", index: 3, of: 9, label: "Methods 5–13c" };
+    const runs = overviewRuns(going(true, step), going(false), going(true, part));
+    expect(runs.map((r) => [r.name, r.note])).toEqual([
+      [RUN_NAMES.evidence, evidenceNote(step, false)],
+      [RUN_NAMES.prisma, prismaNote(part, false)],
+    ]);
+  });
+
+  test("the blinded appraisal's run is named as the pane names it, with no note", () => {
+    const runs = overviewRuns(going(false), going(true, { kind: "progress", done: 4, total: 13 }), going(false));
+    expect(runs.map((r) => [r.name, r.note])).toEqual([[MACHINE, null]]);
+  });
+
+  test("a run ended when a name it had is gone", () => {
+    expect(anyEnded(["a", "b"], ["b"])).toBe(true);
+    expect(anyEnded(["a"], ["a", "b"])).toBe(false);
+    expect(anyEnded([], [])).toBe(false);
   });
 });

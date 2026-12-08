@@ -73,7 +73,7 @@
   import EmbedderDownload from "./EmbedderDownload.svelte";
   import EvidenceTab from "./EvidenceTab.svelte";
   import OverviewTab from "./OverviewTab.svelte";
-  import { evidenceCount, prismaCount } from "../lib/runStatus.svelte";
+  import { evidenceCount, overviewRuns, prismaCount } from "../lib/runStatus.svelte";
   import OriginalPdf from "./OriginalPdf.svelte";
   import PaperPane from "./PaperPane.svelte";
   import PicoTab from "./PicoTab.svelte";
@@ -629,7 +629,7 @@
     {:else}
       {@render appraising(reviewers)}
       {#key reviewers.current}
-        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} />
+        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} runs={overviewRuns(evidence, appraisal, prisma)} />
       {/key}
     {/if}
   {:else if tab === "pico"}
