@@ -657,6 +657,26 @@ in flight and what is owed stays in `HANDOVER.md`.
   removals and removals bmlib withholds are shown in the window's status
   line (`retraction_watch_status`).
 
+## Run progress (plan `2026-12-08-run-progress.md`)
+
+- **Timing is the frontend's.** Each tab controller (`RunTab`,
+  `AppraisalTab`) keeps a `RunClock` (`runStatus.svelte.ts`): the start of
+  the running call and the latest count. Nothing about timing is stored.
+  `RunStatus.svelte` draws it in the run's own tab and, for Evidence, the
+  paired run and PRISMA, on the Overview, which loads again when one ends.
+- **The counts**: `EvidenceEvent::Step` carries `done` and `total`
+  (`evidence_store::step_progress`; `total` is `None` until RoB 2 is
+  planned, read *Step n* with an indeterminate bar); PRISMA's is its
+  `Part`'s `index - 1` of `of`; the paired run's is
+  `AppraisalEvent::Progress`; PICO has none (one call). An event with no
+  count keeps the last one.
+- **The estimate** is the time per step finished in this call times the
+  steps left: none before a step finishes in this call (a *Continue*
+  starts afresh), always *about*, whole minutes, *under a minute* below
+  one. It jumps when a total grows.
+- **The blinded appraisal's bar** shows counts and times only, no note;
+  on the Overview it is headed `MACHINE` (`appraisal.ts`).
+
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 
 - **The format** is `docs/handoff-format.md`, pinned by

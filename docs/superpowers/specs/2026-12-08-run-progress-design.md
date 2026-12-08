@@ -1,6 +1,7 @@
 # A progress bar for every run
 
-_2026-12-08. Status: approved by the maintainer 2026-12-08. A small change.
+_2026-12-08. Status: approved by the maintainer 2026-12-08; built (plan
+`2026-12-08-run-progress.md`). A small change.
 Builds on the [main design](2026-10-21-studyanalyzer-design.md) and the
 events each run already sends (`PicoEvent`, `PrismaEvent`, `EvidenceEvent`,
 `AppraisalEvent`)._
