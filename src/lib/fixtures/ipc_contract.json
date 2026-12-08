@@ -7469,6 +7469,53 @@
         }
       }
     ],
+    "retraction": {
+      "check_due": true,
+      "data_as_of": "2026-12-01",
+      "state": {
+        "deciding": {
+          "date": "2021-03-04",
+          "kind": "retraction",
+          "notice_doi": "10.9/n0",
+          "raw_kind": "Retraction",
+          "record_id": "1",
+          "source": "retraction_watch_export"
+        },
+        "kind": "judged",
+        "status": "retracted",
+        "unanswered": [
+          {
+            "kind": "no_copy",
+            "why": "x"
+          },
+          {
+            "kind": "no_identifier"
+          },
+          {
+            "kind": "unread_notice",
+            "source": "Crossref"
+          },
+          {
+            "kind": "no_doi"
+          },
+          {
+            "kind": "not_asked"
+          },
+          {
+            "kind": "crossref_unreachable",
+            "why": "x"
+          },
+          {
+            "kind": "crossref_not_known"
+          }
+        ]
+      },
+      "value": {
+        "kind": "category",
+        "position": 0.3333333333333333,
+        "value": "retracted"
+      }
+    },
     "withheld": false
   },
   "paper_summary": {
@@ -10538,6 +10585,28 @@
       }
     ]
   },
+  "retraction_states": [
+    {
+      "check_due": false,
+      "data_as_of": null,
+      "state": {
+        "kind": "waiting"
+      },
+      "value": {
+        "kind": "not_assessed"
+      }
+    },
+    {
+      "check_due": false,
+      "data_as_of": null,
+      "state": {
+        "kind": "no_email"
+      },
+      "value": {
+        "kind": "not_assessed"
+      }
+    }
+  ],
   "returns": {
     "add_reviewer": "ReviewersView",
     "appraisal": "AppraisalView",

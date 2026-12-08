@@ -16,11 +16,13 @@ use crate::evidence_store::{
     any_shown, judged_models, mark_shown, runs, show_paper, withholds, RunKind, RunStatus,
 };
 use crate::evidence_view::{read_run_view, EvidenceRunView, OutcomeView};
+use crate::overview::retraction_axis;
 use crate::overview::{
     appraisal_values, outcome_key, prisma_axes, prisma_values, run_values, trial_axes, OutcomeKey,
     OverviewRadar, OverviewShape, RadarOutcome, RadarTab, ShapeSource,
 };
 use crate::prisma_view::prisma_run_view;
+use crate::retraction::RetractionView;
 use crate::reviewers::ReviewerId;
 use crate::store::{latest_canonical_id, PaperId, StoreError};
 
@@ -99,6 +101,9 @@ pub struct OverviewView {
     pub radars: Vec<OverviewRadar>,
     /// What draws no shape, and why.
     pub notes: Vec<OverviewNote>,
+    /// The paper's retraction status, the last axis of every radar (design
+    /// 2026-12-08, §5.5), shown even when there is no radar.
+    pub retraction: RetractionView,
 }
 
 /// The Overview of `paper` as reviewer `reviewer` sees it, read in one
@@ -111,7 +116,8 @@ pub struct OverviewView {
 /// alone (`hidden`), and those models draw no older run. When this open's
 /// marks are the paper's first, the list is read again and drawn whole. The
 /// reference is the reviewer's newest appraisal, when saved and not set
-/// aside, in its latest version.
+/// aside, in its latest version. Every radar ends with the paper's
+/// retraction axis, on which every shape takes `retraction`'s value.
 ///
 /// # Errors
 ///
@@ -125,8 +131,16 @@ pub fn overview_view(
     paper: &PaperId,
     reviewer: ReviewerId,
     reveal: bool,
+    retraction: RetractionView,
 ) -> Result<OverviewView, StoreError> {
-    transaction_with(db, |tx| read_view(tx, paper, reviewer, reveal))
+    let mut view = transaction_with(db, |tx| read_view(tx, paper, reviewer, reveal, retraction))?;
+    for radar in &mut view.radars {
+        radar.axes.push(retraction_axis());
+        for shape in &mut radar.shapes {
+            shape.values.push(view.retraction.value.clone());
+        }
+    }
+    Ok(view)
 }
 
 /// [`overview_view`]'s reads and marks, on a transaction it opened.
@@ -135,6 +149,7 @@ fn read_view(
     paper: &PaperId,
     reviewer: ReviewerId,
     reveal: bool,
+    retraction: RetractionView,
 ) -> Result<OverviewView, StoreError> {
     let canonical_id = latest_canonical_id(db, paper)?
         .ok_or_else(|| StoreError::NotFound(format!("full text of paper {}", paper.as_str())))?;
@@ -198,6 +213,7 @@ fn read_view(
         hidden,
         radars,
         notes,
+        retraction,
     })
 }
 
@@ -517,9 +533,63 @@ mod tests {
         run
     }
 
+    /// The paper-level retraction view the tests pass: clear.
+    fn clear() -> RetractionView {
+        RetractionView {
+            value: AxisValue::Category {
+                value: "clear".into(),
+                position: 1.0,
+            },
+            state: crate::retraction::RetractionState::Judged {
+                status: "clear".into(),
+                deciding: None,
+                unanswered: vec![],
+            },
+            data_as_of: Some("2026-12-01".into()),
+            check_due: false,
+        }
+    }
+
     /// The Overview of `p` for `who`.
     fn overview(c: &mut Connection, p: &PaperId, who: ReviewerId, reveal: bool) -> OverviewView {
-        overview_view(c, p, who, reveal).unwrap()
+        overview_view(c, p, who, reveal, clear()).unwrap()
+    }
+
+    /// Every radar, trial and review, ends with the paper's retraction axis,
+    /// and every shape on it takes the paper's value (design 2026-12-08, §5.5).
+    #[test]
+    fn every_radar_has_the_retraction_axis_last() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        set_blinding(&mut c, who, false).unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let plan = [PartPlan {
+            item_ids: vec!["1"],
+        }];
+        let run = prisma_create_run(&mut c, &p, cid, "p1", None, true, &plan).unwrap();
+        let part = pending_parts(&mut c, run).unwrap()[0].id;
+        let reply = PartAssessment {
+            items: vec![item("1", Reporting::Reported)],
+            missing: vec![],
+            unasked: vec![],
+            condensed_from_chars: None,
+            condensation_status: None,
+            notes: vec![],
+        };
+        save_part(&mut c, part, &reply).unwrap();
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.retraction, clear());
+        let tabs: Vec<_> = v.radars.iter().map(|r| r.tab).collect();
+        assert_eq!(tabs, [RadarTab::Evidence, RadarTab::Prisma]);
+        for radar in &v.radars {
+            assert_eq!(radar.axes.last().unwrap().key, "retraction");
+            assert!(!radar.shapes.is_empty());
+            for shape in &radar.shapes {
+                assert_eq!(shape.values.len(), radar.axes.len());
+                assert_eq!(shape.values.last(), Some(&clear().value));
+            }
+        }
     }
 
     /// The `(run id, model)` of every run shape on the Evidence radars.

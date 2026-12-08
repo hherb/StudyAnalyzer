@@ -101,6 +101,8 @@ import {
   type OverviewShape,
   type RadarOutcome,
   type OverviewView,
+  type RetractionEvidence,
+  type RetractionView,
   type PicoExtractionView,
   type PicoPartView,
   type PicoRunSummary,
@@ -253,6 +255,8 @@ const keysMatch: [
   SameKeys<(typeof fixture.overview_view.radars)[number]["axes"][number], AxisSpec>,
   SameKeys<(typeof fixture.overview_view.radars)[number]["shapes"][number], OverviewShape>,
   SameKeys<NonNullable<(typeof fixture.overview_view.radars)[number]["outcome"]>, RadarOutcome>,
+  SameKeys<typeof fixture.overview_view.retraction, RetractionView>,
+  SameKeys<NonNullable<typeof fixture.overview_view.retraction.state.deciding>, RetractionEvidence>,
   SameKeys<typeof fixture.library_status, LibraryStatus>,
   SameKeys<typeof fixture.library_status.counts, PlaceCounts>,
   SameKeys<(typeof fixture.library_status.waiting)[number], WaitingSource>,
@@ -277,6 +281,7 @@ const keysMatch: [
   true, true,
   true, true, true,
   true, true, true, true, true,
+  true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -571,6 +576,22 @@ describe("the Rust↔TS contract", () => {
     expect(kinds(view.radars.flatMap((r) => r.shapes.flatMap((s) => s.values)))).toEqual(
       ["category", "not_assessed", "share", "unreadable"],
     );
+  });
+
+  test("the retraction view carries every state and every unanswered lookup", () => {
+    const states = [fixture.overview_view.retraction, ...fixture.retraction_states].map((r) => r.state.kind);
+    expect(states).toEqual(["judged", "waiting", "no_email"]);
+    const judged = fixture.overview_view.retraction.state;
+    expect(judged.unanswered.map((u) => u.kind)).toEqual([
+      "no_copy",
+      "no_identifier",
+      "unread_notice",
+      "no_doi",
+      "not_asked",
+      "crossref_unreachable",
+      "crossref_not_known",
+    ]);
+    expect(judged.deciding?.source).toBe("retraction_watch_export");
   });
 
   test("appraisal states, events and spans carry Rust's tags, and the machine is hidden until the reveal", () => {

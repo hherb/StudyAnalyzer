@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView } from "./api";
+import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView, RetractionView } from "./api";
 import fixture from "./fixtures/ipc_contract.json";
 import {
   MODEL_PALETTE,
@@ -189,6 +189,9 @@ describe("labels", () => {
   });
 });
 
+/** A retraction view with no verdict yet, for views whose retraction is beside the point. */
+const WAITING: RetractionView = { value: { kind: "not_assessed" }, state: { kind: "waiting" }, data_as_of: null, check_due: false };
+
 describe("withheldLine", () => {
   const view = (withheld: boolean, notes: OverviewNote[]): OverviewView => ({
     canonical_id: 1,
@@ -197,6 +200,7 @@ describe("withheldLine", () => {
     hidden: [],
     radars: [],
     notes,
+    retraction: WAITING,
   });
 
   test("nothing when not withheld, even beside a damaged saved appraisal", () => {
@@ -291,7 +295,15 @@ describe("opensMachineSide", () => {
 });
 
 describe("nothingToShow", () => {
-  const empty: OverviewView = { canonical_id: 1, blind: true, withheld: false, hidden: [], radars: [], notes: [] };
+  const empty: OverviewView = {
+    canonical_id: 1,
+    blind: true,
+    withheld: false,
+    hidden: [],
+    radars: [],
+    notes: [],
+    retraction: WAITING,
+  };
 
   test("only a view with nothing at all says there is no assessment", () => {
     expect(nothingToShow(empty)).toBe(true);

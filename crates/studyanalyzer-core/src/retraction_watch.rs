@@ -160,11 +160,11 @@ pub fn export_client() -> UreqClient {
 }
 
 /// Why one download try failed, and whether another try may help.
-struct Failed {
+pub(crate) struct Failed {
     /// Why, in words.
-    why: String,
+    pub(crate) why: String,
     /// A transport failure, a timeout, a 408, a 429 or a server error.
-    retryable: bool,
+    pub(crate) retryable: bool,
 }
 
 impl std::fmt::Display for Failed {

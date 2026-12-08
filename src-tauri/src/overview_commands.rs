@@ -6,6 +6,7 @@
 
 use studyanalyzer_core::config::NO_FULL_TEXT_YET;
 use studyanalyzer_core::overview_view::{self, OverviewView};
+use studyanalyzer_core::retraction::{self, IndexState};
 use studyanalyzer_core::store;
 use tauri::{AppHandle, Runtime};
 
@@ -27,8 +28,9 @@ fn overview_with(s: &AppState, paper_id: &str, reveal: bool) -> Result<OverviewV
             NO_FULL_TEXT_YET.into(),
         ));
     }
+    let retraction = retraction::retraction_view(&mut db, &paper, &IndexState::Waiting)?;
     Ok(overview_view::overview_view(
-        &mut db, &paper, reviewer, reveal,
+        &mut db, &paper, reviewer, reveal, retraction,
     )?)
 }
 

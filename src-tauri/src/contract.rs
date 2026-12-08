@@ -5,6 +5,9 @@ use bmlib::fulltext::canonical::TextSpan;
 use bmlib::fulltext::canonical::{
     assess_full_text, canonical_from_markdown, BlockKind, CanonicalText,
 };
+use bmlib::publications::retraction_status::{
+    RetractionEvidence, RetractionKind, RetractionSource,
+};
 use serde_json::{json, Value};
 use studyanalyzer_core::appraisal_store::{
     confirm, edit, save, start_appraisal, AppraisalEdit, ConfirmInput, ConfirmedOutcomeInput,
@@ -45,6 +48,7 @@ use studyanalyzer_core::prisma_store::{
     PrismaCheck,
 };
 use studyanalyzer_core::prisma_view::{prisma_run_view, prisma_view, PrismaRunView, PrismaView};
+use studyanalyzer_core::retraction::{RetractionState, RetractionView, Unanswered};
 use studyanalyzer_core::reviewers::{
     add_reviewer, choose_reviewer, give_consent, reviewers_view, ReviewersView,
 };
@@ -1270,6 +1274,7 @@ fn contract() -> Value {
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "overview_view": overview_fixture(),
+        "retraction_states": retraction_states(),
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
         "export_nothing_new": ExportOutcome::NothingNew {
@@ -1492,7 +1497,56 @@ fn overview_fixture() -> OverviewView {
                 error: "bad row".into(),
             },
         ],
+        retraction: retraction_fixture(),
     }
+}
+
+/// A retraction verdict holding a deciding notice and every [`Unanswered`]
+/// (bmlib's rule never gives these all at once; this pins the shape).
+fn retraction_fixture() -> RetractionView {
+    RetractionView {
+        value: AxisValue::Category {
+            value: "retracted".into(),
+            position: category_position(0, 3),
+        },
+        state: RetractionState::Judged {
+            status: "retracted".into(),
+            deciding: Some(RetractionEvidence {
+                source: RetractionSource::RetractionWatchExport,
+                kind: RetractionKind::Retraction,
+                date: Some("2021-03-04".into()),
+                notice_doi: Some("10.9/n0".into()),
+                record_id: Some("1".into()),
+                raw_kind: Some("Retraction".into()),
+            }),
+            unanswered: vec![
+                Unanswered::NoCopy { why: "x".into() },
+                Unanswered::NoIdentifier,
+                Unanswered::UnreadNotice {
+                    source: "Crossref".into(),
+                },
+                Unanswered::NoDoi,
+                Unanswered::NotAsked,
+                Unanswered::CrossrefUnreachable { why: "x".into() },
+                Unanswered::CrossrefNotKnown,
+            ],
+        },
+        data_as_of: Some("2026-12-01".into()),
+        check_due: true,
+    }
+}
+
+/// The retraction states [`retraction_fixture`] does not hold.
+fn retraction_states() -> Vec<RetractionView> {
+    [RetractionState::Waiting, RetractionState::NoEmail]
+        .into_iter()
+        .map(|state| RetractionView {
+            value: AxisValue::NotAssessed,
+            state,
+            data_as_of: None,
+            check_due: false,
+        })
+        .collect()
 }
 
 /// The values serialise exactly as the committed fixture. After a deliberate

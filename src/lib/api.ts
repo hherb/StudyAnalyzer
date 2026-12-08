@@ -884,6 +884,57 @@ export interface OverviewView {
   /** The trial radars (in the reference's outcome order), then the PRISMA one. */
   radars: OverviewRadar[];
   notes: OverviewNote[];
+  /** The paper's retraction status, the last axis of every radar, shown even with no radar. */
+  retraction: RetractionView;
+}
+/** Where a retraction notice came from (bmlib's `RetractionSource`). */
+export type RetractionSource =
+  | "retraction_watch_export"
+  | "crossref_retraction_watch"
+  | "crossref_publisher"
+  | "pubmed_label";
+/** One source's statement about a paper (bmlib's `RetractionEvidence`); `date` is ISO, whole or in part. */
+export interface RetractionEvidence {
+  source: RetractionSource;
+  /** bmlib's `RetractionKind`, snake case (`retraction`, `expression_of_concern`, …). */
+  kind: string;
+  date: string | null;
+  notice_doi: string | null;
+  record_id: string | null;
+  /** The source's own spelling of the kind. */
+  raw_kind: string | null;
+}
+/** A lookup that did not answer about the paper (design 2026-12-08, §5.5). */
+export type Unanswered =
+  | { kind: "no_copy"; why: string }
+  | { kind: "no_identifier" }
+  | { kind: "unread_notice"; source: string }
+  | { kind: "no_doi" }
+  | { kind: "not_asked" }
+  | { kind: "crossref_unreachable"; why: string }
+  | { kind: "crossref_not_known" };
+/** Where the paper's retraction status stands. */
+export type RetractionState =
+  /** No Retraction Watch index yet this launch: no verdict at all. */
+  | { kind: "waiting" }
+  /** No index, and no contact email to download one with. */
+  | { kind: "no_email" }
+  /** bmlib's verdict: `retracted`, `concern`, `clear` or `unchecked`. */
+  | {
+      kind: "judged";
+      status: "retracted" | "concern" | "clear" | "unchecked";
+      deciding: RetractionEvidence | null;
+      unanswered: Unanswered[];
+    };
+/** The paper's retraction status as the Overview shows it. */
+export interface RetractionView {
+  /** Its value on the retraction axis; unchecked or no verdict yet is a gap. */
+  value: AxisValue;
+  state: RetractionState;
+  /** The download day of the Retraction Watch copy used. */
+  data_as_of: string | null;
+  /** Whether `checkRetraction` has something to ask (Crossref, or the record's types). */
+  check_due: boolean;
 }
 /** What arrives while an evidence weight run works. */
 export type EvidenceEvent =
