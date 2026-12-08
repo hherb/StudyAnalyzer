@@ -1,0 +1,367 @@
+//! The Retraction Watch database and a paper's retraction check (design
+//! 2026-12-08, §5): the index held in memory this launch, refreshed off the
+//! main thread at launch and when the Overview asks for it, the webview told
+//! by [`RETRACTION_WATCH_EVENT`]; and the commands the Overview tab calls.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use bmlib::http::UreqClient;
+use bmlib::publications::fetchers::registry::HttpClient;
+use serde::Serialize;
+use studyanalyzer_core::config::{
+    CONTACT_EMAIL_KEY, RETRACTION_WATCH_MAX_AGE_DAYS, RETRACTION_WATCH_RETRY_HOURS,
+    RETRIEVAL_ATTEMPTS, RETRIEVAL_DEADLINE, RETRY_BASE_DELAY,
+};
+use studyanalyzer_core::library::{installation, Configured};
+use studyanalyzer_core::limit::Limit;
+use studyanalyzer_core::retraction::{check_paper, IndexState, LoadedExport};
+use studyanalyzer_core::retraction_watch::{days_between, export_client, places, refresh};
+use studyanalyzer_core::retrieval::build_service;
+use studyanalyzer_core::store::get_setting;
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+
+use crate::commands::{blocking, known_paper};
+use crate::error::{CommandError, ErrorKind};
+use crate::state::{lock, AppState};
+
+/// Emitted, with no payload, whenever the index or the status changes: the
+/// Overview and the status line read them again.
+pub const RETRACTION_WATCH_EVENT: &str = "retraction-watch";
+
+/// Seconds in an hour, to compare a wait in hours with an [`Instant`].
+const SECONDS_PER_HOUR: f64 = 3600.0;
+
+/// What the last refresh could not do, for the status line.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RetractionWatchStatus {
+    /// Why the download failed or was refused, or the earlier failure it
+    /// waits on.
+    pub error: Option<String>,
+    /// Lesser things: a copy skipped, a removal that failed, notice kinds
+    /// not known.
+    pub problems: Vec<String>,
+}
+
+/// The Retraction Watch index this launch, and its refresh.
+pub struct RetractionSlot {
+    /// The index as built (or why there is none).
+    pub index: Mutex<IndexState>,
+    /// Set while a refresh runs: one at a time.
+    pub running: AtomicBool,
+    /// When the last refresh started, so a stale or unusable index is not
+    /// refreshed on every Overview open.
+    pub last_try: Mutex<Option<Instant>>,
+    /// What the last refresh could not do.
+    pub status: Mutex<RetractionWatchStatus>,
+}
+
+impl Default for RetractionSlot {
+    /// Nothing built yet: the launch's refresh builds it.
+    fn default() -> Self {
+        RetractionSlot {
+            index: Mutex::new(IndexState::Waiting),
+            running: AtomicBool::new(false),
+            last_try: Mutex::new(None),
+            status: Mutex::new(RetractionWatchStatus::default()),
+        }
+    }
+}
+
+/// Whether the Overview should start a refresh (none runs): while nothing is
+/// built; with no email before, once `email_set`; and when the index is
+/// unusable, or its copy older than [`RETRACTION_WATCH_MAX_AGE_DAYS`] on
+/// `today`, once [`RETRACTION_WATCH_RETRY_HOURS`] have passed since the
+/// last try (the stored failure keeps the download itself to that wait too).
+pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> bool {
+    if slot.running.load(Ordering::SeqCst) {
+        return false;
+    }
+    let waited = lock(&slot.last_try).is_none_or(|t| {
+        t.elapsed() >= Duration::from_secs_f64(RETRACTION_WATCH_RETRY_HOURS * SECONDS_PER_HOUR)
+    });
+    match &*lock(&slot.index) {
+        IndexState::Waiting => true,
+        IndexState::NoEmail => email_set,
+        IndexState::Unusable(_) => waited,
+        IndexState::Ready(l) => {
+            waited
+                && days_between(&l.copy.downloaded_on, today)
+                    .is_none_or(|days| days > RETRACTION_WATCH_MAX_AGE_DAYS)
+        }
+    }
+}
+
+/// Frees the slot when a refresh ends, however it ends.
+struct Running<'a>(&'a AtomicBool);
+
+impl Drop for Running<'_> {
+    /// Marks the slot free.
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Refreshes the index off the main thread, unless a refresh runs
+/// ([`refresh_with`]), telling the webview by [`RETRACTION_WATCH_EVENT`].
+pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(state) = app.try_state::<AppState>() else {
+            log::error!("no app state; the Retraction Watch database is not refreshed");
+            return;
+        };
+        let tell = || {
+            if let Err(e) = app.emit(RETRACTION_WATCH_EVENT, ()) {
+                log::error!("the webview was not told of the Retraction Watch database: {e}");
+            }
+        };
+        refresh_with(&state, &export_client(), &tell);
+    });
+}
+
+/// One refresh of `s`'s index over `http` (core's `refresh`), unless one
+/// runs: a copy loaded is put in the slot at once, and at the end the slot
+/// holds the copy in use or why there is none, and the status what could
+/// not be done. `changed` is called after each change. A database failure is
+/// logged and is the status's error.
+pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
+    if s.retraction.running.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _running = Running(&s.retraction.running);
+    *lock(&s.retraction.last_try) = Some(Instant::now());
+    let mut on_loaded = |l: Arc<LoadedExport>| {
+        *lock(&s.retraction.index) = IndexState::Ready(l);
+        changed();
+    };
+    let result = (|| -> Result<_, CommandError> {
+        let mut db = s.connect()?;
+        let configured = s.library(&mut db)?;
+        let who = match &configured {
+            Configured::Ready(at) => at.who.clone(),
+            Configured::None | Configured::Unreachable(_) => {
+                installation(&mut db, &s.library_label)?
+            }
+        };
+        let email = get_setting(&mut db, CONTACT_EMAIL_KEY)?;
+        let places = places(&configured, &s.data_dir, who);
+        Ok(refresh(
+            &mut db,
+            &places,
+            http,
+            email.as_deref(),
+            RETRIEVAL_ATTEMPTS,
+            RETRY_BASE_DELAY,
+            &mut on_loaded,
+        )?)
+    })();
+    let status = match result {
+        Ok(r) => {
+            *lock(&s.retraction.index) = match (r.loaded, r.no_email, &r.error) {
+                (Some(l), _, _) => IndexState::Ready(l),
+                (None, true, _) => IndexState::NoEmail,
+                (None, false, Some(why)) => IndexState::Unusable(why.clone()),
+                (None, false, None) => IndexState::Unusable("no copy could be used".into()),
+            };
+            RetractionWatchStatus {
+                error: r.error,
+                problems: r.problems,
+            }
+        }
+        Err(e) => {
+            log::error!(
+                "the Retraction Watch database could not be refreshed: {}",
+                e.message
+            );
+            let mut index = lock(&s.retraction.index);
+            if matches!(*index, IndexState::Waiting) {
+                *index = IndexState::Unusable(e.message.clone());
+            }
+            RetractionWatchStatus {
+                error: Some(e.message),
+                problems: vec![],
+            }
+        }
+    };
+    *lock(&s.retraction.status) = status;
+    changed();
+}
+
+/// [`check_retraction`]'s work: `invalid_input` for an unknown paper or with
+/// no contact email set.
+fn check_with(s: &AppState, paper_id: &str) -> Result<(), CommandError> {
+    let mut db = s.connect()?;
+    let paper = known_paper(&mut db, paper_id)?;
+    let Some(email) = get_setting(&mut db, CONTACT_EMAIL_KEY)?.filter(|e| !e.trim().is_empty())
+    else {
+        return Err(CommandError::new(
+            ErrorKind::InvalidInput,
+            "Set a contact email in Settings to check retractions.".into(),
+        ));
+    };
+    let configured = s.library(&mut db)?;
+    let source = build_service(
+        s.fulltext_dir(),
+        &email,
+        Limit::new(RETRIEVAL_DEADLINE),
+        &configured,
+    );
+    Ok(check_paper(
+        &mut db,
+        &paper,
+        &source,
+        &UreqClient::new(),
+        &email,
+        RETRIEVAL_ATTEMPTS,
+        RETRY_BASE_DELAY,
+    )?)
+}
+
+/// Asks Crossref and the record sources what is due about the paper's
+/// retraction status, and stores the answers (core's `check_paper`); a
+/// network failure is stored as one, not returned.
+#[tauri::command]
+pub async fn check_retraction<R: Runtime>(
+    app: AppHandle<R>,
+    paper_id: String,
+) -> Result<(), CommandError> {
+    blocking(app, move |s| check_with(s, &paper_id)).await
+}
+
+/// What the last refresh of the Retraction Watch database could not do.
+#[tauri::command]
+pub async fn retraction_watch_status<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<RetractionWatchStatus, CommandError> {
+    blocking(app, |s| Ok(lock(&s.retraction.status).clone())).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::tests::temp_state;
+    use bmlib::library::ExportCopy;
+    use bmlib::publications::fetchers::registry::{FetchError, HttpResponse};
+    use bmlib::publications::retraction_status::RetractionIndex;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    use studyanalyzer_core::retraction::LoadedExport;
+
+    /// An index built from a one-notice export downloaded on `day`.
+    fn ready(day: &str) -> IndexState {
+        let csv = "Record ID,Title,RetractionDate,RetractionDOI,OriginalPaperDOI,OriginalPaperPubMedID,RetractionNature\n1,T,1/1/2020 0:00,10.9/n,10.9/p,1000,Retraction\n";
+        IndexState::Ready(Arc::new(LoadedExport {
+            index: RetractionIndex::build(csv.as_bytes(), day).unwrap().index,
+            copy: ExportCopy {
+                name: format!("export-{day}-000000000000.csv"),
+                downloaded_on: day.into(),
+                digest_prefix: "000000000000".into(),
+                size: 1,
+                not_downloaded: false,
+            },
+            sha256: "0".repeat(64),
+            from_library: false,
+        }))
+    }
+
+    /// A slot holding `index`, tried `ago` before now (or never), idle.
+    fn slot(index: IndexState, ago: Option<Duration>) -> RetractionSlot {
+        let s = RetractionSlot::default();
+        *lock(&s.index) = index;
+        *lock(&s.last_try) = ago.map(|a| Instant::now() - a);
+        s
+    }
+
+    /// A day past the retry wait.
+    const DAY: Duration = Duration::from_secs(25 * 60 * 60);
+
+    /// A refresh is wanted while nothing is built, when an email was set
+    /// since, and after a day's wait once unusable or stale; never while one
+    /// runs, nor for a fresh copy.
+    #[test]
+    fn wants_refresh_follows_the_slot() {
+        let today = "2026-12-08";
+        assert!(wants_refresh(&slot(IndexState::Waiting, None), true, today));
+        let running = slot(IndexState::Waiting, None);
+        running.running.store(true, Ordering::SeqCst);
+        assert!(!wants_refresh(&running, true, today));
+        assert!(!wants_refresh(
+            &slot(IndexState::NoEmail, None),
+            false,
+            today
+        ));
+        assert!(wants_refresh(
+            &slot(IndexState::NoEmail, Some(Duration::ZERO)),
+            true,
+            today
+        ));
+        let unusable = || IndexState::Unusable("x".into());
+        assert!(!wants_refresh(
+            &slot(unusable(), Some(Duration::ZERO)),
+            true,
+            today
+        ));
+        assert!(wants_refresh(&slot(unusable(), Some(DAY)), true, today));
+        assert!(!wants_refresh(
+            &slot(ready("2026-12-01"), None),
+            true,
+            today
+        ));
+        assert!(!wants_refresh(
+            &slot(ready("2026-10-01"), Some(Duration::ZERO)),
+            true,
+            today
+        ));
+        assert!(wants_refresh(
+            &slot(ready("2026-10-01"), Some(DAY)),
+            true,
+            today
+        ));
+        assert!(wants_refresh(&slot(ready("2026-10-01"), None), true, today));
+    }
+
+    /// A client that must never be asked.
+    struct Never;
+
+    impl HttpClient for Never {
+        fn get(&self, url: &str) -> Result<HttpResponse, FetchError> {
+            panic!("no request was expected, got GET {url}");
+        }
+    }
+
+    /// With no contact email and no copy, a refresh asks nothing and leaves
+    /// the index waiting for an email, with nothing for the status line; it
+    /// tells the webview, and frees the slot.
+    #[test]
+    fn a_refresh_without_email_waits_for_one() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let told = std::sync::atomic::AtomicUsize::new(0);
+        refresh_with(&s, &Never, &|| {
+            told.fetch_add(1, Ordering::SeqCst);
+        });
+        assert!(matches!(*lock(&s.retraction.index), IndexState::NoEmail));
+        assert_eq!(
+            *lock(&s.retraction.status),
+            RetractionWatchStatus::default()
+        );
+        assert!(told.load(Ordering::SeqCst) >= 1);
+        assert!(lock(&s.retraction.last_try).is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Checking a paper needs a contact email.
+    #[test]
+    fn a_check_without_email_is_refused() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p =
+            studyanalyzer_core::store::create_paper(&mut db, &Default::default(), None).unwrap();
+        let e = check_with(&s, p.as_str()).unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

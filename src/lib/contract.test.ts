@@ -103,6 +103,7 @@ import {
   type OverviewView,
   type RetractionEvidence,
   type RetractionView,
+  type RetractionWatchStatus,
   type PicoExtractionView,
   type PicoPartView,
   type PicoRunSummary,
@@ -256,6 +257,7 @@ const keysMatch: [
   SameKeys<(typeof fixture.overview_view.radars)[number]["shapes"][number], OverviewShape>,
   SameKeys<NonNullable<(typeof fixture.overview_view.radars)[number]["outcome"]>, RadarOutcome>,
   SameKeys<typeof fixture.overview_view.retraction, RetractionView>,
+  SameKeys<typeof fixture.retraction_watch_status, RetractionWatchStatus>,
   SameKeys<NonNullable<typeof fixture.overview_view.retraction.state.deciding>, RetractionEvidence>,
   SameKeys<typeof fixture.library_status, LibraryStatus>,
   SameKeys<typeof fixture.library_status.counts, PlaceCounts>,
@@ -281,7 +283,7 @@ const keysMatch: [
   true, true,
   true, true, true,
   true, true, true, true, true,
-  true, true,
+  true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -631,6 +633,7 @@ describe("the Rust↔TS contract", () => {
     expect(api.FILES_DROPPED_EVENT).toBe(fixture.files_dropped_event);
     expect(api.HANDOFF_EVENT).toBe(fixture.handoff_event);
     expect(api.LIBRARY_SETTLED_EVENT).toBe(fixture.library_settled_event);
+    expect(api.RETRACTION_WATCH_EVENT).toBe(fixture.retraction_watch_event);
   });
 
   test("a waiting source's kind is one the frontend knows; an empty status is nulls, not missing", () => {
@@ -684,6 +687,8 @@ describe("the Rust↔TS contract", () => {
       api.attachFile("p1", 1),
       api.attachPaste("p1", "t"),
       api.reopenPaper("p1"),
+      api.checkRetraction("p1"),
+      api.retractionWatchStatus(),
       api.recentPapers(),
       api.paperView("p1"),
       api.originalPdf("p1"),

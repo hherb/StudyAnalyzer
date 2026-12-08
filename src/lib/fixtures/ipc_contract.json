@@ -4015,6 +4015,9 @@
     },
     "cancel_download": {},
     "cancel_lookup": {},
+    "check_retraction": {
+      "paperId": "string"
+    },
     "choose_library": {
       "bring": "boolean"
     },
@@ -4135,6 +4138,7 @@
     "reopen_paper": {
       "paperId": "string"
     },
+    "retraction_watch_status": {},
     "reveal_appraisal": {
       "appraisalId": "number"
     },
@@ -10607,6 +10611,13 @@
       }
     }
   ],
+  "retraction_watch_event": "retraction-watch",
+  "retraction_watch_status": {
+    "error": "the download failed",
+    "problems": [
+      "a copy is not used"
+    ]
+  },
   "returns": {
     "add_reviewer": "ReviewersView",
     "appraisal": "AppraisalView",
@@ -10615,6 +10626,7 @@
     "attach_paste": "OpenOutcome",
     "cancel_download": "boolean",
     "cancel_lookup": "boolean",
+    "check_retraction": "void",
     "choose_library": "Changed | null",
     "choose_reviewer": "ReviewersView",
     "clear_context_tokens": "void",
@@ -10661,6 +10673,7 @@
     "remove_library_file": "void",
     "remove_library_paper": "void",
     "reopen_paper": "OpenOutcome",
+    "retraction_watch_status": "RetractionWatchStatus",
     "reveal_appraisal": "AppraisalView",
     "reviewers": "ReviewersView",
     "run_appraisal": "AppraisalView",

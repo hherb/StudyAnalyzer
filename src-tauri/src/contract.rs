@@ -65,6 +65,7 @@ use crate::commands::{DownloadProgress, EmbedderStatus};
 use crate::error::{CommandError, ErrorKind};
 use crate::grants::GrantedFile;
 use crate::handoff::{FILES_DROPPED_EVENT, HANDOFF_EVENT};
+use crate::retraction_commands::{RetractionWatchStatus, RETRACTION_WATCH_EVENT};
 use crate::reviewer_commands::ExportOutcome;
 use crate::{LibrarySettled, LIBRARY_SETTLED_EVENT};
 
@@ -191,6 +192,8 @@ fn commands() -> Value {
         "run_evidence": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
         "stop_evidence": {},
         "overview": {"paperId": "string", "reveal": "boolean"},
+        "check_retraction": {"paperId": "string"},
+        "retraction_watch_status": {},
         "reviewers": {},
         "add_reviewer": {"name": "string", "expertise": "string", "choose": "boolean"},
         "choose_reviewer": {"reviewerId": "number"},
@@ -230,7 +233,8 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 30] = [
+const RETURN_TYPES: [(&str, &str); 31] = [
+    ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
     ("PaperView", "PaperView"),
@@ -293,6 +297,7 @@ fn returns() -> Value {
         include_str!("commands.rs"),
         include_str!("evidence_commands.rs"),
         include_str!("overview_commands.rs"),
+        include_str!("retraction_commands.rs"),
         include_str!("reviewer_commands.rs"),
         include_str!("appraisal_commands.rs")
     );
@@ -1298,6 +1303,11 @@ fn contract() -> Value {
         "files_dropped_event": FILES_DROPPED_EVENT,
         "handoff_event": HANDOFF_EVENT,
         "library_settled_event": LIBRARY_SETTLED_EVENT,
+        "retraction_watch_event": RETRACTION_WATCH_EVENT,
+        "retraction_watch_status": RetractionWatchStatus {
+            error: Some("the download failed".into()),
+            problems: vec!["a copy is not used".into()],
+        },
         "library_settled": LibrarySettled { moved: 2, left: 1, error: None },
         "library_status": library_status(),
         "library_status_empty": LibraryStatus {

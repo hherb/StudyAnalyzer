@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView, RetractionView } from "./api";
+import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView, RetractionEvidence, RetractionView, Unanswered } from "./api";
 import fixture from "./fixtures/ipc_contract.json";
 import {
   MODEL_PALETTE,
@@ -13,6 +13,10 @@ import {
   nothingToShow,
   openFromOverview,
   opensMachineSide,
+  opensTab,
+  retractionLine,
+  retractionStatusLine,
+  shouldCheck,
   point,
   radarTitle,
   runToOpen,
@@ -390,5 +394,80 @@ describe("openFromOverview", () => {
     const none = targets({ shown: seen });
     await openFromOverview("evidence", null, none.t);
     expect(none.calls).toEqual(["evidence"]);
+  });
+});
+
+describe("the retraction axis", () => {
+  const judged = (
+    status: "retracted" | "concern" | "clear" | "unchecked",
+    deciding: RetractionEvidence | null,
+    unanswered: Unanswered[],
+  ): RetractionView => ({
+    value: gap,
+    state: { kind: "judged", status, deciding, unanswered },
+    data_as_of: "2026-12-08",
+    check_due: false,
+  });
+
+  test("waiting and no email are said, with no verdict", () => {
+    expect(retractionLine(WAITING)).toBe("Waiting for the Retraction Watch database to download…");
+    expect(retractionLine({ ...WAITING, state: { kind: "no_email" } })).toBe(
+      "Set a contact email in Settings to check retractions",
+    );
+  });
+
+  test("a verdict names what decided it and the data's date", () => {
+    const line = retractionLine(
+      judged(
+        "retracted",
+        {
+          source: "retraction_watch_export",
+          kind: "retraction",
+          date: "2021-03-04",
+          notice_doi: "10.9/n0",
+          record_id: "1",
+          raw_kind: "Retraction",
+        },
+        [],
+      ),
+    );
+    expect(line).toContain("Retracted");
+    expect(line).toContain("Retraction Watch");
+    expect(line).toContain("2021-03-04");
+    expect(line).toContain("Retraction Watch data as of 2026-12-08");
+  });
+
+  test("an unchecked paper names each lookup that did not answer", () => {
+    const line = retractionLine(
+      judged("unchecked", null, [{ kind: "no_doi" }, { kind: "crossref_unreachable", why: "timed out" }]),
+    );
+    expect(line).toContain("Not checked");
+    expect(line).toContain("no DOI");
+    expect(line).toContain("Crossref could not be reached: timed out");
+  });
+
+  test("its axis and values have words, and it opens no tab", () => {
+    const axis = { key: "retraction", scale: { kind: "categories" as const, categories: ["retracted", "concern", "clear"] } };
+    expect(axisLabel("retraction")).toBe("Retraction");
+    expect(valueLabel(axis, cat("retracted"))).toBe("Retracted");
+    expect(valueLabel(axis, cat("concern"))).toBe("Expression of concern");
+    expect(valueLabel(axis, cat("clear"))).toBe("Clear");
+    expect(opensTab("retraction")).toBe(false);
+    expect(opensTab("D1")).toBe(true);
+  });
+
+  test("the status line says a failed download and its problems, else nothing", () => {
+    expect(retractionStatusLine({ error: "x", problems: [] })).toBe("The Retraction Watch database: x");
+    expect(retractionStatusLine({ error: "x", problems: ["p"] })).toBe("The Retraction Watch database: x; p");
+    expect(retractionStatusLine({ error: null, problems: ["p"] })).toBe("The Retraction Watch database: p");
+    expect(retractionStatusLine({ error: null, problems: [] })).toBeNull();
+  });
+
+  test("checks_once_per_mount: a due check is asked once, never again on the reload after it", () => {
+    const due = { ...WAITING, check_due: true };
+    const view = { ...fixture.overview_view, radars: [], retraction: due } as unknown as OverviewView;
+    expect(shouldCheck(view, false)).toBe(true);
+    expect(shouldCheck(view, true)).toBe(false);
+    expect(shouldCheck({ ...view, retraction: WAITING }, false)).toBe(false);
   });
 });

@@ -8,7 +8,10 @@
    * runs nothing and cites nothing, so it has no *Paper* side. It loads on
    * mount (the tab remounts on every switch, so it is always fresh); *Show the
    * machine's verdicts* loads it again with the hidden runs shown, which Rust
-   * records.
+   * records. Above the radars, the paper's retraction status in words (design
+   * 2026-12-08, §5.5), also the last axis of every radar; when a check is due
+   * it asks for it once per mount (*Checking Crossref…*), then loads again, and
+   * it loads again whenever the Retraction Watch database changes.
    * `paperId`: the paper.
    * `onopen(tab, runId)`: an axis or a table row was clicked; opens the radar's
    *   tab, on `runId` when one model's run is the radar's only run shape.
@@ -23,8 +26,11 @@
     modelColours,
     noteLine,
     nothingToShow,
+    opensTab,
     radarTitle,
+    retractionLine,
     runToOpen,
+    shouldCheck,
     valueLabel,
     withheldLine,
   } from "../lib/overview";
@@ -46,6 +52,12 @@
   let working = $state(false);
   /** Whether the last load failed (already reported), so the tab offers to try again. */
   let failed = $state(false);
+  /** Whether the paper's retraction check was asked since the tab mounted, so a failing one is not asked again at once. */
+  let checked = false;
+  /** Whether the paper's retraction check runs now. */
+  let checking = $state(false);
+  /** The last `reveal` asked for, so a reload after a check or a database change keeps it. */
+  let revealed = false;
 
   /** The reference's name in the legend and the table. */
   const REFERENCE_NAME = "Your appraisal";
@@ -65,6 +77,7 @@
 
   /** Loads the view; `reveal` first shows a blind reviewer the machine's verdicts. A failure is logged and reported. */
   async function load(reveal: boolean) {
+    revealed = revealed || reveal;
     working = true;
     failed = false;
     try {
@@ -80,6 +93,23 @@
     } finally {
       working = false;
     }
+    if (view && shouldCheck(view, checked)) await check();
+  }
+
+  /** Asks Crossref and the record sources what is due about the paper's retraction status, then loads again; a failure is logged and reported. */
+  async function check() {
+    checked = true;
+    checking = true;
+    try {
+      await api.checkRetraction(paperId);
+    } catch (e) {
+      const err = api.toCommandError(e);
+      api.logFailure("retraction check", err);
+      onerror(err);
+    } finally {
+      checking = false;
+    }
+    await load(revealed);
   }
 
   /** Opens the tab holding `radar`'s runs, on its only run when it has one. */
@@ -102,6 +132,10 @@
 
   onMount(() => {
     load(false);
+    const stop = api.onRetractionWatch(() => load(revealed));
+    return () => {
+      stop.then((f) => f()).catch((e) => api.logFailure("retraction-watch listener", api.toCommandError(e)));
+    };
   });
 </script>
 
@@ -126,6 +160,10 @@
     {#if withheld}
       <p class="notice">{withheld}</p>
     {/if}
+    <p class="retraction" role="status">
+      <strong>Retraction:</strong>
+      {checking ? "Checking Crossref…" : retractionLine(view.retraction)}
+    </p>
     {#if view.hidden.length > 0}
       <div class="notice">
         <ul class="legend">
@@ -155,7 +193,7 @@
         </ul>
         <div class="figure">
           <div class="drawing">
-            <Radar {radar} {colourOf} onaxis={() => open(radar)} />
+            <Radar {radar} {colourOf} onaxis={(key) => opensTab(key) && open(radar)} />
           </div>
           <div class="values">
             <table>
@@ -171,7 +209,11 @@
                 {#each radar.axes as axis, i (axis.key)}
                   <tr>
                     <th scope="row">
-                      <button type="button" class="row" onclick={() => open(radar)}>{axisLabel(axis.key)}</button>
+                      {#if opensTab(axis.key)}
+                        <button type="button" class="row" onclick={() => open(radar)}>{axisLabel(axis.key)}</button>
+                      {:else}
+                        {axisLabel(axis.key)}
+                      {/if}
                     </th>
                     {#each shapes as s, k (k)}
                       <td>{valueLabel(axis, s.values[i])}</td>
@@ -209,6 +251,9 @@
     padding: 0.5rem 0.75rem;
     background: var(--warn-bg);
     border-radius: 4px;
+  }
+  .retraction {
+    margin: 0 0 1rem;
   }
   .radar-block {
     margin-bottom: 2rem;

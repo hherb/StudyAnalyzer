@@ -11,12 +11,14 @@
    * keyboard. The SVG scales to its pane's width.
    * `radar`: the radar to draw.
    * `colourOf(model)`: a model's colour (`modelColours`, unique within the view).
-   * `onaxis(key)`: an axis label was clicked.
+   * `onaxis(key)`: an axis label was clicked. The paper-level retraction axis
+   *   opens nothing (`opensTab`), so its label is plain text.
    */
   import type { AxisSpec, AxisValue, OverviewRadar } from "../lib/api";
   import {
     SHARE_RINGS,
     axisLabel,
+    opensTab,
     point,
     positionOf,
     radarTitle,
@@ -129,14 +131,20 @@
   </svg>
   {#each radar.axes as a, i (a.key)}
     {@const place = labelPlace(i)}
-    <button
-      type="button"
-      class="axis"
-      style:left="{place.left}%"
-      style:top="{place.top}%"
-      style:transform={place.shift}
-      onclick={() => onaxis(a.key)}>{axisLabel(a.key)}</button
-    >
+    {#if opensTab(a.key)}
+      <button
+        type="button"
+        class="axis"
+        style:left="{place.left}%"
+        style:top="{place.top}%"
+        style:transform={place.shift}
+        onclick={() => onaxis(a.key)}>{axisLabel(a.key)}</button
+      >
+    {:else}
+      <span class="axis" style:left="{place.left}%" style:top="{place.top}%" style:transform={place.shift}
+        >{axisLabel(a.key)}</span
+      >
+    {/if}
   {/each}
 </div>
 

@@ -23,6 +23,7 @@ use studyanalyzer_core::store::open_store;
 
 use crate::error::CommandError;
 use crate::grants::FileGrants;
+use crate::retraction_commands::RetractionSlot;
 
 /// Sub-directory of the cache holding bmlib's full-text cache.
 pub const FULLTEXT_CACHE_SUBDIR: &str = "fulltext";
@@ -91,6 +92,9 @@ pub struct AppState {
     /// is reachable; forgotten once the setting changes (#130, #134), and
     /// replaced by each focus's try while the launch could not reach it.
     pub library_launch_note: Mutex<Option<String>>,
+    /// The Retraction Watch index this launch and its refresh (design
+    /// 2026-12-08, §5.1).
+    pub retraction: RetractionSlot,
 }
 
 /// This installation's label in the shared library's records: the app and
@@ -351,6 +355,7 @@ impl AppState {
             library_op: Mutex::new(()),
             library_access: Mutex::new(None),
             library_launch_note: Mutex::new(None),
+            retraction: RetractionSlot::default(),
         }
     }
 

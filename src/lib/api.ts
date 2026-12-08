@@ -887,6 +887,13 @@ export interface OverviewView {
   /** The paper's retraction status, the last axis of every radar, shown even with no radar. */
   retraction: RetractionView;
 }
+/** What the last refresh of the Retraction Watch database could not do (the status line). */
+export interface RetractionWatchStatus {
+  /** Why the download failed or was refused, or the earlier failure it waits on. */
+  error: string | null;
+  /** Lesser things: a copy skipped, a removal that failed, notice kinds not known. */
+  problems: string[];
+}
 /** Where a retraction notice came from (bmlib's `RetractionSource`). */
 export type RetractionSource =
   | "retraction_watch_export"
@@ -1487,6 +1494,14 @@ export const runEvidence = (paperId: string, continueRun: number | null, onEvent
 export const stopEvidence = () => invoke<boolean>("stop_evidence");
 /** What the Overview tab opens with; `reveal` shows a blind reviewer the machine's verdict first. Every run drawn with a RoB 2 result is recorded as shown. */
 export const overview = (paperId: string, reveal: boolean) => invoke<OverviewView>("overview", { paperId, reveal });
+/** Asks Crossref and the record sources what is due about the paper's retraction status, and stores it. */
+export const checkRetraction = (paperId: string) => invoke<void>("check_retraction", { paperId });
+/** What the last refresh of the Retraction Watch database could not do, for the status line. */
+export const retractionWatchStatus = () => invoke<RetractionWatchStatus>("retraction_watch_status");
+/** Emitted, with no payload, whenever the Retraction Watch index or its status changes: reread both. */
+export const RETRACTION_WATCH_EVENT = "retraction-watch";
+/** Calls `cb` on every `RETRACTION_WATCH_EVENT`; resolves to the function that stops listening. */
+export const onRetractionWatch = (cb: () => void): Promise<() => void> => listen(RETRACTION_WATCH_EVENT, () => cb());
 /** The reviewers of this install, who is current, and whether to ask who is appraising. */
 export const reviewers = () => invoke<ReviewersView>("reviewers");
 /** Adds a reviewer; `choose` makes them the one appraising (the first ever always is). Refused while an evidence run goes if that would change who is. */
