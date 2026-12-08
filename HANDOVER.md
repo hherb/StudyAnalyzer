@@ -65,7 +65,8 @@ PRISMA, the hand-off, the paper library) are in
 ## Next
 
 1. **The Overview, step 3: transparency**, first the port to bmlib on
-   `condense_text` (Rust and Python on par), then a tab and its axis.
+   `condense_text` (Rust and Python on par), then a tab and its axis. Step
+   2's minor follow-ups are **#189**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
