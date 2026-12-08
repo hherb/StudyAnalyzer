@@ -51,6 +51,7 @@ import {
   damagedNote,
 } from "./appraisal";
 import { AppraisalTab } from "./appraisalTab.svelte";
+import { RunClock } from "./runStatus.svelte";
 import EvidenceTab from "../components/EvidenceTab.svelte";
 import { ANSWER_LABELS, JUDGEMENT_LABELS, citeKeys } from "./evidence";
 import AppraisalDomain from "../components/AppraisalDomain.svelte";
@@ -104,7 +105,7 @@ function pane(view: AppraisalView, over: Record<string, unknown> = {}): string {
       view,
       running: false,
       stopping: false,
-      progress: null,
+      clock: new RunClock(),
       idle: true,
       notice: null,
       current: null,
@@ -400,6 +401,18 @@ describe("noMachineVerdictBeforeReveal", () => {
   test("the pane on an unrevealed appraisal shows no judgement of the machine's", () => {
     const area = machineArea(pane(answering));
     expect(area).toContain(machineLine(answering.machine));
+    for (const l of labels) expect(area).not.toContain(l);
+  });
+
+  test("while the paired run goes, its bar shows counts and times only, no step's label", () => {
+    const clock = new RunClock();
+    clock.begin(Date.now());
+    clock.see({ done: 4, total: 13 });
+    const area = machineArea(pane(answering, { running: true, clock }));
+    expect(area).toContain("4 of 13 steps");
+    expect(area).toContain("Started ");
+    expect(area).not.toContain("Outcome 1");
+    expect(area).not.toContain("The trial");
     for (const l of labels) expect(area).not.toContain(l);
   });
 
@@ -864,6 +877,7 @@ describe("fix wave", () => {
         running: false,
         stopping: false,
         progress: null,
+        clock: new RunClock(),
         blocked: null,
         needsModel: false,
         chosenModel: null,

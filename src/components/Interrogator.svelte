@@ -650,6 +650,7 @@
           running={pico.running}
           stopping={pico.stopping}
           progress={pico.progress}
+          clock={pico.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           notice={pico.notice}
@@ -687,6 +688,7 @@
           running={prisma.running}
           stopping={prisma.stopping}
           progress={prisma.progress}
+          clock={prisma.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           {chosenModel}
@@ -742,6 +744,7 @@
           running={evidence.running}
           stopping={evidence.stopping}
           progress={evidence.progress}
+          clock={evidence.clock}
           blocked={askBlockedNote(view.full_text)}
           needsModel={!modelChosen}
           {chosenModel}
