@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-09 (this session: the transparency design and
-bmlib PR #863, on bmlib `057cd3dd`. Earlier sessions are in git history)._
+_Last updated: 2026-12-09 (this session: the re-pin to bmlib PR #863 and
+the Transparency tab, plan 2. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,13 +19,15 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `057cd3dd`, bmlib
-  PR #852's merge (2026-12-08, with #848): the Retraction Watch export's
-  `retraction-watch/` folder in the library (`ExportStore`). What each pin
-  brought: `git log -p Cargo.toml` and this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7dbc50da`, bmlib
+  PR #863's merge (2026-12-09): the transparency agent, and `jats-2`, so
+  stored JATS texts re-derive on their next open unless something points
+  into them. What each pin brought: `git log -p Cargo.toml` and this
+  file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
-  or a PICO or PRISMA citation points into it (`open::has_dependents`).
+  or a PICO, PRISMA or transparency citation points into it
+  (`open::has_dependents`).
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`): phase 2, 2a–2d (PRs #10, #51, #59, #62, #75, #77);
   phase 3, the shared paper library (PRs #116 to #146, lite's steps 3 and
@@ -37,19 +39,16 @@ built*.
   and never committed); the Overview's radars (PRs #185, #188, migration
   20) and retraction axis (PR #190, migration 21; lite's reading of the
   shared copy is lite issue #854); run progress bars (PR #191). Their hand
-  checks are owed (below). Tests at head: core 909 passed and 1 ignored,
-  src-tauri 121, vitest 368.
+  checks are owed (below).
+- **On this branch**: the Transparency tab (plan 2, migration 22). Tests at
+  head: core 934 passed and 1 ignored, src-tauri 126, vitest 382.
 
 ## Next
 
 1. **The Overview, step 3: transparency** (design
-   `2026-12-09-transparency-design.md`, approved 2026-12-09). Step 1, the
-   bmlib agent (plan `2026-12-09-transparency-1-bmlib-agent.md`), is built
-   as bmlib **PR #863**: review and merge it, then re-pin here. The re-pin
-   brings `jats-2`, so stored JATS texts re-derive on their next open
-   unless something points into them (`open::has_dependents`). Then plan
-   Transparency 2 (the tab), then the disclosure-completeness axis; the
-   names to build on are in plan 1's *Changed while building*. Step 2's
+   `2026-12-09-transparency-design.md`). The agent (bmlib #863) and the tab
+   (plan 2) are built; next plan Transparency 3, the disclosure axis on
+   the Overview, from `transparency_view`. Step 2's
    minor follow-ups are **#189**. The run progress bars' follow-up (a
    failed or overrunning step leaves the bar and estimate silent) is
    **#192**.
@@ -77,6 +76,12 @@ built*.
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Hand check of the Transparency tab** (`pnpm tauri dev`): [ ] first open
+  runs once, five chips with `[n]` buttons highlighting the paper; [ ] a
+  long paper condenses, then re-checks each *not reported*; [ ] facts under
+  their statements, the ties line, an ID the model missed; [ ] Stop, then
+  *Continue*; the Overview shows the bar.
 
 - **Hand check of the run progress bars**, with `pnpm tauri dev`:
   - [ ] an Evidence run: *Step 1*, *Step 2* with a moving bar, then *n of

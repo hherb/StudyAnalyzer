@@ -146,10 +146,9 @@ migration once profiling shows a slow tab.
 The Overview tab (`2026-12-07-overview-radar-design.md`, §7): step 1 (the
 radars for the Evidence weight and PRISMA runs, the overlay, matching and the
 blinding setting) is merged (PR #185; its follow-ups #186 and #187 in PR
-#188) and step 2 (retraction status) is merged (PR #190); step 3, transparency,
-is designed (`2026-12-09-transparency-design.md`, approved 2026-12-09):
-its model-driven bmlib agent (Rust and Python on par) is built as bmlib PR
-#863, then a tab and its disclosure-completeness axis.
+#188) and step 2 (retraction status) is merged (PR #190); step 3, transparency
+(`2026-12-09-transparency-design.md`): the bmlib agent (PR #863) and the tab
+(plan 2) are built; its disclosure-completeness axis on the Overview is next.
 
 Further analysis tabs (transparency: the Overview's step 3 above), each its
 own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared

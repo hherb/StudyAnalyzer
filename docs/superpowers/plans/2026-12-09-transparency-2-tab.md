@@ -160,6 +160,28 @@ Tauri gets `transparency_commands.rs`, which uses the shared `stop_slot`, `event
 
 ### Task 7: Docs
 
-- [ ] DECISIONS gets a *Transparency (plan 2)* section with this plan's calls.
-- [ ] HANDOVER: state, next (step 3: the axis), and a hand check of the tab.
-- [ ] ROADMAP. This plan's *Changed while building*.
+- [x] DECISIONS gets a *Transparency (plan 2)* section with this plan's calls.
+- [x] HANDOVER: state, next (step 3: the axis), and a hand check of the tab.
+- [x] ROADMAP. This plan's *Changed while building*.
+
+## Changed while building
+
+- **Views reuse what exists.** A statement's and a fact's quotes are the
+  Evidence tab's `QuotesView` (citations as `PrismaCitationView`), shown
+  by `EvidenceQuotes.svelte`; failed steps are PRISMA's `FailedPartView`.
+  No new `CitationView` or `FailedStepView`. TS's `TransparencyRunSummary`
+  is an alias of `PrismaRunSummary`.
+- **A citation in focus is the Evidence tab's `{key, index}`**
+  (`TransparencyCite = EvidenceCite`), keyed by `citeKeys` (`s.‹statement›`,
+  `f‹i›`, `c‹i›`, `r‹i›`, `found`), not `{statement, fact, index}`: the
+  marks reuse `marksOf`. The IDs found in the text are a group of their
+  own, worded as the ID.
+- **Judgement words are PRISMA's** (`judgementLabel`, `prisma-chip`): the
+  vocabulary is the same. `transparency.ts` has its own `runCaption` (PICO's
+  reads the PICO run's fields).
+- **`statementNote`** names unbacked, re-checked and condensed only; lost
+  quotes show with the quotes (`EvidenceQuotes`).
+- **`proposal_kind`** maps a `ProposalError` this version does not know
+  (bmlib's enum is `non_exhaustive`) to `"other"`.
+- **Task 1**: the re-pin's two new `Problem` variants hold no record
+  (`library_clear::unread_records`).

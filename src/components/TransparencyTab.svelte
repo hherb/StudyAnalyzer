@@ -3,9 +3,10 @@
    * The Transparency tab's side beside the paper. At the top, the earlier runs
    * and a run going with *Stop*. Then the run shown: each of the five
    * statements with its judgement chip, explanation, data level (for data
-   * availability), how it was judged (`statementNote`) and its quotes; the
-   * funders (industry marked), declared conflicts, registry IDs, IDs the
-   * patterns refused and IDs found in the text; the industry-ties line; the
+   * availability), how it was judged (`statementNote`) and its quotes, with its
+   * facts beneath it: the funders (industry marked), declared conflicts, and
+   * registry IDs with those the patterns refused and those found in the text.
+   * Then the industry-ties line, the
    * steps that failed; *Continue* for an incomplete run and *Re-run*; the
    * caption. Without a run it says why none can start. Its run state lives in
    * the tab host, since this remounts on every tab switch.
@@ -167,63 +168,55 @@
             {current}
             {oncite}
           />
+          {#if s.statement === "funding" && run.funders.length}
+            <h4>Funders</h4>
+            {#each run.funders as f, i (i)}
+              <div class="fact">
+                <p>
+                  {f.name}{#if f.industry}<span class="tag">industry</span>{/if}
+                  {#if f.unbacked}<span class="note"> (not found in the paper, so no tie)</span>{/if}
+                </p>
+                <EvidenceQuotes citations={f.quotes.citations} lost={f.quotes} citeKey={citeKeys.funder(i)} {current} {oncite} />
+              </div>
+            {/each}
+          {:else if s.statement === "conflicts_of_interest" && run.conflicts.length}
+            <h4>Declared conflicts</h4>
+            {#each run.conflicts as c, i (i)}
+              <div class="fact">
+                <p>
+                  {c.author ? `${c.author}: ` : ""}{c.declared}
+                  {#if c.unbacked}<span class="note"> (not found in the paper, so no tie)</span>{/if}
+                </p>
+                <EvidenceQuotes citations={c.quotes.citations} lost={c.quotes} citeKey={citeKeys.conflict(i)} {current} {oncite} />
+              </div>
+            {/each}
+          {:else if s.statement === "registration" && (run.registry_ids.length || run.refused_ids.length || run.found_ids.length)}
+            <h4>Registry IDs</h4>
+            {#each run.registry_ids as r, i (i)}
+              <div class="fact">
+                <p>
+                  {r.id}
+                  {#if r.unbacked}<span class="note"> (not found in the paper)</span>{/if}
+                </p>
+                <EvidenceQuotes
+                  citations={r.quotes.citations}
+                  lost={r.quotes}
+                  citeKey={citeKeys.registryId(i)}
+                  {current}
+                  {oncite}
+                />
+              </div>
+            {/each}
+            {#if run.refused_ids.length}
+              <p class="note">Not a registry ID any known registry uses: {run.refused_ids.join(", ")}</p>
+            {/if}
+            {#if run.found_ids.length}
+              <p class="note">In the text but not named by the model:</p>
+              <EvidenceQuotes citations={foundCitations(run)} lost={null} citeKey={citeKeys.found} {current} {oncite} />
+            {/if}
+          {/if}
         </section>
       {/each}
-      {#if run.funders.length}
-        <section class="box" aria-label="Funders">
-          <h3>Funders</h3>
-          {#each run.funders as f, i (i)}
-            <div class="fact">
-              <p>
-                {f.name}{#if f.industry}<span class="tag">industry</span>{/if}
-                {#if f.unbacked}<span class="note"> (not found in the paper, so no tie)</span>{/if}
-              </p>
-              <EvidenceQuotes citations={f.quotes.citations} lost={f.quotes} citeKey={citeKeys.funder(i)} {current} {oncite} />
-            </div>
-          {/each}
-        </section>
-      {/if}
-      {#if run.conflicts.length}
-        <section class="box" aria-label="Declared conflicts">
-          <h3>Declared conflicts</h3>
-          {#each run.conflicts as c, i (i)}
-            <div class="fact">
-              <p>
-                {c.author ? `${c.author}: ` : ""}{c.declared}
-                {#if c.unbacked}<span class="note"> (not found in the paper, so no tie)</span>{/if}
-              </p>
-              <EvidenceQuotes citations={c.quotes.citations} lost={c.quotes} citeKey={citeKeys.conflict(i)} {current} {oncite} />
-            </div>
-          {/each}
-        </section>
-      {/if}
-      {#if run.registry_ids.length || run.refused_ids.length || run.found_ids.length}
-        <section class="box" aria-label="Registry IDs">
-          <h3>Registry IDs</h3>
-          {#each run.registry_ids as r, i (i)}
-            <div class="fact">
-              <p>
-                {r.id}
-                {#if r.unbacked}<span class="note"> (not found in the paper)</span>{/if}
-              </p>
-              <EvidenceQuotes
-                citations={r.quotes.citations}
-                lost={r.quotes}
-                citeKey={citeKeys.registryId(i)}
-                {current}
-                {oncite}
-              />
-            </div>
-          {/each}
-          {#if run.refused_ids.length}
-            <p class="note">Not a registry ID any known registry uses: {run.refused_ids.join(", ")}</p>
-          {/if}
-          {#if run.found_ids.length}
-            <p class="note">In the text but not named by the model:</p>
-            <EvidenceQuotes citations={foundCitations(run)} lost={null} citeKey={citeKeys.found} {current} {oncite} />
-          {/if}
-        </section>
-      {/if}
       {#if ties}<p class="count">{ties}</p>{/if}
       {#each run.failed_steps as f}
         <p class="failed">{f.label} failed: {f.error_message}</p>
@@ -313,6 +306,10 @@
     font-size: 0.8rem;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+  }
+  h4 {
+    margin: 0.5rem 0 0.2rem;
+    font-size: 0.8rem;
   }
   .fact + .fact {
     margin-top: 0.4rem;

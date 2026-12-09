@@ -678,6 +678,37 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **The blinded appraisal's bar** shows counts and times only, no note;
   on the Overview it is headed `MACHINE` (`appraisal.ts`).
 
+## Transparency (plan `2026-12-09-transparency-2-tab.md`)
+
+- **A done step stores bmlib's reply whole** (`TransparencyReply::to_json`,
+  migration 22: `transparency_runs` → `transparency_steps`, one
+  `reply_json` per done step). `from_json` reads the judgements back
+  without judging again, so a run is kept as made; a reply a later bmlib
+  cannot read is `Corrupt`, never empty.
+- **The shown answer is chosen at read time**: each statement takes its
+  newest done re-check, else the assess step's answer (the first
+  judgement). Its facts come from the same reply: funders with `funding`,
+  conflicts with `conflicts_of_interest`, registry IDs with
+  `registration`. The run's status is derived (complete when every step
+  is done); there is no status column.
+- **`save_step` adds the re-checks in its own transaction**: a condensed
+  assess reply gets one pending re-check per statement shown
+  `not_reported`, in `Statement::ALL` order.
+- **Continue** resets failed steps and runs the pending ones on the run's
+  own text and model; it refuses a complete run and one on an older
+  `prompt_version` (`EarlierRules`, *Re-run* only). Opening the tab starts
+  no run while an earlier one is incomplete. A reply that arrives as Stop
+  is pressed is kept.
+- **Unbacked facts** (no located quote) are flagged and never counted in
+  `industry_ties`. **IDs found in the text** are bmlib's
+  `registry_ids_found`, skipping the IDs the model named and the reference
+  list (`reference_spans`, sections headed by `REFERENCE_HEADINGS`); empty
+  until `registration` is answered.
+- **The tab is the third `RunTab`** and reuses the Evidence tab's
+  `QuotesView`, `EvidenceQuotes` and `{key, index}` citations (`citeKeys`),
+  and PRISMA's judgement words, chips and `FailedPartView`. Each
+  statement's facts show beneath it.
+
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 
 - **The format** is `docs/handoff-format.md`, pinned by
