@@ -993,7 +993,7 @@ pub async fn paper_view_at<R: Runtime>(
 
 /// Where a run's events go: `channel`, each send that cannot reach the
 /// window logged as a warning naming `what` (`"PICO"`, `"PRISMA"`,
-/// `"evidence weight"`).
+/// `"transparency"`, `"evidence weight"`).
 pub(crate) fn event_sink<E: tauri::ipc::IpcResponse + Send + Sync + 'static>(
     channel: &Channel<E>,
     what: &'static str,
@@ -1006,7 +1006,7 @@ pub(crate) fn event_sink<E: tauri::ipc::IpcResponse + Send + Sync + 'static>(
     })
 }
 
-/// The tab's view after a `what` run (`"PICO"`, `"PRISMA"`,
+/// The tab's view after a `what` run (`"PICO"`, `"PRISMA"`, `"transparency"`,
 /// `"evidence weight"`) was stored: a failure to read it says the run is
 /// stored, or the user would pay for it again.
 pub(crate) fn stored_view<T>(what: &str, view: Result<T, StoreError>) -> Result<T, CommandError> {
@@ -1018,9 +1018,9 @@ pub(crate) fn stored_view<T>(what: &str, view: Result<T, StoreError>) -> Result<
     })
 }
 
-/// Stops the `what` run (`"PICO"`, `"PRISMA"`, `"evidence weight"`) held by
-/// `slot` of the app state, if there is one; a missing app state (a failed
-/// startup) is logged and `internal`.
+/// Stops the `what` run (`"PICO"`, `"PRISMA"`, `"transparency"`,
+/// `"evidence weight"`) held by `slot` of the app state, if there is one; a
+/// missing app state (a failed startup) is logged and `internal`.
 ///
 /// Returns whether a run was stopped: false when none is registered (not yet,
 /// as Tauri may handle this before the async command it is meant for has

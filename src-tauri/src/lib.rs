@@ -15,6 +15,7 @@ mod overview_commands;
 mod retraction_commands;
 mod reviewer_commands;
 mod state;
+mod transparency_commands;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -111,6 +112,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         pico_stop: StopSlot::default(),
         prisma_stop: StopSlot::default(),
         evidence_stop: StopSlot::default(),
+        transparency_stop: StopSlot::default(),
         evidence_appraisal: Mutex::new(None),
         confirmed_reviewer: Mutex::new(None),
         download_stop: StopSlot::default(),
@@ -223,6 +225,10 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         evidence_commands::evidence_run,
         evidence_commands::run_evidence,
         evidence_commands::stop_evidence,
+        transparency_commands::transparency,
+        transparency_commands::transparency_run,
+        transparency_commands::run_transparency,
+        transparency_commands::stop_transparency,
         overview_commands::overview,
         retraction_commands::check_retraction,
         retraction_commands::retraction_watch_status,

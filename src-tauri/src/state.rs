@@ -49,6 +49,9 @@ pub struct AppState {
     /// The running evidence weight assessment, so `stop_evidence` can stop
     /// it; one at a time ([`StopSlot::try_begin`]).
     pub evidence_stop: StopSlot,
+    /// The running transparency assessment, so `stop_transparency` can stop
+    /// it; one at a time ([`StopSlot::try_begin`]).
+    pub transparency_stop: StopSlot,
     /// The appraisal whose paired run holds `evidence_stop`, while one does
     /// (`None` while the slot is free or a phase 2 run holds it): so setting
     /// that appraisal aside is refused, and any other appraisal says its run
@@ -345,6 +348,7 @@ impl AppState {
             pico_stop: StopSlot::default(),
             prisma_stop: StopSlot::default(),
             evidence_stop: StopSlot::default(),
+            transparency_stop: StopSlot::default(),
             evidence_appraisal: Mutex::new(None),
             confirmed_reviewer: Mutex::new(None),
             download_stop: StopSlot::default(),

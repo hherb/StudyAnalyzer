@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { EvidenceEvent, PrismaEvent } from "./api";
+import type { EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
 import { runningNote as prismaNote } from "./prisma";
+import { runningNote as transparencyNote } from "./transparency";
 import {
   RUN_NAMES,
   RunClock,
@@ -16,6 +17,7 @@ import {
   prismaCount,
   remainingMs,
   timeLine,
+  transparencyCount,
 } from "./runStatus.svelte";
 
 /** 14:02 today, local time. */
@@ -123,6 +125,16 @@ describe("the run's clock", () => {
   });
 });
 
+describe("a transparency run's count", () => {
+  test("is the steps before the one begun, of those known; other events carry none", () => {
+    expect(transparencyCount({ kind: "step", index: 2, of: 5, label: "Re-check: Funding" })).toEqual({
+      done: 1,
+      total: 5,
+    });
+    expect(transparencyCount({ kind: "condensed" })).toBeNull();
+  });
+});
+
 describe("the Overview's runs", () => {
   /** A tab's run state: `running`, its latest event and a clock. */
   const going = <E>(running: boolean, progress: E | null = null): Going<E> => ({
@@ -133,21 +145,30 @@ describe("the Overview's runs", () => {
   });
 
   test("none running, none shown", () => {
-    expect(overviewRuns(going(false), going(false), going(false))).toEqual([]);
+    expect(overviewRuns(going(false), going(false), going(false), going(false))).toEqual([]);
   });
 
   test("two at once, each under its own name with its tab's note", () => {
     const step: EvidenceEvent = { kind: "step", label: "Study design", done: 0, total: null };
     const part: PrismaEvent = { kind: "part", index: 3, of: 9, label: "Methods 5–13c" };
-    const runs = overviewRuns(going(true, step), going(false), going(true, part));
+    const runs = overviewRuns(going(true, step), going(false), going(true, part), going(false));
     expect(runs.map((r) => [r.name, r.note])).toEqual([
       [RUN_NAMES.evidence, evidenceNote(step, false)],
       [RUN_NAMES.prisma, prismaNote(part, false)],
     ]);
   });
 
+  test("a transparency run comes last, with its tab's note", () => {
+    const t: TransparencyEvent = { kind: "step", index: 2, of: 4, label: "Re-check: Funding" };
+    const runs = overviewRuns(going(false), going(false), going<PrismaEvent>(true), going(true, t));
+    expect(runs.map((r) => [r.name, r.note])).toEqual([
+      [RUN_NAMES.prisma, prismaNote(null, false)],
+      [RUN_NAMES.transparency, transparencyNote(t, false)],
+    ]);
+  });
+
   test("the blinded appraisal's run is headed MACHINE, with no note", () => {
-    const runs = overviewRuns(going(false), going(true), going(false));
+    const runs = overviewRuns(going(false), going(true), going(false), going(false));
     expect(runs.map((r) => [r.name, r.note])).toEqual([[MACHINE, null]]);
   });
 

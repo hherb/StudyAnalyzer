@@ -342,6 +342,28 @@ const SCHEMA_V21: [&str; 2] = [
   types_json TEXT NOT NULL, looked_up_at TEXT NOT NULL DEFAULT (datetime('now')))",
 ];
 
+/// The DDL of migration 22: transparency runs (design 2026-12-09, §5),
+/// stored step by step so a stopped or failed run keeps what it finished. A
+/// run is on one canonical text and starts with its `assess` step (all five
+/// statements); a condensed reply adds one `recheck` step per statement it
+/// found not reported. A done step holds bmlib's reply whole
+/// (`TransparencyReply::to_json`), its citations' spans pointing into the
+/// run's text. A run is complete when every step is done, so no status is
+/// stored.
+const SCHEMA_V22: [&str; 2] = [
+    "CREATE TABLE transparency_runs (id INTEGER PRIMARY KEY,
+  paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  canonical_id INTEGER NOT NULL REFERENCES canonical_texts(id), model TEXT NOT NULL,
+  prompt_version INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+    "CREATE TABLE transparency_steps (id INTEGER PRIMARY KEY,
+  run_id INTEGER NOT NULL REFERENCES transparency_runs(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('assess', 'recheck')), statement TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'done', 'failed')),
+  reply_json TEXT, error_kind TEXT, error_message TEXT,
+  CHECK ((kind = 'assess') = (statement IS NULL)),
+  CHECK ((status = 'done') = (reply_json IS NOT NULL)))",
+];
+
 /// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
 /// each get a `uuid`, the name they keep in every exported file (design
 /// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
@@ -486,6 +508,9 @@ pub fn migrations() -> Vec<Migration> {
             "retraction checks: Crossref answers and publication types",
             |db| run_all(db, &SCHEMA_V21),
         ),
+        Migration::new(22, "transparency runs and steps", |db| {
+            run_all(db, &SCHEMA_V22)
+        }),
     ]
 }
 
@@ -507,7 +532,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
         );
     }
 }

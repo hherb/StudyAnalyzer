@@ -67,6 +67,16 @@ import {
   type PrismaRunSummary,
   type PrismaRunView,
   type PrismaView,
+  type ConflictView,
+  type FoundIdView,
+  type FunderView,
+  type RegistryIdView,
+  type StatementView,
+  type TransparencyEvent,
+  type TransparencyRunSummary,
+  type TransparencyRunView,
+  type TransparencyView,
+  TRANSPARENCY_STATEMENTS,
   type KeyGapsView,
   type FailedPartView,
   type BlockView,
@@ -196,6 +206,18 @@ const keysMatch: [
   SameKeys<typeof fixture.prisma_condensed, Extract<PrismaEvent, { kind: "condensed" }>>,
   SameKeys<typeof fixture.prisma_rechecking, Extract<PrismaEvent, { kind: "rechecking" }>>,
   SameKeys<typeof fixture.prisma_other, Extract<PrismaEvent, { kind: "other" }>>,
+  SameKeys<typeof fixture.transparency_view, TransparencyView>,
+  SameKeys<typeof fixture.transparency_run_rechecked, TransparencyRunView>,
+  SameKeys<(typeof fixture.transparency_run_rechecked.statements)[number], StatementView>,
+  SameKeys<(typeof fixture.transparency_run_rechecked.funders)[number], FunderView>,
+  SameKeys<(typeof fixture.transparency_run_rechecked.conflicts)[number], ConflictView>,
+  SameKeys<(typeof fixture.transparency_run_rechecked.registry_ids)[number], RegistryIdView>,
+  SameKeys<(typeof fixture.transparency_view.earlier)[number], TransparencyRunSummary>,
+  SameKeys<typeof fixture.transparency_found_id, FoundIdView>,
+  SameKeys<typeof fixture.transparency_step, Extract<TransparencyEvent, { kind: "step" }>>,
+  SameKeys<typeof fixture.transparency_condensing, Extract<TransparencyEvent, { kind: "condensing" }>>,
+  SameKeys<typeof fixture.transparency_condensed, Extract<TransparencyEvent, { kind: "condensed" }>>,
+  SameKeys<typeof fixture.transparency_other, Extract<TransparencyEvent, { kind: "other" }>>,
   SameKeys<typeof fixture.evidence_view, EvidenceView>,
   SameKeys<typeof fixture.reviewers_view, ReviewersView>,
   SameKeys<(typeof fixture.reviewers_view.reviewers)[number], Reviewer>,
@@ -285,6 +307,7 @@ const keysMatch: [
   true, true, true,
   true, true, true, true, true,
   true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -325,6 +348,12 @@ const valuesMatch: [
   Widen<PrismaEvent>,
   Widen<PrismaEvent>,
   Widen<PrismaEvent>,
+  Widen<TransparencyView>,
+  Widen<TransparencyRunView>,
+  Widen<TransparencyEvent>,
+  Widen<TransparencyEvent>,
+  Widen<TransparencyEvent>,
+  Widen<TransparencyEvent>,
   Widen<EvidenceView>,
   Widen<OverviewView>,
   Widen<EvidenceRunView>,
@@ -381,6 +410,12 @@ const valuesMatch: [
   fixture.prisma_condensed,
   fixture.prisma_rechecking,
   fixture.prisma_other,
+  fixture.transparency_view,
+  fixture.transparency_run_rechecked,
+  fixture.transparency_step,
+  fixture.transparency_condensing,
+  fixture.transparency_condensed,
+  fixture.transparency_other,
   fixture.evidence_view,
   fixture.overview_view,
   fixture.evidence_run_assessed,
@@ -435,6 +470,8 @@ const onProgress = () => {};
 const onPicoEvent = () => {};
 /** Does nothing; a handler whose identity the channel test checks. */
 const onPrismaEvent = () => {};
+/** Does nothing; a handler whose identity the channel test checks. */
+const onTransparencyEvent = () => {};
 /** Does nothing; a handler whose identity the channel test checks. */
 const onEvidenceEvent = () => {};
 /** Does nothing; a handler whose identity the channel test checks. */
@@ -542,6 +579,26 @@ describe("the Rust↔TS contract", () => {
     const none = fixture.prisma_run_not_suitable as PrismaRunView;
     expect(none.items).toHaveLength(42);
     expect(none.items.every((i) => i.judgement === null)).toBe(true);
+  });
+
+  test("transparency events carry Rust's tags, statements come in order, and a citation slices to the paper's wording", () => {
+    expect(
+      [
+        fixture.transparency_step,
+        fixture.transparency_condensing,
+        fixture.transparency_condensed,
+        fixture.transparency_other,
+      ].map((e) => e.kind),
+    ).toEqual(["step", "condensing", "condensed", "other"]);
+    const run = fixture.transparency_run_rechecked as TransparencyRunView;
+    expect(run.statements.map((s) => s.statement)).toEqual([...TRANSPARENCY_STATEMENTS]);
+    const [c] = run.statements[0].quotes.citations;
+    expect(sliceSpan(view.text, c.span)).toBe(c.text);
+    expect(c.text).toBe("Body 😀 text.");
+    // `PAPER` holds no registry ID, so the found ID's shape is pinned on its own.
+    expect(run.found_ids).toEqual([]);
+    const found: FoundIdView = fixture.transparency_found_id;
+    expect(sliceSpan("😀ISRCTN12345678", found.span)).toBe(found.id);
   });
 
   test("evidence events, step statuses and run kinds carry Rust's tags, and a citation slices to the paper's wording", () => {
@@ -730,6 +787,10 @@ describe("the Rust↔TS contract", () => {
       api.prismaRun(1),
       api.runPrisma("p1", false, 1, onPrismaEvent),
       api.stopPrisma(),
+      api.transparency("p1"),
+      api.transparencyRun(1),
+      api.runTransparency("p1", 1, onTransparencyEvent),
+      api.stopTransparency(),
       api.evidence("p1"),
       api.evidenceRun(1),
       api.runEvidence("p1", 1, onEvidenceEvent),
@@ -772,6 +833,7 @@ describe("the Rust↔TS contract", () => {
     expect(channels.download_embedder.onmessage).toBe(onProgress);
     expect(channels.run_pico.onmessage).toBe(onPicoEvent);
     expect(channels.run_prisma.onmessage).toBe(onPrismaEvent);
+    expect(channels.run_transparency.onmessage).toBe(onTransparencyEvent);
     expect(channels.run_evidence.onmessage).toBe(onEvidenceEvent);
     expect(channels.run_appraisal.onmessage).toBe(onAppraisalEvent);
   });

@@ -15,6 +15,7 @@ use studyanalyzer_core::passages::PassageError;
 use studyanalyzer_core::pico::PicoRunError;
 use studyanalyzer_core::prisma::PrismaRunError;
 use studyanalyzer_core::store::StoreError;
+use studyanalyzer_core::transparency::TransparencyRunError;
 
 /// HTTP statuses with which a provider refuses the API key: unauthorised, forbidden.
 const REJECTED_KEY_STATUSES: [u16; 2] = [401, 403];
@@ -410,6 +411,50 @@ impl CommandError {
         let message = match kind {
             ErrorKind::Llm => {
                 format!("The model could not assess the evidence weight ({provider}): {e}")
+            }
+            _ => e.to_string(),
+        };
+        Self::new(kind, message)
+    }
+}
+
+impl CommandError {
+    /// A transparency call on `provider`'s model ended short (its finished
+    /// steps are kept): a refused key or model first, as
+    /// [`CommandError::from_evidence`] maps them, then each kind. A call
+    /// bmlib refused before asking (an empty text, a bad similarity) is
+    /// `internal`.
+    pub fn from_transparency(e: TransparencyRunError, provider: &str) -> Self {
+        if let TransparencyRunError::Proposal(ProposalError::RequestFailed {
+            status: Some(status),
+            message,
+            ..
+        }) = &e
+        {
+            if let Some(c) = Self::from_refusal(*status, message, provider) {
+                return c;
+            }
+        }
+        let kind = match &e {
+            TransparencyRunError::NoFullText | TransparencyRunError::NotFullText => {
+                ErrorKind::NotFullText
+            }
+            TransparencyRunError::TooLong { .. } | TransparencyRunError::EarlierRules => {
+                ErrorKind::InvalidInput
+            }
+            TransparencyRunError::Cancelled
+            | TransparencyRunError::Proposal(ProposalError::Stopped) => ErrorKind::Cancelled,
+            TransparencyRunError::Store(_) => ErrorKind::Storage,
+            TransparencyRunError::Internal(_)
+            | TransparencyRunError::Proposal(
+                ProposalError::EmptyInput | ProposalError::InvalidSimilarity,
+            ) => ErrorKind::Internal,
+            // `ProposalError` is non-exhaustive: a later variant is the model's.
+            TransparencyRunError::Proposal(_) => ErrorKind::Llm,
+        };
+        let message = match kind {
+            ErrorKind::Llm => {
+                format!("The model could not assess the paper's transparency ({provider}): {e}")
             }
             _ => e.to_string(),
         };
@@ -860,6 +905,51 @@ mod tests {
             "anthropic",
         );
         assert_eq!((refused.kind, refused.message), (chat.kind, chat.message));
+    }
+
+    /// Each `TransparencyRunError` maps to its kind; the model's failure
+    /// names the provider, and a refused key is `needs_api_key`.
+    #[test]
+    fn each_transparency_error_maps_to_a_kind() {
+        let c = |e: TransparencyRunError| CommandError::from_transparency(e, "anthropic");
+        let k = |e: TransparencyRunError| c(e).kind;
+        assert_eq!(k(TransparencyRunError::NoFullText), ErrorKind::NotFullText);
+        assert_eq!(k(TransparencyRunError::NotFullText), ErrorKind::NotFullText);
+        assert_eq!(
+            k(TransparencyRunError::TooLong { window: None }),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            k(TransparencyRunError::EarlierRules),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(k(TransparencyRunError::Cancelled), ErrorKind::Cancelled);
+        assert_eq!(
+            k(TransparencyRunError::Store(StoreError::Corrupt("x".into()))),
+            ErrorKind::Storage
+        );
+        assert_eq!(
+            k(TransparencyRunError::Internal("x".into())),
+            ErrorKind::Internal
+        );
+        let p = |e: ProposalError| k(TransparencyRunError::Proposal(e));
+        assert_eq!(p(ProposalError::Stopped), ErrorKind::Cancelled);
+        assert_eq!(p(ProposalError::EmptyInput), ErrorKind::Internal);
+        assert_eq!(p(ProposalError::InvalidSimilarity), ErrorKind::Internal);
+        assert_eq!(p(ProposalError::Unreadable("x".into())), ErrorKind::Llm);
+        let failed = c(TransparencyRunError::Proposal(
+            ProposalError::CondensationFailed("no".into()),
+        ));
+        assert_eq!(failed.kind, ErrorKind::Llm);
+        assert!(failed.message.contains("(anthropic)"), "{}", failed.message);
+        let refused = c(TransparencyRunError::Proposal(
+            ProposalError::RequestFailed {
+                message: "HTTP 401".into(),
+                retryable: false,
+                status: Some(401),
+            },
+        ));
+        assert_eq!(refused.kind, ErrorKind::NeedsApiKey);
     }
 
     /// One assertion per `EvidenceRunError` variant; the model's failure

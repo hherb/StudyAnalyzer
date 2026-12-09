@@ -446,6 +446,25 @@ pub const EVIDENCE_TEMPERATURE: f64 = PICO_TEMPERATURE;
 /// gives the paper: PICO's, for the same reason.
 pub const EVIDENCE_MIN_BUDGET_CHARS: usize = PICO_MIN_BUDGET_CHARS;
 
+/// The temperature of a transparency run: PICO's.
+pub const TRANSPARENCY_TEMPERATURE: f64 = PICO_TEMPERATURE;
+
+/// The smallest share of the window, in characters, a transparency run gives
+/// the paper: PICO's, for the same reason.
+pub const TRANSPARENCY_MIN_BUDGET_CHARS: usize = PICO_MIN_BUDGET_CHARS;
+
+/// The headings that open a paper's reference list, lower case: registry IDs
+/// found there are other studies' and never listed as *found in the text*
+/// (transparency design §4.3). A heading matches after trimming, lower-casing
+/// and dropping a leading section number.
+pub const REFERENCE_HEADINGS: [&str; 5] = [
+    "references",
+    "reference list",
+    "bibliography",
+    "literature cited",
+    "works cited",
+];
+
 /// The longest note a reader may keep on one RoB 2 domain of their own
 /// appraisal, in characters. A longer one is refused, never cut.
 pub const APPRAISAL_NOTE_MAX_CHARS: usize = 20_000;

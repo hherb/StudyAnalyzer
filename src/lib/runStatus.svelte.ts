@@ -2,10 +2,11 @@
 // has done of those planned, when it started, and about how long is left. The
 // timing is the frontend's: each tab controller keeps a `RunClock`, and
 // `RunStatus.svelte` draws it with the words made here.
-import type { AppraisalEvent, EvidenceEvent, PrismaEvent } from "./api";
+import type { AppraisalEvent, EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
 import { runningNote as prismaNote } from "./prisma";
+import { runningNote as transparencyNote } from "./transparency";
 
 /** A run's steps done, of `total` planned; a null total is not known yet. */
 export type RunCount = { done: number; total: number | null };
@@ -75,6 +76,11 @@ export function prismaCount(e: PrismaEvent): RunCount | null {
   return e.kind === "part" ? { done: e.index - 1, total: e.of } : null;
 }
 
+/** The count of a transparency run: the steps before the one begun, of those known now (re-checks add some). */
+export function transparencyCount(e: TransparencyEvent): RunCount | null {
+  return e.kind === "step" ? { done: e.index - 1, total: e.of } : null;
+}
+
 /** The count of the blinded appraisal's paired run. */
 export function appraisalCount(e: AppraisalEvent): RunCount {
   return { done: e.done, total: e.total };
@@ -130,7 +136,7 @@ export class RunClock {
 }
 
 /** The names the Overview heads each run's bar with. */
-export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020" };
+export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020", transparency: "Transparency" };
 
 /** What the Overview needs of a tab's run state (a `RunTab`). */
 export type Going<E> = { running: boolean; stopping: boolean; progress: E | null; clock: RunClock };
@@ -142,12 +148,13 @@ export type OverviewRun = { name: string; clock: RunClock; note: string | null }
  * The runs going that feed the Overview, in its order: the evidence weight,
  * the appraisal's paired run (headed `MACHINE`, the words the appraisal's
  * machine line opens with, and with no note, so no step is named before the
- * reveal), then PRISMA.
+ * reveal), then PRISMA, then transparency.
  */
 export function overviewRuns(
   evidence: Going<EvidenceEvent>,
   appraisal: { running: boolean; clock: RunClock },
   prisma: Going<PrismaEvent>,
+  transparency: Going<TransparencyEvent>,
 ): OverviewRun[] {
   const runs: OverviewRun[] = [];
   if (evidence.running)
@@ -159,6 +166,12 @@ export function overviewRuns(
   if (appraisal.running) runs.push({ name: MACHINE, clock: appraisal.clock, note: null });
   if (prisma.running)
     runs.push({ name: RUN_NAMES.prisma, clock: prisma.clock, note: prismaNote(prisma.progress, prisma.stopping) });
+  if (transparency.running)
+    runs.push({
+      name: RUN_NAMES.transparency,
+      clock: transparency.clock,
+      note: transparencyNote(transparency.progress, transparency.stopping),
+    });
   return runs;
 }
 

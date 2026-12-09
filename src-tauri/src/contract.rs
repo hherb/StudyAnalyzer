@@ -56,6 +56,14 @@ use studyanalyzer_core::store::{
     create_paper, open_memory_store, save_canonical, save_source, NewSource, PaperSummary,
     PlaceCounts, SourcePlace, StoredCanonical,
 };
+use studyanalyzer_core::transparency::TransparencyEvent;
+use studyanalyzer_core::transparency_store::{
+    create_run as create_transparency_run, fail_step as fail_transparency_step,
+    pending_steps as pending_transparency_steps, save_step,
+};
+use studyanalyzer_core::transparency_view::{
+    transparency_run_view, transparency_view, FoundIdView, TransparencyRunView, TransparencyView,
+};
 use studyanalyzer_core::view::{
     conversation_view, paper_view, pico_run_view, pico_view, ConversationView, InterrogatorView,
     PicoRunView, PicoView, Utf16Span,
@@ -191,6 +199,10 @@ fn commands() -> Value {
         "evidence_run": {"runId": "number"},
         "run_evidence": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
         "stop_evidence": {},
+        "transparency": {"paperId": "string"},
+        "transparency_run": {"runId": "number"},
+        "run_transparency": {"paperId": "string", "continueRun": "number", "onEvent": "channel"},
+        "stop_transparency": {},
         "overview": {"paperId": "string", "reveal": "boolean"},
         "check_retraction": {"paperId": "string"},
         "retraction_watch_status": {},
@@ -233,7 +245,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 31] = [
+const RETURN_TYPES: [(&str, &str); 33] = [
     ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
@@ -248,6 +260,8 @@ const RETURN_TYPES: [(&str, &str); 31] = [
     ("PicoRunView", "PicoRunView"),
     ("PrismaView", "PrismaView"),
     ("PrismaRunView", "PrismaRunView"),
+    ("TransparencyView", "TransparencyView"),
+    ("TransparencyRunView", "TransparencyRunView"),
     ("EvidenceView", "EvidenceView"),
     ("OverviewView", "OverviewView"),
     ("ReviewersView", "ReviewersView"),
@@ -299,7 +313,8 @@ fn returns() -> Value {
         include_str!("overview_commands.rs"),
         include_str!("retraction_commands.rs"),
         include_str!("reviewer_commands.rs"),
-        include_str!("appraisal_commands.rs")
+        include_str!("appraisal_commands.rs"),
+        include_str!("transparency_commands.rs")
     );
     registered_commands()
         .into_iter()
@@ -672,6 +687,124 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
         prisma_view(&mut db, &p).unwrap(),
         prisma_run_view(&mut db, run).unwrap(),
         prisma_run_view(&mut db, unsuitable).unwrap(),
+    )
+}
+
+/// Transparency on [`PAPER`]: an earlier run whose question failed, then a
+/// run whose question, judged from a digest, found all five statements not
+/// reported (registration's claim unbacked, with an unbacked and a refused
+/// ID) and declared a conflict, cited at `Body 😀 text.`. Its funding
+/// re-check is done and reports funding (cited there too, its industry
+/// funder backed, a non-industry one unbacked); the other four re-checks are
+/// pending. The view (the failed run `earlier`) and the run's own view.
+/// Times are pinned.
+fn transparency() -> (TransparencyView, TransparencyRunView) {
+    use bmlib::quality::prisma2020_models::Judgement;
+    use bmlib::quality::transparency_models::{
+        Conflict, DataLevel, Funder, Quoted, RegistryId, Statement, StatementAssessment,
+        TransparencyReply,
+    };
+    use bmlib::quality::PicoCitation;
+    let mut db = open_memory_store().unwrap();
+    let p = create_paper(&mut db, &Default::default(), Some("Trial 😀")).unwrap();
+    let source = NewSource {
+        kind: SourceKind::PlainText,
+        origin: "paste".into(),
+        file_name: None,
+        bytes: PAPER.as_bytes().to_vec(),
+        decoded: None,
+    };
+    let sid = save_source(&mut db, &p, source, SourcePlace::App).unwrap();
+    let text = canonical_from_markdown(PAPER);
+    let assessment = assess_full_text(&text).unwrap();
+    let cid = save_canonical(&mut db, &p, sid, &text, &assessment).unwrap();
+    let failed = create_transparency_run(&mut db, &p, cid, "m").unwrap();
+    let step = pending_transparency_steps(&mut db, failed).unwrap()[0].id;
+    fail_transparency_step(&mut db, step, "request_failed", "down").unwrap();
+    let run = create_transparency_run(&mut db, &p, cid, "anthropic:claude").unwrap();
+    let start = text.text.find("Body").unwrap();
+    let start = text.text[..start].chars().count();
+    let cited = Quoted {
+        citations: vec![PicoCitation {
+            start,
+            end: start + "Body 😀 text.".chars().count(),
+            text: "body 😀 text.".into(),
+            similarity: 0.9,
+            exact: false,
+        }],
+        ..Default::default()
+    };
+    let lost = Quoted {
+        quotes_not_found: vec!["q".into()],
+        quotes_contradicted: vec![bmlib::quality::PicoContradictedQuote {
+            quote: "q2".into(),
+            contradiction: bmlib::citations::PassageContradiction::Number,
+        }],
+        quotes_dropped: 1,
+        ..Default::default()
+    };
+    let judged = |statement, judgement, quoted: &Quoted| StatementAssessment {
+        statement,
+        model_judgement: judgement,
+        judgement,
+        unbacked: false,
+        explanation: "e".into(),
+        data_level: None,
+        quoted: quoted.clone(),
+    };
+    let mut statements: Vec<_> = Statement::ALL
+        .iter()
+        .map(|s| judged(*s, Judgement::NotReported, &Quoted::default()))
+        .collect();
+    statements[2].data_level = Some(DataLevel::OnRequest);
+    statements[4].model_judgement = Judgement::Reported;
+    statements[4].unbacked = true;
+    statements[4].quoted = lost.clone();
+    let question = TransparencyReply {
+        statements,
+        conflicts: vec![Conflict {
+            author: Some("A. Smith".into()),
+            declared: "fees from Acme".into(),
+            quoted: cited.clone(),
+        }],
+        registry_ids: vec![RegistryId {
+            id: "NCT01234567".into(),
+            quoted: lost,
+        }],
+        refused_ids: vec!["NCT1".into()],
+        condensed_from_chars: Some(9000),
+        ..Default::default()
+    };
+    let step = pending_transparency_steps(&mut db, run).unwrap()[0].id;
+    save_step(&mut db, step, &question).unwrap();
+    let recheck = pending_transparency_steps(&mut db, run).unwrap()[0].id;
+    let funding = TransparencyReply {
+        statements: vec![judged(Statement::Funding, Judgement::Reported, &cited)],
+        funders: vec![
+            Funder {
+                name: "Acme Pharma".into(),
+                industry: true,
+                quoted: cited,
+            },
+            Funder {
+                name: "NIH".into(),
+                industry: false,
+                quoted: Quoted::default(),
+            },
+        ],
+        condensed_from_chars: Some(9000),
+        ..Default::default()
+    };
+    save_step(&mut db, recheck, &funding).unwrap();
+    bmlib::db::execute(
+        &mut db,
+        "UPDATE transparency_runs SET created_at = '2026-12-09 09:00:00'",
+        &[],
+    )
+    .unwrap();
+    (
+        transparency_view(&mut db, &p).unwrap(),
+        transparency_run_view(&mut db, run).unwrap(),
     )
 }
 
@@ -1209,6 +1342,7 @@ fn contract() -> Value {
     let conversation = conversation();
     let (pico_view, pico_run_not_suitable, pico_run_forced, pico_view_empty) = pico();
     let (prisma_view, prisma_run_incomplete, prisma_run_not_suitable) = prisma();
+    let (transparency_view, transparency_run_rechecked) = transparency();
     let (
         (
             evidence_view,
@@ -1274,6 +1408,8 @@ fn contract() -> Value {
         "prisma_view": prisma_view,
         "prisma_run_incomplete": prisma_run_incomplete,
         "prisma_run_not_suitable": prisma_run_not_suitable,
+        "transparency_view": transparency_view,
+        "transparency_run_rechecked": transparency_run_rechecked,
         "evidence_view": evidence_view,
         "evidence_run_assessed": evidence_run_assessed,
         "evidence_run_not_covered": evidence_run_not_covered,
@@ -1394,6 +1530,20 @@ fn contract() -> Value {
         "prisma_condensed": PrismaEvent::Condensed,
         "prisma_rechecking": PrismaEvent::Rechecking { item: "7".into() },
         "prisma_other": PrismaEvent::Other { stage: "s".into(), message: "m".into() },
+        "transparency_step": TransparencyEvent::Step {
+            index: 2,
+            of: 3,
+            label: "Re-check: Funding".into(),
+        },
+        "transparency_condensing": TransparencyEvent::Condensing { batch: 1, batches: 2, level: 0 },
+        "transparency_condensed": TransparencyEvent::Condensed,
+        "transparency_other": TransparencyEvent::Other { stage: "s".into(), message: "m".into() },
+        // [`PAPER`] holds no registry ID, so a found one is pinned on its own:
+        // `ISRCTN12345678` after one astral character (two UTF-16 units).
+        "transparency_found_id": FoundIdView {
+            id: "ISRCTN12345678".into(),
+            span: Utf16Span { start: 2, end: 16 },
+        },
         "evidence_step": EvidenceEvent::Step { label: "Study design".into(), done: 0, total: None },
         "evidence_step_planned": EvidenceEvent::Step {
             label: "Outcome 1 of 2: D3, missing outcome data".into(),
@@ -1664,8 +1814,9 @@ fn arguments(cmd: &str, keys: &Value) -> serde_json::Map<String, Value> {
 
 /// The arguments Rust takes as an `Option` (command, key): `api.ts` sends a
 /// number or null, and Tauri reads a missing key as `None` too.
-const OPTIONAL_ARGS: [(&str, &str); 3] = [
+const OPTIONAL_ARGS: [(&str, &str); 4] = [
     ("run_prisma", "continueRun"),
+    ("run_transparency", "continueRun"),
     ("run_evidence", "continueRun"),
     ("appraisal", "version"),
 ];

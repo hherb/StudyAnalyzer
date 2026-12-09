@@ -366,7 +366,7 @@ dependencies = [
 [[package]]
 name = "bmlib"
 version = "0.5.0"
-source = "git+https://github.com/hherb/bmlib?rev=057cd3dd#057cd3dd11edf84d4512f445242821c6962e29f2"
+source = "git+https://github.com/hherb/bmlib?rev=7dbc50da#7dbc50da211195245e7386aaeb2a98babce23419"
 dependencies = [
  "chrono",
  "csv",
@@ -375,6 +375,7 @@ dependencies = [
  "html5ever",
  "keyring",
  "keyring-core",
+ "libc",
  "llama-cpp-2",
  "llama-cpp-sys-2",
  "log",

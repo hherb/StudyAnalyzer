@@ -124,7 +124,8 @@ pub struct KeyGapsView {
 /// A part that failed (and has not succeeded since), for the tab to name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FailedPartView {
-    /// The part's items, as `"Methods 5–13c"`.
+    /// What failed: a PRISMA part's items, as `"Methods 5–13c"`; a
+    /// transparency step, as `"Re-check: Funding"`.
     pub label: String,
     /// The error's kind. A part Continue made pending again keeps its last
     /// error until it is saved, so it is named here too.

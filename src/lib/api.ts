@@ -412,7 +412,7 @@ export interface KeyGapsView {
 }
 /** A part that failed (and has not succeeded since). */
 export interface FailedPartView {
-  /** The part's items, as `"Methods 5–13c"`. */
+  /** What failed: a PRISMA part's items, as `"Methods 5–13c"`; a transparency step, as `"Re-check: Funding"`. */
   label: string;
   /** The error's kind. A part Continue made pending again keeps its last error until it is saved. */
   error_kind: string;
@@ -507,6 +507,139 @@ export type PrismaEvent =
   | { kind: "condensed" }
   /** The part just begun checks key item `item` again (sent after its `part` event). */
   | { kind: "rechecking"; item: string }
+  /** A stage of bmlib's this version does not know, in bmlib's words. */
+  | { kind: "other"; stage: string; message: string };
+/** The five transparency statements, in the order every run view lists them. */
+export const TRANSPARENCY_STATEMENTS = [
+  "funding",
+  "conflicts_of_interest",
+  "data_availability",
+  "author_contributions",
+  "registration",
+] as const;
+/** One transparency statement as the tab shows it. */
+export interface StatementView {
+  /** bmlib's word for it, one of `TRANSPARENCY_STATEMENTS`. */
+  statement: (typeof TRANSPARENCY_STATEMENTS)[number];
+  /** The judgement shown, or null while no step has answered it. */
+  judgement: string | null;
+  /** What the model said; it differs from `judgement` only for an unbacked claim. */
+  model_judgement: string | null;
+  /** True when the model's claim was shown as `not_reported` for want of a located quote. */
+  unbacked: boolean;
+  /** The model's explanation. */
+  explanation: string | null;
+  /** How open the data are (`open`, `on_request`, `restricted`, `not_available`), on `data_availability` only. */
+  data_level: string | null;
+  /** Whether the shown answer was judged from a condensed paper. */
+  condensed: boolean;
+  /** Whether a re-check replaced the first answer. */
+  rechecked: boolean;
+  /** The first judgement, when a re-check replaced it. */
+  first_judgement: string | null;
+  /** Whether a re-check of it was added and is not done: the answer shown is the condensed question's, not final. */
+  recheck_owed: boolean;
+  /** The quotes backing it. */
+  quotes: QuotesView;
+}
+/** A funder the paper names. */
+export interface FunderView {
+  /** The funder, as the model named it. */
+  name: string;
+  /** Whether bmlib's name rule marks it commercial. */
+  industry: boolean;
+  /** Whether no quote naming it was located; it then counts as no tie. */
+  unbacked: boolean;
+  /** The quotes backing it. */
+  quotes: QuotesView;
+}
+/** A conflict of interest the paper declares. */
+export interface ConflictView {
+  /** The author it concerns, when the paper says. */
+  author: string | null;
+  /** What is declared, as the model gave it. */
+  declared: string;
+  /** Whether no quote declaring it was located; it then counts as no tie. */
+  unbacked: boolean;
+  /** The quotes backing it. */
+  quotes: QuotesView;
+}
+/** A registry ID the model named that bmlib's patterns accept. */
+export interface RegistryIdView {
+  /** The ID as the model gave it. */
+  id: string;
+  /** Whether no quote giving it was located. */
+  unbacked: boolean;
+  /** The quotes backing it. */
+  quotes: QuotesView;
+}
+/** A registry ID found in the text that the model did not name, outside the reference list. */
+export interface FoundIdView {
+  /** The ID as written in the paper. */
+  id: string;
+  /** Where it sits. */
+  span: Utf16Span;
+}
+/** A stored transparency run. */
+export interface TransparencyRunView {
+  /** The run's id. */
+  id: number;
+  /** The paper text its spans point into. */
+  canonical_id: number;
+  /** The `provider:model` that ran it. */
+  model: string;
+  /** When it was stored (stored text, UTC). */
+  created_at: string;
+  /** `incomplete` or `complete`. */
+  status: (typeof RUN_STATUSES)[number];
+  /** Whether it was made with an earlier prompt: shown as made, never continued. */
+  earlier_rules: boolean;
+  /** The paper's length when the question's reply was judged from a digest. */
+  condensed_from_chars: number | null;
+  /** All five statements, in `TRANSPARENCY_STATEMENTS` order. */
+  statements: StatementView[];
+  /** The funders, from the reply `funding` is shown from. */
+  funders: FunderView[];
+  /** The declared conflicts, from the reply `conflicts_of_interest` is shown from. */
+  conflicts: ConflictView[];
+  /** The registry IDs, from the reply `registration` is shown from. */
+  registry_ids: RegistryIdView[];
+  /** IDs the model named that no registry pattern accepts, as given. */
+  refused_ids: string[];
+  /** IDs found in the text the model did not name; empty until `registration` is answered. */
+  found_ids: FoundIdView[];
+  /**
+   * The backed industry ties: commercial funders' names, then declared conflicts. Empty also while funding and
+   * conflicts are unanswered or a re-check is owed, and when every tie the model named is unbacked (`tiesLine`).
+   */
+  industry_ties: string[];
+  /** Steps that failed (and have not succeeded since). */
+  failed_steps: FailedPartView[];
+}
+/** One line of a paper's list of transparency runs. */
+export interface TransparencyRunSummary extends PrismaRunSummary {
+  /** Whether it was made with another prompt than today's: Continue refuses it, so it never holds back a new run. */
+  earlier_rules: boolean;
+}
+/** Everything the Transparency tab opens with. */
+export interface TransparencyView {
+  /** The paper's latest text, the one a run goes to. */
+  canonical_id: number;
+  /** The newest run on that text, if there is one that can be read. */
+  current: TransparencyRunView | null;
+  /** Why the newest run on that text cannot be read, when it cannot; `current` is then null and a new run is offered. */
+  current_error: string | null;
+  /** Every other run, newest first. */
+  earlier: TransparencyRunSummary[];
+}
+/** What arrives while a transparency run works. */
+export type TransparencyEvent =
+  /** Step `index` of `of` has begun, named by `label`. */
+  | { kind: "step"; index: number; of: number; label: string }
+  /** Batch `batch` of `batches` of a condensation is being condensed. */
+  | { kind: "condensing"; batch: number; batches: number; level: number }
+  /** The condensation has ended, whether it succeeded or failed. */
+  | { kind: "condensed" }
   /** A stage of bmlib's this version does not know, in bmlib's words. */
   | { kind: "other"; stage: string; message: string };
 /** The quotes backing one evidence claim: the paper's spans and what was lost. */
@@ -1477,6 +1610,30 @@ export const runPrisma = (
  * then rejects with `cancelled`. Resolves to whether a run was going (see `stopWhilePending`).
  */
 export const stopPrisma = () => invoke<boolean>("stop_prisma");
+/** What the Transparency tab opens with; never runs anything. */
+export const transparency = (paperId: string) => invoke<TransparencyView>("transparency", { paperId });
+/** One stored transparency run (an earlier one, from the tab's list). */
+export const transparencyRun = (runId: number) => invoke<TransparencyRunView>("transparency_run", { runId });
+/**
+ * Assesses the paper's transparency statements and resolves to the tab's view.
+ * With `continueRun` null, a new run with the model chosen in Settings; with a
+ * run's id, the steps that run has left, on its own model and text. Rejects
+ * with `needs_model`, `needs_api_key`, `not_full_text`, `invalid_input` (a
+ * window too small, a run not stored or on an earlier prompt, or a run
+ * already going), `llm`, `cancelled`, …; the steps finished before a stop or
+ * failure are kept. Steps and condensations report to `onEvent`.
+ */
+export const runTransparency = (
+  paperId: string,
+  continueRun: number | null,
+  onEvent: (event: TransparencyEvent) => void,
+) => invoke<TransparencyView>("run_transparency", { paperId, continueRun, onEvent: new Channel(onEvent) });
+/**
+ * Stops the running transparency assessment before its next model call;
+ * `runTransparency` then rejects with `cancelled`. Resolves to whether a run
+ * was going (see `stopWhilePending`).
+ */
+export const stopTransparency = () => invoke<boolean>("stop_transparency");
 /** What the Evidence weight tab opens with; never runs anything. Serving a run with a RoB 2 result records when it was first shown. */
 export const evidence = (paperId: string) => invoke<EvidenceView>("evidence", { paperId });
 /** One stored evidence run (an earlier one, from the tab's list); recorded as shown, as `evidence`. */

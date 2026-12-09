@@ -4164,6 +4164,11 @@
       "onEvent": "channel",
       "paperId": "string"
     },
+    "run_transparency": {
+      "continueRun": "number",
+      "onEvent": "channel",
+      "paperId": "string"
+    },
     "save_appraisal": {
       "appraisalId": "number"
     },
@@ -4197,6 +4202,13 @@
     "stop_evidence": {},
     "stop_pico": {},
     "stop_prisma": {},
+    "stop_transparency": {},
+    "transparency": {
+      "paperId": "string"
+    },
+    "transparency_run": {
+      "runId": "number"
+    },
     "update_reviewer": {
       "expertise": "string",
       "name": "string",
@@ -10694,6 +10706,7 @@
     "run_evidence": "EvidenceView",
     "run_pico": "PicoView",
     "run_prisma": "PrismaView",
+    "run_transparency": "TransparencyView",
     "save_appraisal": "AppraisalView",
     "set_api_key": "void",
     "set_aside_appraisal": "AppraisalView",
@@ -10707,6 +10720,9 @@
     "stop_evidence": "boolean",
     "stop_pico": "boolean",
     "stop_prisma": "boolean",
+    "stop_transparency": "boolean",
+    "transparency": "TransparencyView",
+    "transparency_run": "TransparencyRunView",
     "update_reviewer": "ReviewersView",
     "withdraw_consent": "ReviewersView"
   },
@@ -10745,6 +10761,453 @@
     "1\t2",
     "After."
   ],
+  "transparency_condensed": {
+    "kind": "condensed"
+  },
+  "transparency_condensing": {
+    "batch": 1,
+    "batches": 2,
+    "kind": "condensing",
+    "level": 0
+  },
+  "transparency_found_id": {
+    "id": "ISRCTN12345678",
+    "span": {
+      "end": 16,
+      "start": 2
+    }
+  },
+  "transparency_other": {
+    "kind": "other",
+    "message": "m",
+    "stage": "s"
+  },
+  "transparency_run_rechecked": {
+    "canonical_id": 1,
+    "condensed_from_chars": 9000,
+    "conflicts": [
+      {
+        "author": "A. Smith",
+        "declared": "fees from Acme",
+        "quotes": {
+          "citations": [
+            {
+              "exact": false,
+              "similarity": 0.9,
+              "span": {
+                "end": 35,
+                "start": 22
+              },
+              "text": "Body 😀 text."
+            }
+          ],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "unbacked": false
+      }
+    ],
+    "created_at": "2026-12-09 09:00:00",
+    "earlier_rules": false,
+    "failed_steps": [],
+    "found_ids": [],
+    "funders": [
+      {
+        "industry": true,
+        "name": "Acme Pharma",
+        "quotes": {
+          "citations": [
+            {
+              "exact": false,
+              "similarity": 0.9,
+              "span": {
+                "end": 35,
+                "start": 22
+              },
+              "text": "Body 😀 text."
+            }
+          ],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "unbacked": false
+      },
+      {
+        "industry": false,
+        "name": "NIH",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "unbacked": true
+      }
+    ],
+    "id": 2,
+    "industry_ties": [
+      "Acme Pharma",
+      "A. Smith: fees from Acme"
+    ],
+    "model": "anthropic:claude",
+    "refused_ids": [
+      "NCT1"
+    ],
+    "registry_ids": [
+      {
+        "id": "NCT01234567",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [
+            {
+              "contradiction": "number",
+              "quote": "q2"
+            }
+          ],
+          "quotes_dropped": 1,
+          "quotes_not_found": [
+            "q"
+          ]
+        },
+        "unbacked": true
+      }
+    ],
+    "statements": [
+      {
+        "condensed": true,
+        "data_level": null,
+        "explanation": "e",
+        "first_judgement": "not_reported",
+        "judgement": "reported",
+        "model_judgement": "reported",
+        "quotes": {
+          "citations": [
+            {
+              "exact": false,
+              "similarity": 0.9,
+              "span": {
+                "end": 35,
+                "start": 22
+              },
+              "text": "Body 😀 text."
+            }
+          ],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "recheck_owed": false,
+        "rechecked": true,
+        "statement": "funding",
+        "unbacked": false
+      },
+      {
+        "condensed": true,
+        "data_level": null,
+        "explanation": "e",
+        "first_judgement": null,
+        "judgement": "not_reported",
+        "model_judgement": "not_reported",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "recheck_owed": true,
+        "rechecked": false,
+        "statement": "conflicts_of_interest",
+        "unbacked": false
+      },
+      {
+        "condensed": true,
+        "data_level": "on_request",
+        "explanation": "e",
+        "first_judgement": null,
+        "judgement": "not_reported",
+        "model_judgement": "not_reported",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "recheck_owed": true,
+        "rechecked": false,
+        "statement": "data_availability",
+        "unbacked": false
+      },
+      {
+        "condensed": true,
+        "data_level": null,
+        "explanation": "e",
+        "first_judgement": null,
+        "judgement": "not_reported",
+        "model_judgement": "not_reported",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [],
+          "quotes_dropped": 0,
+          "quotes_not_found": []
+        },
+        "recheck_owed": true,
+        "rechecked": false,
+        "statement": "author_contributions",
+        "unbacked": false
+      },
+      {
+        "condensed": true,
+        "data_level": null,
+        "explanation": "e",
+        "first_judgement": null,
+        "judgement": "not_reported",
+        "model_judgement": "reported",
+        "quotes": {
+          "citations": [],
+          "quotes_contradicted": [
+            {
+              "contradiction": "number",
+              "quote": "q2"
+            }
+          ],
+          "quotes_dropped": 1,
+          "quotes_not_found": [
+            "q"
+          ]
+        },
+        "recheck_owed": true,
+        "rechecked": false,
+        "statement": "registration",
+        "unbacked": true
+      }
+    ],
+    "status": "incomplete"
+  },
+  "transparency_step": {
+    "index": 2,
+    "kind": "step",
+    "label": "Re-check: Funding",
+    "of": 3
+  },
+  "transparency_view": {
+    "canonical_id": 1,
+    "current": {
+      "canonical_id": 1,
+      "condensed_from_chars": 9000,
+      "conflicts": [
+        {
+          "author": "A. Smith",
+          "declared": "fees from Acme",
+          "quotes": {
+            "citations": [
+              {
+                "exact": false,
+                "similarity": 0.9,
+                "span": {
+                  "end": 35,
+                  "start": 22
+                },
+                "text": "Body 😀 text."
+              }
+            ],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "unbacked": false
+        }
+      ],
+      "created_at": "2026-12-09 09:00:00",
+      "earlier_rules": false,
+      "failed_steps": [],
+      "found_ids": [],
+      "funders": [
+        {
+          "industry": true,
+          "name": "Acme Pharma",
+          "quotes": {
+            "citations": [
+              {
+                "exact": false,
+                "similarity": 0.9,
+                "span": {
+                  "end": 35,
+                  "start": 22
+                },
+                "text": "Body 😀 text."
+              }
+            ],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "unbacked": false
+        },
+        {
+          "industry": false,
+          "name": "NIH",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "unbacked": true
+        }
+      ],
+      "id": 2,
+      "industry_ties": [
+        "Acme Pharma",
+        "A. Smith: fees from Acme"
+      ],
+      "model": "anthropic:claude",
+      "refused_ids": [
+        "NCT1"
+      ],
+      "registry_ids": [
+        {
+          "id": "NCT01234567",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [
+              {
+                "contradiction": "number",
+                "quote": "q2"
+              }
+            ],
+            "quotes_dropped": 1,
+            "quotes_not_found": [
+              "q"
+            ]
+          },
+          "unbacked": true
+        }
+      ],
+      "statements": [
+        {
+          "condensed": true,
+          "data_level": null,
+          "explanation": "e",
+          "first_judgement": "not_reported",
+          "judgement": "reported",
+          "model_judgement": "reported",
+          "quotes": {
+            "citations": [
+              {
+                "exact": false,
+                "similarity": 0.9,
+                "span": {
+                  "end": 35,
+                  "start": 22
+                },
+                "text": "Body 😀 text."
+              }
+            ],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "recheck_owed": false,
+          "rechecked": true,
+          "statement": "funding",
+          "unbacked": false
+        },
+        {
+          "condensed": true,
+          "data_level": null,
+          "explanation": "e",
+          "first_judgement": null,
+          "judgement": "not_reported",
+          "model_judgement": "not_reported",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "recheck_owed": true,
+          "rechecked": false,
+          "statement": "conflicts_of_interest",
+          "unbacked": false
+        },
+        {
+          "condensed": true,
+          "data_level": "on_request",
+          "explanation": "e",
+          "first_judgement": null,
+          "judgement": "not_reported",
+          "model_judgement": "not_reported",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "recheck_owed": true,
+          "rechecked": false,
+          "statement": "data_availability",
+          "unbacked": false
+        },
+        {
+          "condensed": true,
+          "data_level": null,
+          "explanation": "e",
+          "first_judgement": null,
+          "judgement": "not_reported",
+          "model_judgement": "not_reported",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [],
+            "quotes_dropped": 0,
+            "quotes_not_found": []
+          },
+          "recheck_owed": true,
+          "rechecked": false,
+          "statement": "author_contributions",
+          "unbacked": false
+        },
+        {
+          "condensed": true,
+          "data_level": null,
+          "explanation": "e",
+          "first_judgement": null,
+          "judgement": "not_reported",
+          "model_judgement": "reported",
+          "quotes": {
+            "citations": [],
+            "quotes_contradicted": [
+              {
+                "contradiction": "number",
+                "quote": "q2"
+              }
+            ],
+            "quotes_dropped": 1,
+            "quotes_not_found": [
+              "q"
+            ]
+          },
+          "recheck_owed": true,
+          "rechecked": false,
+          "statement": "registration",
+          "unbacked": true
+        }
+      ],
+      "status": "incomplete"
+    },
+    "current_error": null,
+    "earlier": [
+      {
+        "canonical_id": 1,
+        "created_at": "2026-12-09 09:00:00",
+        "earlier_rules": false,
+        "id": 1,
+        "model": "m",
+        "status": "incomplete"
+      }
+    ]
+  },
   "turn_view": {
     "citations": [
       {
