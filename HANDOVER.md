@@ -1,13 +1,14 @@
 # HANDOVER
 
-_Last updated: 2026-12-09 (this session: the transparency design, on bmlib
-`057cd3dd`. Earlier sessions are in git history)._
+_Last updated: 2026-12-09 (this session: the transparency design and
+bmlib PR #863, on bmlib `057cd3dd`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
-owes. The calls later work builds on are in `docs/DECISIONS.md`; planned
-work not yet started is in `ROADMAP.md`. Each merged phase's full notes are
-in git history (this file before 2026-11-14) and in its plan's *Changed
-while building* / *As built*.
+owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
+before changing any of them); planned work not yet started is in
+`ROADMAP.md`. Each merged phase's full notes are in git history (this file
+before 2026-11-14) and in its plan's *Changed while building* / *As
+built*.
 
 ---
 
@@ -25,47 +26,18 @@ while building* / *As built*.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
-- **Phase 2 is merged**: 2a (PR #10), 2b (PR #51), 2c (PR #59), the quote
-  guard (PR #62) and 2d (PR #75, fixes in PR #77). Their click-throughs are
-  owed (below).
-- **The PRISMA 2020 tab** (design `2026-11-18-prisma2020-tab-design.md`) is
-  merged (PR #151, on bmlib PR #805's agent); its hand check is owed
-  (below). v0.2.0 (PR #158) is the first tagged release, a GitHub release
-  with an unsigned macOS `.dmg`.
-- **Phase 3 (the shared paper library)** is merged: bmlib's steps 1a–1c,
-  ours 2a–2c (PRs #116 to #146), and lite's steps 3 and 4.
-- **The Evidence weight tab** (design `2026-11-09-evidence-weight-design.md`;
-  the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND and
-  never committed) is merged: the machine verdict (PRs #164, #167), the
-  reader's blinded appraisal (PRs #172, #173) and phase 4, reviewers,
-  consent and the export (bmlib PR #827; PRs #175, #178, #181, #182, #184).
-  Runs are kept as made, never re-judged when bmlib's rules change.
-- **The Overview tab, step 1** (design `2026-12-07-overview-radar-design.md`,
-  plan `2026-12-07-overview-1-tab.md`; PRs #185, #188): one radar per
-  primary outcome and one for a review's PRISMA sections, a shape per
-  model's run, the reviewer's own saved appraisal as the bold outline, and a
-  per-reviewer blinding setting (migration 20). Calls in
-  `docs/DECISIONS.md`, *Overview*.
-- **The Overview, step 2: retraction status** (design
-  `2026-12-08-overview-retraction-design.md`, plan
-  `2026-12-08-overview-2-retraction.md`), merged (PR #190): a paper-level
-  `retraction` axis on every radar from the Retraction Watch export
-  (downloaded, or shared through the library; refreshed after 35 days) and
-  the paper's Crossref answer (migration 21). Calls in
-  `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
-  copy in lite #854.
-- **Run progress** (design `2026-12-08-run-progress-design.md`, plan
-  `2026-12-08-run-progress.md`), merged (PR #191): a status bar (bar,
-  steps done of planned, start, elapsed, about how long is left) in each
-  run's tab, and the running bars on the Overview. Calls in
-  `docs/DECISIONS.md`, *Run progress*. Tests at head: core 909 passed and 1
-  ignored, src-tauri 121, vitest 368.
-
-## Calls later work builds on
-
-The settled decisions of each merged phase (storage, the Interrogator, PICO,
-PRISMA, the hand-off, the paper library) are in
-[docs/DECISIONS.md](docs/DECISIONS.md). Read it before changing any of them.
+- **Merged** (design and plan of each in `docs/superpowers/`, its calls
+  in `docs/DECISIONS.md`): phase 2, 2a–2d (PRs #10, #51, #59, #62, #75,
+  #77); phase 3, the shared paper library (PRs #116 to #146, lite's steps
+  3 and 4); the PRISMA 2020 tab (PR #151; v0.2.0, PR #158, the first
+  tagged release, an unsigned macOS `.dmg`); the Evidence weight tab, its
+  blinded appraisal, reviewers and export (PRs #164 to #184; runs are kept
+  as made, never re-judged; the RoB 2 guidance PDF in
+  `docs/smokescreens/private/` is CC BY-NC-ND and never committed); the
+  Overview's radars (PRs #185, #188, migration 20) and retraction axis
+  (PR #190, migration 21; lite reads the shared copy, lite #854); run
+  progress bars (PR #191). Their hand checks are owed (below). Tests at
+  head: core 909 passed and 1 ignored, src-tauri 121, vitest 368.
 
 ## Next
 
