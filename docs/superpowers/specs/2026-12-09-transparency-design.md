@@ -20,8 +20,8 @@ reading of the paper, each claim checkable against a quote.
 
 ## 2. What exists, and what this adds
 
-- **bmlib's `bmlib.transparency.TransparencyAnalyzer`** (Rust and Python,
-  about 4,700 lines each; used by bmlibrarian_lite) asks Crossref, Europe
+- **bmlib's `bmlib.transparency.TransparencyAnalyzer`** (Rust and Python;
+  used by BioMedicalNews) asks Crossref, Europe
   PMC, PubMed, OpenAlex and ClinicalTrials.gov and scans Europe PMC's full
   text with patterns. It uses no model, quotes nothing, and has no author
   contributions. **It stays as it is**; this design does not touch it.
@@ -42,7 +42,8 @@ reading of the paper, each claim checkable against a quote.
   author contributions, trial registration (*not applicable* allowed for
   registration only).
 - The whole paper is read: a paper too long for the window is condensed
-  with `condense_text`, never cut.
+  by the full-text base (Rust `condense_once`, Python `condense_text`),
+  never cut.
 - The facts beside the judgements, each quoted: the funders named (with
   bmlib's existing industry-funder rule marking the commercial ones), the
   conflicts declared, the data availability level, the registry IDs.
@@ -132,17 +133,20 @@ statement's *not applicable* is shown as *not reported*, flagged.
 
 - Quotes are located by `find_passage` in the canonical text, as PICO and
   PRISMA do; the paper's span is kept, never the model's copy. Quotes not
-  found, contradicted or dropped are kept and reported, per statement.
+  found or contradicted are kept and reported, per statement; dropped ones
+  are counted.
 - `shown_judgement` (PRISMA's rule, reused): *not reported* stands; any
   other claim with no located quote is shown as *not reported*, unbacked.
 - Registry IDs: the model's IDs are kept only when bmlib's registry
-  patterns accept them (the 15 patterns of bmlibrarian's
-  `extract_trial_registry_ids`, ported to both languages); a refused ID
-  is reported, not dropped silently. IDs the patterns find in the text
-  but the model did not name are listed apart, as *found in the text*,
-  each with its span, outside the References section only; they never
-  change the judgement or the axis (*my call*: discussions and reference
-  lists cite other trials' IDs).
+  patterns accept them (bmlibrarian's 15 patterns of
+  `extract_trial_registry_ids`, ported to both languages, widened and
+  extended); a refused ID is reported, not dropped silently. IDs the
+  patterns find in the text but the model did not name are listed apart,
+  as *found in the text*, each with its span, outside the References
+  section only (the app calls `registry_ids_found` with the model's IDs
+  and the References span; the agent does not); they never change the
+  judgement or the axis (*my call*: discussions and reference lists cite
+  other trials' IDs).
 - Funders: each named funder is marked commercial by bmlib's existing
   industry-funder rule (Rust `is_industry_funder`; Python's
   `_is_industry_funder` made public). No model-made industry flag or
@@ -150,24 +154,28 @@ statement's *not applicable* is shown as *not reported*, flagged.
   classification (bmlib has no rule for conflict prose).
 - **Facts follow the statements' rule**: a funder, conflict or registry
   ID whose quote is not located is kept, flagged unbacked, and never
-  counted among the industry ties (*my call*).
+  counted among the industry ties (*my call*). As built, bmlib's
+  `Funder.industry` ignores backing: the app leaves unbacked funders out
+  of the ties.
 - **The re-check** (*my call*, following PRISMA's key items): on a
-  condensed paper, every statement judged *not reported* is asked again,
+  condensed paper, every statement whose shown judgement is *not
+  reported* is asked again,
   one statement per call, over a digest condensed for that statement
   alone. The re-check's answer is the shown one; the first is kept.
-- **In steps, as PRISMA** (*my call*): bmlib offers the steps (prepare,
-  the question, each re-check), and the app stores each as it finishes,
-  so a stop or failure loses nothing paid for and *Continue* resumes
-  (PRISMA's `prepare_part` / `assess_part` and `PartKind::Recheck`). The
-  pure parts (reading a reply, `shown_judgement`, the ID check) carry the
-  fixtures.
+- **In steps, as PRISMA** (*my call*): bmlib offers two calls, `assess`
+  and `recheck`, each condensing and asking in one go (as built, plan 1's
+  *Changed while building*; there is no prepare step). The app stores
+  each as it finishes and *Continue* resumes (`PartKind::Recheck`); a
+  stop during or after condensing loses that condensation, and
+  *Continue* condenses again. The pure parts (reading a reply,
+  `shown_judgement`, the ID check) carry the fixtures.
 - **CRediT roles in JATS**: front and back prose (author notes,
   acknowledgements, conflict and data sections) reaches the canonical
   text today, but roles held only in a `<contrib>`'s `<role>` probably do
   not. The bmlib step checks that with a fixture and, if they are
   missing, adds them to the canonical text, bumping
   `JATS_CANONICAL_VERSION` (stored JATS texts re-derive on their next open
-  unless cited).
+  unless something points into them, `open::has_dependents`).
 - The reply's vocabulary is the shared fixture: replies (well-formed,
   missing fields, unknown words, unbacked claims, a refused *not
   applicable*, registry IDs good and bad) → the read assessment, in both
@@ -175,28 +183,31 @@ statement's *not applicable* is shown as *not reported*, flagged.
 
 ### 4.4 What it returns
 
-Per step, as PRISMA's parts do; the whole run reads as a
-`TransparencyAssessment`: per statement the model's and the shown
-judgement, unbacked flag, explanation, citations and quote reports; the
-facts of §4.2 each with its citations; whether the text was condensed
-(and from how many characters); the prompt version. Errors and the stop
-follow the base's kinds. Progress is reported as the other agents report
-it (condensing part *n* of *m*, the question, each re-check).
+Each call returns a `TransparencyReply` (as built): per statement the
+model's and the shown judgement, unbacked flag, explanation, citations
+and quote reports; the facts of §4.2 (funders, conflicts, registry IDs,
+refused IDs) each with its citations; and from how many characters the
+text was condensed. The prompt version is the constant
+`TRANSPARENCY_PROMPT_VERSION`; the app stores it, keeps the re-check's
+first judgement, and assembles the run. Errors and the stop follow the
+base's kinds. The agent reports condensing progress (part *n* of *m*)
+as the other agents do; the app counts the question and each re-check.
 
 ## 5. StudyAnalyzer: the Transparency tab
 
 - **Run-tab pattern**: `runTab.svelte.ts` and `stop_slot`, `event_sink`,
   `stored_view` in `src-tauri` (DECISIONS, *PRISMA*: a third tab should
   use them). It auto-runs on first open with the chosen model, as PICO
-  does; *Continue* finishes an incomplete run on its own text and model; *Re-run* with another model keeps both; runs are kept as made and
-  never re-judged when bmlib's rules change (a run on an older prompt
-  version is labelled, with *Re-run*).
+  does; *Continue* finishes an incomplete run on its own text and model;
+  *Re-run* with another model keeps both; runs are kept as made and never
+  re-judged when bmlib's rules change (a run on an older prompt version
+  is labelled, with *Re-run*).
 - **Storage** (a migration): a run table (paper, canonical text, model,
   prompt version, status, condensed-from), its steps (the question and
   each re-check, with status and error, as PRISMA's parts), one row per
-  statement (model's
-  and shown judgement, unbacked, explanation, re-check's first judgement),
-  the facts, and citations as spans into the canonical text. A text with a
+  statement (model's and shown judgement, unbacked, explanation,
+  re-check's first judgement), the facts, and citations as spans into the
+  canonical text. A text with a
   transparency citation is never re-derived (`open::has_dependents`).
 - **The view**: the five statements in a fixed order, each with its shown
   judgement, explanation and `[n]` citations (click → scroll and

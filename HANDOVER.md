@@ -26,18 +26,19 @@ built*.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless a conversation turn
   or a PICO or PRISMA citation points into it (`open::has_dependents`).
-- **Merged** (design and plan of each in `docs/superpowers/`, its calls
-  in `docs/DECISIONS.md`): phase 2, 2a–2d (PRs #10, #51, #59, #62, #75,
-  #77); phase 3, the shared paper library (PRs #116 to #146, lite's steps
-  3 and 4); the PRISMA 2020 tab (PR #151; v0.2.0, PR #158, the first
-  tagged release, an unsigned macOS `.dmg`); the Evidence weight tab, its
-  blinded appraisal, reviewers and export (PRs #164 to #184; runs are kept
-  as made, never re-judged; the RoB 2 guidance PDF in
-  `docs/smokescreens/private/` is CC BY-NC-ND and never committed); the
-  Overview's radars (PRs #185, #188, migration 20) and retraction axis
-  (PR #190, migration 21; lite reads the shared copy, lite #854); run
-  progress bars (PR #191). Their hand checks are owed (below). Tests at
-  head: core 909 passed and 1 ignored, src-tauri 121, vitest 368.
+- **Merged** (design and plan of each in `docs/superpowers/`, its calls in
+  `docs/DECISIONS.md`): phase 2, 2a–2d (PRs #10, #51, #59, #62, #75, #77);
+  phase 3, the shared paper library (PRs #116 to #146, lite's steps 3 and
+  4); the PRISMA 2020 tab (PR #151; v0.2.0, PR #158, the first tagged
+  release, an unsigned macOS `.dmg`); the Evidence weight tab, its blinded
+  appraisal, reviewers and export (PRs #164, #167, #172, #173, #175, #178,
+  #181, #182, #184, bmlib #827; runs are kept as made, never re-judged;
+  the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND
+  and never committed); the Overview's radars (PRs #185, #188, migration
+  20) and retraction axis (PR #190, migration 21; lite's reading of the
+  shared copy is lite issue #854); run progress bars (PR #191). Their hand
+  checks are owed (below). Tests at head: core 909 passed and 1 ignored,
+  src-tauri 121, vitest 368.
 
 ## Next
 
@@ -46,11 +47,12 @@ built*.
    bmlib agent (plan `2026-12-09-transparency-1-bmlib-agent.md`), is built
    as bmlib **PR #863**: review and merge it, then re-pin here. The re-pin
    brings `jats-2`, so stored JATS texts re-derive on their next open
-   unless cited. Then plan Transparency 2 (the tab), then the
-   disclosure-completeness axis; the names to build on are in plan 1's
-   *Changed while building*. Step 2's minor follow-ups are **#189**.
-   The run progress bars' follow-up (a failed or overrunning step leaves
-   the bar and estimate silent) is **#192**.
+   unless something points into them (`open::has_dependents`). Then plan
+   Transparency 2 (the tab), then the disclosure-completeness axis; the
+   names to build on are in plan 1's *Changed while building*. Step 2's
+   minor follow-ups are **#189**. The run progress bars' follow-up (a
+   failed or overrunning step leaves the bar and estimate silent) is
+   **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).

@@ -360,8 +360,9 @@ export, statistics and enrichment are **not**.
 
 ## Changed while building
 
-Recorded 2026-12-09 from bmlib branch `feat/transparency-agent` (worktree
-`~/src/bmlib-transparency`), bmlib PR #863. Plan Transparency 2 uses these.
+Recorded 2026-12-09 from bmlib branch `feat/transparency-agent` at head
+`f0cb6a91` (worktree `~/src/bmlib-transparency`), bmlib PR #863. Plan
+Transparency 2 uses these; check them against the merged commit.
 
 - **`Statement::condense_query()`** was added in Task 3, not Task 2.
 - **The replies fixture** is `{min_similarity, cases, prompts}`. Each case
@@ -375,18 +376,32 @@ Recorded 2026-12-09 from bmlib branch `feat/transparency-agent` (worktree
   - `registry_ids_found` filters `named` and `skip` before deduping.
 - **`data_level`** on a statement other than `data_availability` is
   dropped with a WARN, not refused.
-- **The prompt's example** holds placeholders only. It says: one entry per
-  listed statement, each once, no others. `TRANSPARENCY_PROMPT_VERSION` is
-  1.
+- **The prompt's example** leaves the statement entry as placeholders, so
+  it carries no sample judgement; the facts' examples keep illustrative
+  values. It says: one entry per listed statement, each once, no others.
+  `TRANSPARENCY_PROMPT_VERSION` is 1.
 - **`assess` and `recheck` condense and ask in one call**, as the outcome
   agent does, so no digest is returned to store. *Continue* after a stop
   condenses again.
+- **`Funder.industry`** comes from `is_industry_funder(name)` whether or
+  not the quote was located. The caller leaves unbacked funders and
+  conflicts out of the industry ties.
+- **`registry_ids_found`** is not called by the agent. The caller calls it
+  with the model's IDs and the References section's span as `skip`.
+- **Python names** differ from the Rust ones the tasks use:
+  `ALL_STATEMENTS` (not `Statement.ALL`); the tests
+  `test_quotes_are_located_in_the_whole_text_not_the_digest`,
+  `test_nothing_is_cut`, `test_a_stop_set_before_the_call_sends_nothing`
+  and `test_empty_input_and_invalid_similarity_send_nothing`. In Rust,
+  `STATEMENT_DEFINITIONS` is an array of pairs.
 - **Task 5** found that author notes, acknowledgements and data sections
   already reached the text; only `<role>`s were missing.
   - A `<role>` is kept out of a contributor's name.
   - Rust now cuts from a contributor's own name what Python cuts, so the
     `Author contributions` section is identical in both languages.
-  - `RENDERER_VERSION` 7 → 8 (every cached full text re-renders once).
+  - Python's `RENDERER_VERSION` 7 → 8 (Python's cached JATS renderings
+    re-render once; Rust has no equivalent, so not StudyAnalyzer's
+    concern).
   - `jats-2`; bmlib-ffi's `JatsAuthor` gains `roles`.
 - **Follow-ups**, opened as bmlib issues:
   - #860: unanchored registry patterns;
