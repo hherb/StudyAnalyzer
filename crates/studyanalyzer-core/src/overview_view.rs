@@ -736,17 +736,20 @@ mod tests {
 
     /// The transparency axis stands beside retraction on a radar, and each
     /// model's shape takes its own run's share; a model with no transparency
-    /// run, and the reference, have a gap (design 2026-12-09, §6).
+    /// run, and the reference, have a gap (design 2026-12-09, §6). Showing
+    /// the transparency run records no mark beside the Evidence runs'.
     #[test]
     fn transparency_adds_a_value_to_drawn_shapes() {
         let mut c = open_memory_store().unwrap();
         let who = me(&mut c);
         set_blinding(&mut c, who, false).unwrap();
         let (p, cid) = paper_with_text(&mut c);
-        judged(&mut c, &p, cid, "m1", &["Mortality"]);
-        judged(&mut c, &p, cid, "m2", &["Mortality"]);
+        let first = judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let second = judged(&mut c, &p, cid, "m2", &["Mortality"]);
         let run = disclosure(&mut c, &p, cid, "m1", Some(DISCLOSED));
         let v = overview(&mut c, &p, who, false);
+        // Only the two Evidence runs are recorded as shown: transparency marks nothing.
+        assert_eq!(marked(&mut c, who), [first, second]);
         let radar = &v.radars[0];
         let keys: Vec<_> = radar.axes.iter().map(|a| a.key.as_str()).collect();
         assert_eq!(keys[keys.len() - 2..], ["transparency", "retraction"]);

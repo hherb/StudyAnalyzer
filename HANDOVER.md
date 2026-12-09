@@ -51,8 +51,10 @@ built*.
 1. **The Overview's follow-ups.** Its three steps are built (design
    `2026-12-07-overview-radar-design.md` §7); nothing of it is left to
    plan. Open: **#195** (the Transparency tab's review leftovers), **#189**
-   (the retraction axis's) and **#192** (a failed or overrunning step
-   leaves the run progress bar and estimate silent). What comes after is
+   (the retraction axis's), **#192** (a failed or overrunning step leaves
+   the run progress bar and estimate silent) and **#197** (a run opened
+   from the Overview while its tab still loads is replaced by the newest
+   run; in `RunTab`, so PRISMA's too). What comes after is
    the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
    tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4

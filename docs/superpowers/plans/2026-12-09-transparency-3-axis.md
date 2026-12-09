@@ -114,3 +114,9 @@
   is pinned by the PRISMA radar's values.
 - **No migration and no new command**: the axis rides on `overview`.
 - Tests at head: core 948 passed and 1 ignored, src-tauri 126, vitest 391.
+- **From the review (PR #196)**: nothing Critical or Important.
+  `transparency_adds_a_value_to_drawn_shapes` now also checks that only
+  the Evidence runs are marked shown. Left to issue #197: `RunTab.open`
+  returns while a first load runs, so a run opened from the Overview then
+  can be replaced by the newest run (older than this plan; PRISMA has it),
+  and a complete run with a gap reads only *Not assessed*.
