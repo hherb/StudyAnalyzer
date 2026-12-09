@@ -10770,6 +10770,13 @@
     "kind": "condensing",
     "level": 0
   },
+  "transparency_found_id": {
+    "id": "ISRCTN12345678",
+    "span": {
+      "end": 16,
+      "start": 2
+    }
+  },
   "transparency_other": {
     "kind": "other",
     "message": "m",
@@ -10891,6 +10898,7 @@
           "quotes_dropped": 0,
           "quotes_not_found": []
         },
+        "recheck_owed": false,
         "rechecked": true,
         "statement": "funding",
         "unbacked": false
@@ -10908,6 +10916,7 @@
           "quotes_dropped": 0,
           "quotes_not_found": []
         },
+        "recheck_owed": true,
         "rechecked": false,
         "statement": "conflicts_of_interest",
         "unbacked": false
@@ -10925,6 +10934,7 @@
           "quotes_dropped": 0,
           "quotes_not_found": []
         },
+        "recheck_owed": true,
         "rechecked": false,
         "statement": "data_availability",
         "unbacked": false
@@ -10942,6 +10952,7 @@
           "quotes_dropped": 0,
           "quotes_not_found": []
         },
+        "recheck_owed": true,
         "rechecked": false,
         "statement": "author_contributions",
         "unbacked": false
@@ -10966,6 +10977,7 @@
             "q"
           ]
         },
+        "recheck_owed": true,
         "rechecked": false,
         "statement": "registration",
         "unbacked": true
@@ -11097,6 +11109,7 @@
             "quotes_dropped": 0,
             "quotes_not_found": []
           },
+          "recheck_owed": false,
           "rechecked": true,
           "statement": "funding",
           "unbacked": false
@@ -11114,6 +11127,7 @@
             "quotes_dropped": 0,
             "quotes_not_found": []
           },
+          "recheck_owed": true,
           "rechecked": false,
           "statement": "conflicts_of_interest",
           "unbacked": false
@@ -11131,6 +11145,7 @@
             "quotes_dropped": 0,
             "quotes_not_found": []
           },
+          "recheck_owed": true,
           "rechecked": false,
           "statement": "data_availability",
           "unbacked": false
@@ -11148,6 +11163,7 @@
             "quotes_dropped": 0,
             "quotes_not_found": []
           },
+          "recheck_owed": true,
           "rechecked": false,
           "statement": "author_contributions",
           "unbacked": false
@@ -11172,6 +11188,7 @@
               "q"
             ]
           },
+          "recheck_owed": true,
           "rechecked": false,
           "statement": "registration",
           "unbacked": true
@@ -11179,10 +11196,12 @@
       ],
       "status": "incomplete"
     },
+    "current_error": null,
     "earlier": [
       {
         "canonical_id": 1,
         "created_at": "2026-12-09 09:00:00",
+        "earlier_rules": false,
         "id": 1,
         "model": "m",
         "status": "incomplete"

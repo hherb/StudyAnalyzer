@@ -134,6 +134,9 @@ pub struct TransparencyRunSummary {
     pub created_at: String,
     /// Where it stands.
     pub status: RunStatus,
+    /// Whether it was made with another prompt than today's: Continue
+    /// refuses it, so it never holds back a new run.
+    pub earlier_rules: bool,
 }
 
 /// [`RunStatus::Complete`] when every one of `steps` is done.
@@ -269,8 +272,8 @@ fn pending_step(db: &mut dyn Db, step_id: i64) -> Result<(i64, StepKind), StoreE
     Ok((row.get_i64("run_id")?, kind))
 }
 
-/// Stores `reply` on pending step `step_id` and marks it done, in one
-/// transaction with its follow-ups: on an assess step whose reply was
+/// Stores `reply` on pending step `step_id`, marks it done and clears the
+/// error an earlier failure left, in one transaction with its follow-ups: on an assess step whose reply was
 /// condensed, one `pending` re-check per statement shown `not_reported`, in
 /// [`Statement::ALL`] order (§4.3), so no crash can complete a run that
 /// skipped them. A re-check adds none. A step that is not pending is
@@ -285,7 +288,9 @@ pub fn save_step(
         let (run_id, kind) = pending_step(tx, step_id)?;
         execute(
             tx,
-            "UPDATE transparency_steps SET status = ?, reply_json = ? WHERE id = ?",
+            "UPDATE transparency_steps
+             SET status = ?, reply_json = ?, error_kind = NULL, error_message = NULL
+             WHERE id = ?",
             &[
                 Value::from(StepStatus::Done.as_str()),
                 Value::from(reply.to_json().to_string()),
@@ -479,11 +484,12 @@ pub fn latest_run(
     })
 }
 
-/// Every run on `paper`, newest first, each with its derived status.
+/// Every run on `paper`, newest first, each with its derived status and
+/// whether its prompt is not today's.
 pub fn runs(db: &mut dyn Db, paper: &PaperId) -> Result<Vec<TransparencyRunSummary>, StoreError> {
     let rows = fetch_all(
         db,
-        "SELECT r.id, r.canonical_id, r.model, r.created_at,
+        "SELECT r.id, r.canonical_id, r.model, r.created_at, r.prompt_version,
                 NOT EXISTS (SELECT 1 FROM transparency_steps s
                             WHERE s.run_id = r.id AND s.status != ?) AS complete
          FROM transparency_runs r WHERE r.paper_id = ? ORDER BY r.id DESC",
@@ -504,6 +510,8 @@ pub fn runs(db: &mut dyn Db, paper: &PaperId) -> Result<Vec<TransparencyRunSumma
                 } else {
                     RunStatus::Incomplete
                 },
+                earlier_rules: r.get_i64("prompt_version")?
+                    != i64::from(TRANSPARENCY_PROMPT_VERSION),
             })
         })
         .collect()
@@ -596,7 +604,8 @@ pub(crate) mod tests {
         r
     }
 
-    /// A paper with a text and a run on it; returns the run's id.
+    /// A paper with a text and a run on it; returns the paper, the text's id
+    /// and the run's id.
     fn new_run(c: &mut Connection) -> (PaperId, i64, i64) {
         let (p, cid) = paper_with_text(c);
         let id = create_run(c, &p, cid, "m:x").unwrap();
@@ -741,6 +750,12 @@ pub(crate) mod tests {
                 message: "down".into()
             })
         );
+        save_step(&mut c, step.id, &reply(vec![])).unwrap();
+        let stored = run(&mut c, id).unwrap().unwrap();
+        assert_eq!(
+            (stored.steps[0].status, &stored.steps[0].error),
+            (StepStatus::Done, &None)
+        );
     }
 
     /// A reply bmlib cannot read is Corrupt, never an empty step.
@@ -797,6 +812,39 @@ pub(crate) mod tests {
         assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(second));
         assert_eq!(run_text(&mut c, first).unwrap(), Some((p, cid)));
         assert_eq!(run(&mut c, first + 100).unwrap(), None);
+    }
+
+    /// A database at version 21 gains the transparency tables and keeps its
+    /// data: a paper and text stored before the migration take a run after
+    /// it. The schema refuses a step whose kind and statement disagree, and a
+    /// done step without its reply.
+    #[test]
+    fn migration_22_on_a_v21_database() {
+        use crate::schema::migrations;
+        use bmlib::db::{open_memory, run_migrations};
+        let mut c = open_memory().unwrap();
+        run_migrations(&mut c, migrations().into_iter().take(21).collect()).unwrap();
+        assert!(execute(&mut c, "SELECT 1 FROM transparency_runs", &[]).is_err());
+        let (p, cid) = paper_with_text(&mut c);
+        run_migrations(&mut c, migrations()).unwrap();
+        let id = create_run(&mut c, &p, cid, "m:x").unwrap();
+        let step = only_pending(&mut c, id);
+        save_step(&mut c, step.id, &condensed_nothing()).unwrap();
+        let got = run(&mut c, id).unwrap().unwrap();
+        assert_eq!((got.canonical_id, got.steps.len()), (cid, 6));
+        for refused in [
+            "INSERT INTO transparency_steps (run_id, kind, statement, status)
+             VALUES (?, 'assess', 'funding', 'pending')",
+            "INSERT INTO transparency_steps (run_id, kind, statement, status)
+             VALUES (?, 'recheck', NULL, 'pending')",
+            "INSERT INTO transparency_steps (run_id, kind, statement, status)
+             VALUES (?, 'assess', NULL, 'done')",
+        ] {
+            assert!(
+                execute(&mut c, refused, &[Value::from(id)]).is_err(),
+                "{refused}"
+            );
+        }
     }
 
     /// The vocabularies round-trip through their stored words.

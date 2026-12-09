@@ -6,12 +6,13 @@
    * availability), how it was judged (`statementNote`) and its quotes, with its
    * facts beneath it: the funders (industry marked), declared conflicts, and
    * registry IDs with those the patterns refused and those found in the text.
-   * Then the industry-ties line, the
-   * steps that failed; *Continue* for an incomplete run and *Re-run*; the
-   * caption. Without a run it says why none can start. Its run state lives in
-   * the tab host, since this remounts on every tab switch.
+   * Then the industry-ties line, the steps that failed; *Continue* for an
+   * incomplete run and *Re-run*; the caption. Without a run it says why none
+   * can start, or why the newest cannot be read. Its run state lives in the
+   * tab host, since this remounts on every tab switch.
    * `run`: the run shown, or null when there is none; `readOnly` when it is an
    *   earlier one (`oncurrent` returns to the newest).
+   * `currentError`: why the newest run on the latest text cannot be read, or null.
    * `latestCanonicalId`: the paper's latest text, for the caption.
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
    * `running` / `stopping`: a run is going / its stop was pressed.
@@ -39,6 +40,7 @@
     citeKeys,
     continueCaption,
     continueHint,
+    currentErrorNote,
     dataLevelLabel,
     foundCitations,
     judgementLabel,
@@ -53,6 +55,7 @@
   let {
     run,
     readOnly,
+    currentError,
     latestCanonicalId,
     current,
     oncite,
@@ -78,6 +81,7 @@
   }: {
     run: TransparencyRunView | null;
     readOnly: boolean;
+    currentError: string | null;
     latestCanonicalId: number;
     current: TransparencyCite | null;
     oncite: (cite: TransparencyCite) => void;
@@ -112,7 +116,9 @@
 
   /** Whether nothing runs or loads, so the tab's actions may start. */
   let idle = $derived(!running && !busy);
+  /** Beside *Re-run*, what Continue would use (the run's own model and text), when Continue is offered. */
   let hint = $derived(run && offerContinue ? continueHint(run, chosenModel) : null);
+  /** The industry-ties line of the run shown, or null until it can say. */
   let ties = $derived(run ? tiesLine(run) : null);
 </script>
 
@@ -145,6 +151,9 @@
   {:else if notice}
     <p>{notice.text}</p>
     {#if notice.settings}<button onclick={onsettings} disabled={navBusy}>Settings</button>{/if}
+  {/if}
+  {#if currentError && !readOnly}
+    <p class="failed">{currentErrorNote(currentError)}</p>
   {/if}
   {#if offer && !blocked && !needsModel}
     <button class="primary" onclick={onrun} disabled={!idle}>Assess transparency</button>
@@ -196,7 +205,7 @@
               <div class="fact">
                 <p>
                   {r.id}
-                  {#if r.unbacked}<span class="note"> (not found in the paper)</span>{/if}
+                  {#if r.unbacked}<span class="note"> (its quote was not found in the paper)</span>{/if}
                 </p>
                 <EvidenceQuotes
                   citations={r.quotes.citations}
@@ -211,7 +220,7 @@
               <p class="note">Not a registry ID any known registry uses: {run.refused_ids.join(", ")}</p>
             {/if}
             {#if run.found_ids.length}
-              <p class="note">In the text but not named by the model:</p>
+              <p class="note">In the text, but not among the IDs taken from the model:</p>
               <EvidenceQuotes citations={foundCitations(run)} lost={null} citeKey={citeKeys.found} {current} {oncite} />
             {/if}
           {/if}

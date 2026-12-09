@@ -1,4 +1,4 @@
-// The lifecycle every analysis tab shares (PICO, PRISMA): load on first open,
+// The lifecycle the analysis tabs share (PICO, PRISMA, Transparency, Evidence): load on first open,
 // auto-run at most once, a run going with its progress and stop, the run shown
 // with the text it was made on, and the run history. It lives in the tab host,
 // since the tabs remount on every switch: leaving a tab mid-run loses nothing.

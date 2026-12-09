@@ -236,7 +236,8 @@ pub fn budget_chars(window: Option<u64>, reply: u64, title: &str) -> Option<usiz
 ///
 /// A stop or a failure keeps every step finished (a reply that arrives as
 /// Stop is pressed included) and returns [`TransparencyRunError::Cancelled`]
-/// or the failure, the run left incomplete for [`continue_transparency`].
+/// or the failure. The run is left incomplete for [`continue_transparency`],
+/// unless the reply kept at a stop was its last step's: that run is complete.
 pub fn run_transparency(
     ctx: &mut TransparencyContext,
     paper: &PaperId,
@@ -252,8 +253,8 @@ pub fn run_transparency(
 /// step runs as in [`run_transparency`], with `ctx.model` (the command passes
 /// the run's). A complete run is refused as [`TransparencyRunError::Internal`],
 /// a run made with an earlier prompt as
-/// [`TransparencyRunError::EarlierRules`]; no such run is
-/// [`StoreError::NotFound`].
+/// [`TransparencyRunError::EarlierRules`], a window too small for the paper as
+/// [`TransparencyRunError::TooLong`]; no such run is [`StoreError::NotFound`].
 pub fn continue_transparency(
     ctx: &mut TransparencyContext,
     run_id: i64,
@@ -265,7 +266,7 @@ pub fn continue_transparency(
 }
 
 /// Logs a call's failure as the other run tabs do: a stop as info, a store
-/// failure or defect as an error, a model failure as a warning.
+/// failure or defect as an error, a model failure or a refusal as a warning.
 fn log_failure(result: &Result<i64, TransparencyRunError>, what: &str) {
     match result {
         Ok(_) => {}
@@ -454,7 +455,7 @@ fn drive(
         match asked {
             Ok(reply) => {
                 save_step(db, step.id, &reply)?;
-                // The reply is kept; the run goes on at the next Continue.
+                // The reply is kept; what is left runs at the next Continue.
                 cancelled(calls.stop)?;
             }
             Err(e) => {
@@ -496,6 +497,7 @@ pub(crate) mod tests {
     use bmlib::agents::{ChatJsonError, ChatJsonOutcome};
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::llm::LLMMessage;
+    use bmlib::quality::prisma2020_models::Judgement;
     use rusqlite::Connection;
     use serde_json::{json, Value};
     use std::sync::atomic::Ordering;
@@ -716,6 +718,19 @@ pub(crate) mod tests {
             .collect()
     }
 
+    /// Each step the events announced as `(index, of)`, in order.
+    fn steps(events: &Mutex<Vec<TransparencyEvent>>) -> Vec<(usize, usize)> {
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                TransparencyEvent::Step { index, of, .. } => Some((*index, *of)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// A paper that fits is one question over the whole text, cited, complete.
     #[test]
     fn a_short_paper_is_one_step() {
@@ -769,11 +784,9 @@ pub(crate) mod tests {
             .unwrap()
             .condensed_from_chars
             .is_some());
-        let last = events.lock().unwrap().iter().rev().find_map(|e| match e {
-            TransparencyEvent::Step { index, of, label } => Some((*index, *of, label.clone())),
-            _ => None,
-        });
-        assert_eq!(last, Some((5, 5, "Re-check: Registration".into())));
+        // The question is announced as the only step; its reply adds four.
+        assert_eq!(steps(&events), vec![(1, 1), (2, 5), (3, 5), (4, 5), (5, 5)]);
+        assert_eq!(labels(&events).last().unwrap(), "Re-check: Registration");
     }
 
     /// A failure after the retries fails the step; Continue asks it again,
@@ -808,6 +821,11 @@ pub(crate) mod tests {
         let run = stored(&mut c, id);
         assert_eq!(run.canonical_id, cid);
         assert_eq!(run.status(), RunStatus::Complete);
+        // The quote is the run's own text's: on the newer one it is not found.
+        let funding = &run.steps[0].reply.as_ref().unwrap().statements[0];
+        assert_eq!(funding.judgement, Judgement::Reported);
+        assert_eq!(funding.quoted.citations.len(), 1);
+        assert_eq!(run.steps[0].error, None);
         let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
         assert!(matches!(
             continue_transparency(&mut ctx, id, &stop),
@@ -823,8 +841,168 @@ pub(crate) mod tests {
         let model = FakeModel;
         let mut chat = FakeChat::new(|_, _| refused());
         let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
-        assert!(run_transparency(&mut ctx, &p, &stop).is_err());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(
+            matches!(
+                r,
+                Err(TransparencyRunError::Proposal(
+                    ProposalError::RequestFailed { .. }
+                ))
+            ),
+            "{r:?}"
+        );
         assert_eq!(chat.asked.len(), 1);
+    }
+
+    /// A call that fails as Stop is pressed is not retried and does not fail
+    /// its step: the step stays pending, without an error.
+    #[test]
+    fn a_failure_at_a_stop_leaves_the_step_pending() {
+        let (mut c, p, cid) = store_with(TRIAL);
+        let stop = AtomicBool::new(false);
+        let model = FakeModel;
+        let mut chat = FakeChat::new(|_, _| transport()).stopping(0, &stop);
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::Cancelled)), "{r:?}");
+        assert_eq!(chat.asked.len(), 1);
+        let id = latest_run(&mut c, &p, cid).unwrap().unwrap();
+        let run = stored(&mut c, id);
+        assert_eq!(
+            (run.steps[0].status, &run.steps[0].error),
+            (StepStatus::Pending, &None)
+        );
+    }
+
+    /// A reply bmlib cannot read, and cannot on its own second ask, fails the
+    /// step as `unreadable` without a backoff retry on top; Continue with a
+    /// good reply completes the run.
+    #[test]
+    fn an_unreadable_reply_fails_the_step() {
+        let (mut c, p, cid) = store_with(TRIAL);
+        let stop = AtomicBool::new(false);
+        let model = FakeModel;
+        let mut chat = FakeChat::new(|n, asked| {
+            if n < 2 {
+                Ok(json!({}))
+            } else {
+                answer(asked, |_| "reported")
+            }
+        });
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(
+            matches!(
+                r,
+                Err(TransparencyRunError::Proposal(ProposalError::Unreadable(_)))
+            ),
+            "{r:?}"
+        );
+        assert_eq!(chat.asked.len(), 2);
+        let id = latest_run(&mut c, &p, cid).unwrap().unwrap();
+        let run = stored(&mut c, id);
+        assert_eq!(run.steps[0].status, StepStatus::Failed);
+        assert_eq!(run.steps[0].error.as_ref().unwrap().kind, "unreadable");
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        continue_transparency(&mut ctx, id, &stop).unwrap();
+        assert_eq!(stored(&mut c, id).status(), RunStatus::Complete);
+    }
+
+    /// A claim whose quote is not in the paper is stored as not reported and
+    /// unbacked, the quote kept as not found, and cites nothing.
+    #[test]
+    fn an_unlocated_quote_is_stored_unbacked() {
+        let (mut c, p, cid) = store_with(TRIAL);
+        let stop = AtomicBool::new(false);
+        let model = FakeModel;
+        let lost = "The sponsor had no role in the design of the study.";
+        let mut chat = FakeChat::new(move |_, asked| {
+            let statements: Vec<Value> = asked
+                .iter()
+                .map(|s| json!({"statement": s.as_str(), "judgement": "reported", "explanation": "Because.", "quotes": [lost]}))
+                .collect();
+            Ok(
+                json!({ "statements": statements, "funders": [], "conflicts": [], "registry_ids": [] }),
+            )
+        });
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let id = run_transparency(&mut ctx, &p, &stop).unwrap();
+        let run = stored(&mut c, id);
+        let funding = &run.steps[0].reply.as_ref().unwrap().statements[0];
+        assert_eq!(
+            (funding.judgement, funding.model_judgement, funding.unbacked),
+            (Judgement::NotReported, Judgement::Reported, true)
+        );
+        assert_eq!(funding.quoted.quotes_not_found, vec![lost.to_string()]);
+        assert!(funding.quoted.citations.is_empty());
+        assert!(!crate::transparency_store::has_citations(&mut c, cid).unwrap());
+    }
+
+    /// Continue after a stop asks each pending re-check alone, never the
+    /// question again, counting on from the steps done; a re-check that
+    /// fails leaves the question done and the later ones pending.
+    #[test]
+    fn continue_runs_the_pending_rechecks() {
+        let (mut c, p, cid) = store_with(&long_trial(600));
+        let stop = AtomicBool::new(false);
+        let model = FakeModel;
+        // Call 0 is the question; call 2 (the second re-check) is refused once.
+        let mut chat = FakeChat::new(|n, asked| {
+            if n == 2 {
+                refused()
+            } else {
+                answer(asked, |_| "not_reported")
+            }
+        })
+        .stopping(0, &stop);
+        let mut ctx = context(&mut c, &mut chat, &model, tight_window(), Arc::default());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::Cancelled)), "{r:?}");
+        let id = latest_run(&mut c, &p, cid).unwrap().unwrap();
+        stop.store(false, Ordering::SeqCst);
+
+        let events = Arc::default();
+        let mut ctx = context(
+            &mut c,
+            &mut chat,
+            &model,
+            tight_window(),
+            Arc::clone(&events),
+        );
+        let r = continue_transparency(&mut ctx, id, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::Proposal(_))), "{r:?}");
+        let run = stored(&mut c, id);
+        let statuses: Vec<_> = run.steps.iter().map(|s| s.status).collect();
+        assert_eq!(
+            statuses,
+            vec![
+                StepStatus::Done,
+                StepStatus::Done,
+                StepStatus::Failed,
+                StepStatus::Pending,
+                StepStatus::Pending,
+                StepStatus::Pending,
+            ]
+        );
+        assert_eq!(run.steps[2].error.as_ref().unwrap().kind, "request_failed");
+        assert_eq!(steps(&events), vec![(2, 6), (3, 6)]);
+
+        let events = Arc::default();
+        let mut ctx = context(
+            &mut c,
+            &mut chat,
+            &model,
+            tight_window(),
+            Arc::clone(&events),
+        );
+        continue_transparency(&mut ctx, id, &stop).unwrap();
+        assert_eq!(stored(&mut c, id).status(), RunStatus::Complete);
+        assert_eq!(steps(&events), vec![(3, 6), (4, 6), (5, 6), (6, 6)]);
+        // One question, then one statement a call: seven calls with the refusal.
+        assert_eq!(chat.asked.len(), 7);
+        assert_eq!(chat.asked[0], Statement::ALL.to_vec());
+        assert!(chat.asked[1..].iter().all(|a| a.len() == 1));
+        assert_eq!(chat.asked[3], vec![Statement::ConflictsOfInterest]);
     }
 
     /// A reply that arrives as Stop is pressed is kept; the re-checks it
@@ -869,7 +1047,8 @@ pub(crate) mod tests {
         assert!(chat.asked.is_empty());
     }
 
-    /// No text, an unconfirmed text and a window too small store nothing.
+    /// No text and a window too small ask nothing, and the second stores
+    /// nothing.
     #[test]
     fn refusals_store_nothing() {
         let stop = AtomicBool::new(false);

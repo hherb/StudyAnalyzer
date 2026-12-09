@@ -28,19 +28,19 @@
    * `view`: the paper's latest text. One that neither passed the full-text check
    *   nor was confirmed shows the earlier conversations but takes no question.
    * `question`: the question box's text (bindable, so it outlives a trip to Settings).
-   * `busy`: whether an answer, download, PICO, PRISMA, transparency or evidence run or load
-   *   is running (bindable, read by the parent). The chat's own controls wait
-   *   only for the chat's work.
-   * `older`: whether the text in use shows an earlier version than `view`'s: the
-   *   PICO, PRISMA, transparency or evidence run's on its tab, otherwise the chat's
-   *   (bindable, read by the parent, so the banner never offers to confirm a
-   *   text not on screen).
-   * `onerror`: called with every failure to show, already logged; `needs_embedder`
-   *   is handled here and never passed on, nor is an automatic PICO, PRISMA,
-   *   transparency or evidence run's missing model or key, nor such a run's `not_full_text`
-   *   (both shown in the tab).
-   * `onsettings`: opens Settings (the PICO, PRISMA, transparency or evidence tab's button
-   *   when no model or key is set).
+   * `busy`: whether an answer, download, PICO, PRISMA, transparency or evidence
+   *   run or load is running (bindable, read by the parent). The chat's own
+   *   controls wait only for the chat's work.
+   * `older`: whether the text in use shows an earlier version than `view`'s:
+   *   the PICO, PRISMA, transparency or evidence run's on its tab, otherwise
+   *   the chat's (bindable, read by the parent, so the banner never offers to
+   *   confirm a text not on screen).
+   * `onerror`: called with every failure to show, already logged;
+   *   `needs_embedder` is handled here and never passed on, nor is an automatic
+   *   PICO, PRISMA, transparency or evidence run's missing model or key, nor
+   *   such a run's `not_full_text` (both shown in the tab).
+   * `onsettings`: opens Settings (the PICO, PRISMA, transparency or evidence
+   *   tab's button when no model or key is set).
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
@@ -72,7 +72,7 @@
   import { continueOffered, earlierIncomplete, prismaMarks, type PrismaCite } from "../lib/prisma";
   import {
     continueOffered as transparencyContinueOffered,
-    earlierIncomplete as transparencyEarlierIncomplete,
+    autoRunHeld as transparencyAutoRunHeld,
     transparencyMarks,
     type TransparencyCite,
   } from "../lib/transparency";
@@ -397,7 +397,7 @@
   /** Opens the Transparency tab, as `openPrisma`. */
   function openTransparency() {
     tab = "transparency";
-    transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyEarlierIncomplete(v), null);
+    transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyAutoRunHeld(v), null);
   }
 
   /** Continues the transparency run shown, on its own model and text; it stays shown after. */
@@ -766,6 +766,7 @@
         <TransparencyTab
           run={transparency.shown}
           readOnly={transparency.readOnly}
+          currentError={transparency.view?.current_error ?? null}
           latestCanonicalId={transparency.view?.canonical_id ?? view.canonical_id}
           current={transparency.current}
           oncite={(cite) => {

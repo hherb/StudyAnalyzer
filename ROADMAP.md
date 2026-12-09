@@ -150,8 +150,8 @@ blinding setting) is merged (PR #185; its follow-ups #186 and #187 in PR
 (`2026-12-09-transparency-design.md`): the bmlib agent (PR #863) and the tab
 (plan 2) are built; its disclosure-completeness axis on the Overview is next.
 
-Further analysis tabs (transparency: the Overview's step 3 above), each its
-own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
+Further analysis tabs (the Transparency tab is built; its Overview axis is
+step 3 above), each its own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
 run-tab lifecycle is the one to reuse); "study assessment" is covered by the
 Evidence weight tab (a non-goal of the Overview's design); fetching a
 review's supplements (and open registry records), so *reported elsewhere,

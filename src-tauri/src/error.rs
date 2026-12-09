@@ -908,7 +908,7 @@ mod tests {
     }
 
     /// Each `TransparencyRunError` maps to its kind; the model's failure
-    /// names the provider, and a refused key reads as a chat's.
+    /// names the provider, and a refused key is `needs_api_key`.
     #[test]
     fn each_transparency_error_maps_to_a_kind() {
         let c = |e: TransparencyRunError| CommandError::from_transparency(e, "anthropic");

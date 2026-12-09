@@ -693,18 +693,28 @@ in flight and what is owed stays in `HANDOVER.md`.
   is done); there is no status column.
 - **`save_step` adds the re-checks in its own transaction**: a condensed
   assess reply gets one pending re-check per statement shown
-  `not_reported`, in `Statement::ALL` order.
+  `not_reported`, in `Statement::ALL` order. A save also clears the error
+  an earlier failure left on the step.
+- **A re-check not done is said** (`StatementView.recheck_owed`, pending
+  or failed): the statement reads *Not final*, and the ties line says *Not
+  complete* in place of "none declared" while funding's or conflicts' is
+  owed. The line also counts the ties left out as unbacked.
 - **Continue** resets failed steps and runs the pending ones on the run's
   own text and model; it refuses a complete run and one on an older
   `prompt_version` (`EarlierRules`, *Re-run* only). Opening the tab starts
-  no run while an earlier one is incomplete. A reply that arrives as Stop
-  is pressed is kept.
+  no run while another is incomplete that Continue can finish (`autoRunHeld`;
+  a run summary carries `earlier_rules` for it). A reply that arrives as
+  Stop is pressed is kept.
+- **A newest run that cannot be read is held apart**
+  (`TransparencyView.current_error`, as the Evidence tab's, #165): the tab
+  says why, starts no run of its own and still offers one. The stored
+  format is bmlib's, so a later bmlib may refuse an old reply.
 - **Unbacked facts** (no located quote) are flagged and never counted in
   `industry_ties`. **IDs found in the text** are bmlib's
   `registry_ids_found`, skipping the IDs the model named and the reference
   list (`reference_spans`, sections headed by `REFERENCE_HEADINGS`); empty
   until `registration` is answered.
-- **The tab is the third `RunTab`** and reuses the Evidence tab's
+- **The tab is the fourth `RunTab`** and reuses the Evidence tab's
   `QuotesView`, `EvidenceQuotes` and `{key, index}` citations (`citeKeys`),
   and PRISMA's judgement words, chips and `FailedPartView`. Each
   statement's facts show beneath it.

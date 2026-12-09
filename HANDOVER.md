@@ -25,9 +25,9 @@ built*.
   into them. What each pin brought: `git log -p Cargo.toml` and this
   file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
-  than `markdown-2` re-derives on its next open unless a conversation turn
-  or a PICO, PRISMA or transparency citation points into it
-  (`open::has_dependents`).
+  than `markdown-2` re-derives on its next open unless something points
+  into it (`open::has_dependents`: a conversation turn, a citation of any
+  tab, or a mark of the reader's appraisal).
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`): phase 2, 2a–2d (PRs #10, #51, #59, #62, #75, #77);
   phase 3, the shared paper library (PRs #116 to #146, lite's steps 3 and
@@ -40,16 +40,17 @@ built*.
   20) and retraction axis (PR #190, migration 21; lite's reading of the
   shared copy is lite issue #854); run progress bars (PR #191). Their hand
   checks are owed (below).
-- **On this branch**: the Transparency tab (plan 2, migration 22). Tests at
-  head: core 934 passed and 1 ignored, src-tauri 126, vitest 382.
+- **On this branch**: the Transparency tab (plan 2, migration 22; PR #194,
+  its review's leftovers in **#195**). Tests at head: core 943 passed and 1
+  ignored, src-tauri 126, vitest 384.
 
 ## Next
 
 1. **The Overview, step 3: transparency** (design
    `2026-12-09-transparency-design.md`). The agent (bmlib #863) and the tab
    (plan 2) are built; next plan Transparency 3, the disclosure axis on
-   the Overview, from `transparency_view`. Step 2's
-   minor follow-ups are **#189**. The run progress bars' follow-up (a
+   the Overview, from `transparency_view`. The tab's review follow-ups are
+   **#195**. Step 2's minor follow-ups are **#189**. The run progress bars' follow-up (a
    failed or overrunning step leaves the bar and estimate silent) is
    **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
@@ -80,8 +81,10 @@ built*.
 - **Hand check of the Transparency tab** (`pnpm tauri dev`): [ ] first open
   runs once, five chips with `[n]` buttons highlighting the paper; [ ] a
   long paper condenses, then re-checks each *not reported*; [ ] facts under
-  their statements, the ties line, an ID the model missed; [ ] Stop, then
-  *Continue*; the Overview shows the bar.
+  their statements, the ties line, an ID the model missed; [ ] Stop on a
+  long paper after its first step: the statements left read *Not final*,
+  the ties line *Not complete*, then *Continue* finishes them; [ ] the
+  Overview shows the bar.
 
 - **Hand check of the run progress bars**, with `pnpm tauri dev`:
   - [ ] an Evidence run: *Step 1*, *Step 2* with a moving bar, then *n of

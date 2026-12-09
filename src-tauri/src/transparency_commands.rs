@@ -30,7 +30,7 @@ const TRANSPARENCY_RUNNING: &str = "A transparency assessment is already running
 /// paper's) is refused with.
 const TRANSPARENCY_RUN_NOT_STORED: &str = "That transparency run is not stored.";
 
-/// What the stop log and the stored-view error name the run as.
+/// What the event log, the stop log and the stored-view error name the run as.
 const WHAT: &str = "transparency";
 
 /// What the tab of paper `paper_id` opens with; `not_full_text` for a paper

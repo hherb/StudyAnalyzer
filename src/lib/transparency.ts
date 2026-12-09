@@ -1,6 +1,6 @@
 // What the Transparency tab shows and when it runs: labels, notes, the industry
-// ties line, citation groups and marks. The run lifecycle is PRISMA's
-// (`runTab.svelte.ts`); auto-run, the first run and the caption are PICO's.
+// ties line, citation groups, marks and the run's caption. The run lifecycle is
+// PRISMA's (`runTab.svelte.ts`); auto-run and the first run are PICO's.
 import type {
   PrismaCitationView,
   StatementView,
@@ -95,11 +95,14 @@ export function transparencyMarks(
 /** The note on a claim shown as not reported for want of a located quote. */
 const UNBACKED_NOTE = "Not reported: the model's claim could not be checked against the paper";
 
+/** The note on a statement whose re-check was added and has not finished: the answer shown may still change. */
+const RECHECK_OWED_NOTE = "Not final: its check on its own has not run";
+
 /**
  * How a statement was judged, joined by " · ": its claim unbacked (naming
  * what the model said), re-checked (naming the first judgement) or judged from
- * a condensed paper. Null when none applies. Lost quotes show with the quotes
- * (`EvidenceQuotes`).
+ * a condensed paper, and a re-check still owed. Null when none applies. Lost
+ * quotes show with the quotes (`EvidenceQuotes`).
  */
 export function statementNote(s: StatementView): string | null {
   const notes: string[] = [];
@@ -108,14 +111,35 @@ export function statementNote(s: StatementView): string | null {
     const first = judgementLabel(s.first_judgement).toLowerCase();
     notes.push(`Checked again on its own (first ${first})${s.condensed ? ", on a condensed paper" : ""}`);
   } else if (s.condensed) notes.push("Judged from a condensed paper");
+  if (s.recheck_owed) notes.push(RECHECK_OWED_NOTE);
   return notes.length ? notes.join(" · ") : null;
 }
 
-/** The line under the statements naming the industry ties, or that none were declared; null until funding and conflicts are both answered. */
+/**
+ * The line under the statements, joined by " · ": the industry ties, or that
+ * none were declared; *Not complete* while a re-check of funding or conflicts
+ * is owed (in place of "none", which is not known yet); and how many ties the
+ * model named were left out for want of a located quote (industry funders and
+ * conflicts). Null until funding and conflicts are both answered.
+ */
 export function tiesLine(run: TransparencyRunView): string | null {
-  const answered = (name: string) => run.statements.some((s) => s.statement === name && s.judgement !== null);
-  if (!answered("funding") || !answered("conflicts_of_interest")) return null;
-  return run.industry_ties.length ? `Industry ties: ${run.industry_ties.join("; ")}` : "No industry ties declared";
+  const both = (["funding", "conflicts_of_interest"] as const).map((name) =>
+    run.statements.find((s) => s.statement === name),
+  );
+  if (both.some((s) => s === undefined || s.judgement === null)) return null;
+  const owed = both.some((s) => s?.recheck_owed);
+  const unchecked = run.funders.filter((f) => f.industry && f.unbacked).length + run.conflicts.filter((c) => c.unbacked).length;
+  const parts: string[] = [];
+  if (run.industry_ties.length) parts.push(`Industry ties: ${run.industry_ties.join("; ")}`);
+  else if (!owed) parts.push("No industry ties declared");
+  if (owed) parts.push("Not complete: a check of funding or conflicts has not run");
+  if (unchecked) parts.push(`${unchecked} named by the model could not be checked against the paper`);
+  return parts.join(" · ");
+}
+
+/** What the tab says when its newest run cannot be read: why, and that a new run is the way on (as the evidence tab's). */
+export function currentErrorNote(error: string): string {
+  return `The latest transparency run cannot be read: ${error}. It is kept; a new run can be started.`;
 }
 
 /**
@@ -130,9 +154,14 @@ export function runningNote(event: TransparencyEvent | null, stopping: boolean):
   return picoRunningNote(event, false);
 }
 
-/** Whether an earlier run is left incomplete; opening the tab then starts no run of its own (as PRISMA's). */
-export function earlierIncomplete(view: TransparencyView): boolean {
-  return view.earlier.some((r) => r.status === "incomplete");
+/**
+ * Whether opening the tab starts no run of its own: the newest run cannot be
+ * read (the tab says why first), or another run is left incomplete that
+ * Continue can still finish (as PRISMA's; one made with an earlier prompt
+ * cannot be continued, so it holds nothing back).
+ */
+export function autoRunHeld(view: TransparencyView): boolean {
+  return view.current_error !== null || view.earlier.some((r) => r.status === "incomplete" && !r.earlier_rules);
 }
 
 /**
@@ -144,7 +173,7 @@ export function continueOffered(shown: TransparencyRunView | null, running: bool
   return shown?.status === "incomplete" && !shown.earlier_rules && !running;
 }
 
-/** The caption under a run: its model, when, condensed from how much, on an older text. */
+/** The caption under a run: its model, when, condensed from how much, on an older text, made with an earlier prompt. */
 export function runCaption(run: TransparencyRunView, latestCanonicalId: number): string {
   const when = parseSqliteUtc(run.created_at)?.toLocaleString(undefined, CREATED_AT_FORMAT) ?? run.created_at;
   const parts = [run.model, when];

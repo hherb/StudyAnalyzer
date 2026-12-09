@@ -721,8 +721,8 @@ fn persist(
 }
 
 /// Whether spans point into canonical text `canonical_id`: a conversation turn,
-/// a PICO, PRISMA, evidence weight or transparency citation, or a mark of the reader's
-/// appraisal. Such a text is never re-derived or replaced.
+/// a PICO, PRISMA, evidence weight or transparency citation, or a mark of the
+/// reader's appraisal. Such a text is never re-derived or replaced.
 fn has_dependents(db: &mut dyn Db, canonical_id: i64) -> Result<bool, StoreError> {
     Ok(has_turns(db, canonical_id)?
         || pico_store::has_citations(db, canonical_id)?
@@ -2772,6 +2772,63 @@ mod tests {
             ..Default::default()
         };
         save_part(&mut c, part, &assessment).unwrap();
+        let (_, notices) = ready(with_ctx(&mut c, &src, |x| reopen(x, &id)).unwrap());
+        assert!(notices.is_empty(), "{notices:?}");
+        assert_eq!(count(&mut c, "canonical_texts"), 1);
+        let after = latest_canonical(&mut c, &paper).unwrap().unwrap();
+        assert_eq!(
+            (after.id, after.text.converter_version.as_str()),
+            (before.id, "old-0")
+        );
+    }
+
+    /// A text with a transparency citation is not re-derived on reopen: a run
+    /// whose funding statement is backed by the text's first character keeps
+    /// it.
+    #[test]
+    fn text_with_transparency_citations_not_rederived() {
+        use crate::transparency_store::{create_run, pending_steps, save_step};
+        use bmlib::fulltext::canonical::TextSpan;
+        use bmlib::quality::prisma2020_models::Judgement;
+        use bmlib::quality::transparency_models::{
+            Quoted, Statement, StatementAssessment, TransparencyReply,
+        };
+        use bmlib::quality::PicoCitation;
+        let mut c = open_memory_store().unwrap();
+        let src = FakeSource::new(vec![]);
+        let id = open_file(&mut c, &src, "article.xml", JATS);
+        let paper = PaperId(id.clone());
+        age_canonical(&mut c, SourceKind::Jats);
+        let before = latest_canonical(&mut c, &paper).unwrap().unwrap();
+        let run = create_run(&mut c, &paper, before.id, "m").unwrap();
+        let step = pending_steps(&mut c, run).unwrap()[0].id;
+        let first = before
+            .text
+            .span_text(TextSpan { start: 0, end: 1 })
+            .unwrap();
+        let funding = StatementAssessment {
+            statement: Statement::Funding,
+            model_judgement: Judgement::Reported,
+            judgement: Judgement::Reported,
+            unbacked: false,
+            explanation: "e".into(),
+            data_level: None,
+            quoted: Quoted {
+                citations: vec![PicoCitation {
+                    start: 0,
+                    end: 1,
+                    text: first.to_string(),
+                    similarity: 1.0,
+                    exact: true,
+                }],
+                ..Default::default()
+            },
+        };
+        let reply = TransparencyReply {
+            statements: vec![funding],
+            ..Default::default()
+        };
+        save_step(&mut c, step, &reply).unwrap();
         let (_, notices) = ready(with_ctx(&mut c, &src, |x| reopen(x, &id)).unwrap());
         assert!(notices.is_empty(), "{notices:?}");
         assert_eq!(count(&mut c, "canonical_texts"), 1);

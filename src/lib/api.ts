@@ -412,7 +412,7 @@ export interface KeyGapsView {
 }
 /** A part that failed (and has not succeeded since). */
 export interface FailedPartView {
-  /** The part's items, as `"Methods 5–13c"`. */
+  /** What failed: a PRISMA part's items, as `"Methods 5–13c"`; a transparency step, as `"Re-check: Funding"`. */
   label: string;
   /** The error's kind. A part Continue made pending again keeps its last error until it is saved. */
   error_kind: string;
@@ -537,6 +537,8 @@ export interface StatementView {
   rechecked: boolean;
   /** The first judgement, when a re-check replaced it. */
   first_judgement: string | null;
+  /** Whether a re-check of it was added and is not done: the answer shown is the condensed question's, not final. */
+  recheck_owed: boolean;
   /** The quotes backing it. */
   quotes: QuotesView;
 }
@@ -606,19 +608,27 @@ export interface TransparencyRunView {
   refused_ids: string[];
   /** IDs found in the text the model did not name; empty until `registration` is answered. */
   found_ids: FoundIdView[];
-  /** The backed industry ties: commercial funders' names, then declared conflicts. Empty means none declared. */
+  /**
+   * The backed industry ties: commercial funders' names, then declared conflicts. Empty also while funding and
+   * conflicts are unanswered or a re-check is owed, and when every tie the model named is unbacked (`tiesLine`).
+   */
   industry_ties: string[];
   /** Steps that failed (and have not succeeded since). */
   failed_steps: FailedPartView[];
 }
 /** One line of a paper's list of transparency runs. */
-export type TransparencyRunSummary = PrismaRunSummary;
+export interface TransparencyRunSummary extends PrismaRunSummary {
+  /** Whether it was made with another prompt than today's: Continue refuses it, so it never holds back a new run. */
+  earlier_rules: boolean;
+}
 /** Everything the Transparency tab opens with. */
 export interface TransparencyView {
   /** The paper's latest text, the one a run goes to. */
   canonical_id: number;
-  /** The newest run on that text, if there is one. */
+  /** The newest run on that text, if there is one that can be read. */
   current: TransparencyRunView | null;
+  /** Why the newest run on that text cannot be read, when it cannot; `current` is then null and a new run is offered. */
+  current_error: string | null;
   /** Every other run, newest first. */
   earlier: TransparencyRunSummary[];
 }

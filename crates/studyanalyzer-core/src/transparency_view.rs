@@ -8,7 +8,7 @@
 //! `registration`). Every run view holds all five statements in
 //! [`Statement::ALL`] order; one not yet answered has `judgement: None`.
 
-use bmlib::db::Db;
+use bmlib::db::{Db, DbError};
 use bmlib::fulltext::canonical::{CanonicalText, TextSpan};
 use bmlib::quality::registry_ids::registry_ids_found;
 use bmlib::quality::transparency_agent::TRANSPARENCY_PROMPT_VERSION;
@@ -50,6 +50,9 @@ pub struct StatementView {
     pub rechecked: bool,
     /// The question's judgement when a re-check replaced it.
     pub first_judgement: Option<String>,
+    /// Whether a re-check of it was added and is not done (pending or
+    /// failed): the answer shown is then the condensed question's, not final.
+    pub recheck_owed: bool,
     /// The quotes backing it.
     pub quotes: QuotesView,
 }
@@ -133,7 +136,9 @@ pub struct TransparencyRunView {
     /// `registration` is answered.
     pub found_ids: Vec<FoundIdView>,
     /// The industry ties the run found: each backed commercial funder's name
-    /// and each backed declared conflict. Empty means none declared.
+    /// and each backed declared conflict. Empty while funding and conflicts
+    /// are unanswered, and when every tie the model named is unbacked; it
+    /// means none declared only once neither statement has `recheck_owed`.
     pub industry_ties: Vec<String>,
     /// Steps that failed (and have not succeeded since), for the tab to name.
     pub failed_steps: Vec<FailedPartView>,
@@ -144,8 +149,12 @@ pub struct TransparencyRunView {
 pub struct TransparencyView {
     /// The paper's latest canonical text, the one a run goes to.
     pub canonical_id: i64,
-    /// The newest run on that text, if there is one.
+    /// The newest run on that text, if there is one that can be read.
     pub current: Option<TransparencyRunView>,
+    /// Why the newest run on that text cannot be read (a damaged row, or a
+    /// reply this bmlib cannot read), when it cannot: the tab says so and
+    /// still offers a new run.
+    pub current_error: Option<String>,
     /// Every other run, newest first.
     pub earlier: Vec<TransparencyRunSummary>,
 }
@@ -253,6 +262,11 @@ fn statement_view(
         condensed: false,
         rechecked: false,
         first_judgement: None,
+        recheck_owed: steps.iter().any(|s| {
+            s.kind == StepKind::Recheck
+                && s.statement == Some(statement)
+                && s.status != StepStatus::Done
+        }),
         quotes: t.quotes(&Quoted::default())?,
     };
     let Some((reply, rechecked)) = source(steps, statement) else {
@@ -315,8 +329,32 @@ pub fn reference_spans(text: &CanonicalText) -> Vec<(usize, usize)> {
     spans
 }
 
+/// Warns of each done step whose reply lacks a statement it asked. bmlib's
+/// reader refuses such a reply, so the view falling back for one (to the
+/// question's answer, or to none) is a defect to see in the log.
+fn warn_of_unanswered(run: &StoredTransparencyRun) {
+    for step in &run.steps {
+        let Some(reply) = &step.reply else { continue };
+        let asked = match step.statement {
+            Some(s) => vec![s],
+            None => Statement::ALL.to_vec(),
+        };
+        for s in asked {
+            if !reply.statements.iter().any(|a| a.statement == s) {
+                log::warn!(
+                    "transparency run {}: step {} is done without an answer on {}",
+                    run.id,
+                    step.id,
+                    s.as_str()
+                );
+            }
+        }
+    }
+}
+
 /// Run `run` as shown.
 fn run_view(run: &StoredTransparencyRun) -> Result<TransparencyRunView, StoreError> {
+    warn_of_unanswered(run);
     let t = RunText {
         text: &run.text,
         offsets: utf16_offsets(&run.text.text),
@@ -453,14 +491,32 @@ pub fn transparency_run_view(
 }
 
 /// What the tab opens with: the newest run on the paper's latest text and the
-/// others. A paper with no text is [`StoreError::NotFound`].
+/// others. A paper with no text is [`StoreError::NotFound`]. A newest run
+/// that cannot be read ([`StoreError::Corrupt`], or a column of the wrong
+/// type) is logged and held apart in `current_error`, as the evidence tab
+/// does, so one damaged row never leaves the tab without a way to run again.
 pub fn transparency_view(db: &mut dyn Db, paper: &PaperId) -> Result<TransparencyView, StoreError> {
     let canonical_id = latest_canonical_id(db, paper)?
         .ok_or_else(|| StoreError::NotFound(format!("full text of paper {}", paper.as_str())))?;
     let current_id = latest_run(db, paper, canonical_id)?;
-    let current = current_id
+    let held_apart = |why: String| {
+        log::error!(
+            "paper {}: its newest transparency run cannot be read: {why}",
+            paper.as_str()
+        );
+        (None, Some(why))
+    };
+    let (current, current_error) = match current_id
         .map(|id| transparency_run_view(db, id))
-        .transpose()?;
+        .transpose()
+    {
+        Ok(current) => (current, None),
+        Err(StoreError::Corrupt(why)) => held_apart(why),
+        // SQLite does not enforce column types, so this is damage too. A
+        // failing database still fails the view.
+        Err(StoreError::Db(e @ DbError::Column(_))) => held_apart(e.to_string()),
+        Err(e) => return Err(e),
+    };
     let earlier = runs(db, paper)?
         .into_iter()
         .filter(|r| Some(r.id) != current_id)
@@ -468,6 +524,7 @@ pub fn transparency_view(db: &mut dyn Db, paper: &PaperId) -> Result<Transparenc
     Ok(TransparencyView {
         canonical_id,
         current,
+        current_error,
         earlier,
     })
 }
@@ -560,6 +617,9 @@ mod tests {
         assert_eq!(v.condensed_from_chars, Some(9000));
         assert_eq!(v.statements[0].judgement.as_deref(), Some("not_reported"));
         assert!(v.statements[0].condensed);
+        // Only funding was not reported, so only its re-check is owed.
+        let owed: Vec<_> = v.statements.iter().map(|s| s.recheck_owed).collect();
+        assert_eq!(owed, vec![true, false, false, false, false]);
         assert!(v.funders[0].unbacked && v.funders[0].industry);
         assert_eq!(
             v.industry_ties,
@@ -590,7 +650,7 @@ mod tests {
         assert_eq!(v.status, RunStatus::Complete);
         let funding = &v.statements[0];
         assert_eq!(funding.judgement.as_deref(), Some("reported"));
-        assert!(funding.rechecked);
+        assert!(funding.rechecked && !funding.recheck_owed);
         assert_eq!(funding.first_judgement.as_deref(), Some("not_reported"));
         assert_eq!(funding.quotes.citations[0].text, "Funded by Pfizer.");
         assert_eq!(v.funders.len(), 1);
@@ -613,10 +673,96 @@ mod tests {
         let text = canonical_from_markdown(PAPER).text;
         let byte = text.find("Registered").unwrap();
         assert_eq!(cited.span.start, text[..byte].encode_utf16().count());
+        let byte = text.find("ISRCTN12345678").unwrap();
+        let start = text[..byte].encode_utf16().count();
+        assert_eq!(
+            (v.found_ids[0].span.start, v.found_ids[0].span.end),
+            (start, start + "ISRCTN12345678".len())
+        );
     }
 
-    /// A numbered `References` heading is found; a section of a lower level
-    /// ends it, one nested inside does not.
+    /// A re-check that fails is named, its statement still shown from the
+    /// question and still owed its re-check.
+    #[test]
+    fn a_failed_recheck_is_named_and_owed() {
+        let (mut c, _, id) = condensed_run();
+        let step = pending_steps(&mut c, id).unwrap()[0].id;
+        fail_step(&mut c, step, "request_failed", "down").unwrap();
+        let v = transparency_run_view(&mut c, id).unwrap();
+        let funding = &v.statements[0];
+        assert_eq!(funding.judgement.as_deref(), Some("not_reported"));
+        assert!(funding.recheck_owed && !funding.rechecked);
+        assert_eq!(v.failed_steps.len(), 1);
+        assert_eq!(v.failed_steps[0].label, "Re-check: Funding");
+    }
+
+    /// Only a backed commercial funder and a backed conflict are ties; a
+    /// conflict without an author is its declaration alone.
+    #[test]
+    fn industry_ties_need_backing() {
+        let quotes = |backed: bool| QuotesView {
+            citations: vec![],
+            quotes_not_found: if backed { vec![] } else { vec!["q".into()] },
+            quotes_contradicted: vec![],
+            quotes_dropped: 0,
+        };
+        let funder = |name: &str, industry: bool, backed: bool| FunderView {
+            name: name.into(),
+            industry,
+            unbacked: !backed,
+            quotes: quotes(backed),
+        };
+        let conflict = |author: Option<&str>, backed: bool| ConflictView {
+            author: author.map(str::to_string),
+            declared: "fees".into(),
+            unbacked: !backed,
+            quotes: quotes(backed),
+        };
+        let ties = industry_ties(
+            &[
+                funder("Pfizer", true, true),
+                funder("Acme Pharma", true, false),
+                funder("NIH", false, true),
+                funder("A charity", false, false),
+            ],
+            &[
+                conflict(Some("A. Smith"), true),
+                conflict(None, true),
+                conflict(Some("B. Jones"), false),
+            ],
+        );
+        assert_eq!(ties, vec!["Pfizer", "A. Smith: fees", "fees"]);
+    }
+
+    /// A newest run whose stored reply cannot be read is held apart with its
+    /// reason: the view still loads, lists the other runs, and a new run
+    /// becomes current.
+    #[test]
+    fn an_unreadable_current_run_is_held_apart() {
+        let (mut c, p, cid) = store_with(PAPER);
+        let first = create_run(&mut c, &p, cid, "m").unwrap();
+        let damaged = create_run(&mut c, &p, cid, "m").unwrap();
+        bmlib::db::execute(
+            &mut c,
+            "UPDATE transparency_steps SET status = 'done', reply_json = '{\"statements\": 1}'
+             WHERE run_id = ?",
+            &[bmlib::db::Value::from(damaged)],
+        )
+        .unwrap();
+        let v = transparency_view(&mut c, &p).unwrap();
+        assert!(v.current.is_none());
+        let why = v.current_error.unwrap();
+        assert!(why.contains("its reply cannot be read"), "{why}");
+        assert_eq!(v.earlier.len(), 1);
+        assert_eq!(v.earlier[0].id, first);
+        let third = create_run(&mut c, &p, cid, "m").unwrap();
+        let v = transparency_view(&mut c, &p).unwrap();
+        assert_eq!((v.current.unwrap().id, v.current_error), (third, None));
+        assert_eq!(v.earlier.len(), 2);
+    }
+
+    /// A numbered `References` heading is found; the next section of its own
+    /// level ends it, one nested inside does not.
     #[test]
     fn reference_spans_cover_the_list() {
         let text = canonical_from_markdown(
@@ -658,6 +804,7 @@ mod tests {
         assert_eq!(v.failed_steps[0].label, "All five statements");
         assert_eq!(v.failed_steps[0].error_message, "down");
         assert!(v.earlier_rules);
+        assert!(runs(&mut c, &p).unwrap()[0].earlier_rules);
     }
 
     /// The tab's view: the newest run on the latest text is current, the rest

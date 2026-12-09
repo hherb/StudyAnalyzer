@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A Transparency tab on the run-tab pattern. It shows a model's reading of the paper's five transparency statements (funding, conflicts of interest, data availability, author contributions, registration). Each statement has its shown judgement, explanation and `[n]` citations, with the facts beside it.
+**Goal:** A Transparency tab on the run-tab pattern. It shows a model's reading of the paper's five transparency statements (funding, conflicts of interest, data availability, author contributions, registration). Each statement has its shown judgement, explanation and `[n]` citations, with the facts beneath it.
 
 **Architecture:** Three new core modules, each a sibling of PRISMA's:
 - `transparency_store.rs` holds the rows: a run and its steps, each done step holding bmlib's reply as JSON.
@@ -160,9 +160,9 @@ Tauri gets `transparency_commands.rs`, which uses the shared `stop_slot`, `event
 
 ### Task 7: Docs
 
-- [x] DECISIONS gets a *Transparency (plan 2)* section with this plan's calls.
-- [x] HANDOVER: state, next (step 3: the axis), and a hand check of the tab.
-- [x] ROADMAP. This plan's *Changed while building*.
+- [ ] DECISIONS gets a *Transparency (plan 2)* section with this plan's calls.
+- [ ] HANDOVER: state, next (step 3: the axis), and a hand check of the tab.
+- [ ] ROADMAP. This plan's *Changed while building*.
 
 ## Changed while building
 
@@ -170,7 +170,9 @@ Tauri gets `transparency_commands.rs`, which uses the shared `stop_slot`, `event
   Evidence tab's `QuotesView` (citations as `PrismaCitationView`), shown
   by `EvidenceQuotes.svelte`; failed steps are PRISMA's `FailedPartView`.
   No new `CitationView` or `FailedStepView`. TS's `TransparencyRunSummary`
-  is an alias of `PrismaRunSummary`.
+  extends `PrismaRunSummary` with `earlier_rules`.
+- **The stored run** has no `paper_id` (nothing reads it), and a step's
+  error is a `StepError {kind, message}`, not a pair.
 - **A citation in focus is the Evidence tab's `{key, index}`**
   (`TransparencyCite = EvidenceCite`), keyed by `citeKeys` (`s.‹statement›`,
   `f‹i›`, `c‹i›`, `r‹i›`, `found`), not `{statement, fact, index}`: the
@@ -185,3 +187,12 @@ Tauri gets `transparency_commands.rs`, which uses the shared `stop_slot`, `event
   (bmlib's enum is `non_exhaustive`) to `"other"`.
 - **Task 1**: the re-pin's two new `Problem` variants hold no record
   (`library_clear::unread_records`).
+- **From the review (PR #194)**, each in DECISIONS:
+  - `save_step` clears the step's error, as the plan said it would.
+  - `StatementView.recheck_owed`, and a ties line that says *Not complete*
+    and counts the unbacked ties.
+  - `TransparencyView.current_error` for a newest run that cannot be read.
+  - `TransparencyRunSummary.earlier_rules` and `autoRunHeld` (was
+    `earlierIncomplete`): an incomplete run on an earlier prompt no longer
+    holds back the automatic run.
+  - The leftovers are issue #195.

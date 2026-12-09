@@ -62,7 +62,7 @@ use studyanalyzer_core::transparency_store::{
     pending_steps as pending_transparency_steps, save_step,
 };
 use studyanalyzer_core::transparency_view::{
-    transparency_run_view, transparency_view, TransparencyRunView, TransparencyView,
+    transparency_run_view, transparency_view, FoundIdView, TransparencyRunView, TransparencyView,
 };
 use studyanalyzer_core::view::{
     conversation_view, paper_view, pico_run_view, pico_view, ConversationView, InterrogatorView,
@@ -691,12 +691,13 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
 }
 
 /// Transparency on [`PAPER`]: an earlier run whose question failed, then a
-/// run whose question, judged from a digest, reported funding (cited at
-/// `Body 😀 text.`, its industry funder backed, a non-industry one unbacked,
-/// a conflict declared) and left the rest not reported (registration
-/// unbacked, with a refused ID), and whose funding re-check is done, the
-/// other three pending. The view (the failed run `earlier`) and the run's own
-/// view. Times are pinned.
+/// run whose question, judged from a digest, found all five statements not
+/// reported (registration's claim unbacked, with an unbacked and a refused
+/// ID) and declared a conflict, cited at `Body 😀 text.`. Its funding
+/// re-check is done and reports funding (cited there too, its industry
+/// funder backed, a non-industry one unbacked); the other four re-checks are
+/// pending. The view (the failed run `earlier`) and the run's own view.
+/// Times are pinned.
 fn transparency() -> (TransparencyView, TransparencyRunView) {
     use bmlib::quality::prisma2020_models::Judgement;
     use bmlib::quality::transparency_models::{
@@ -1537,6 +1538,12 @@ fn contract() -> Value {
         "transparency_condensing": TransparencyEvent::Condensing { batch: 1, batches: 2, level: 0 },
         "transparency_condensed": TransparencyEvent::Condensed,
         "transparency_other": TransparencyEvent::Other { stage: "s".into(), message: "m".into() },
+        // [`PAPER`] holds no registry ID, so a found one is pinned on its own:
+        // `ISRCTN12345678` after one astral character (two UTF-16 units).
+        "transparency_found_id": FoundIdView {
+            id: "ISRCTN12345678".into(),
+            span: Utf16Span { start: 2, end: 16 },
+        },
         "evidence_step": EvidenceEvent::Step { label: "Study design".into(), done: 0, total: None },
         "evidence_step_planned": EvidenceEvent::Step {
             label: "Outcome 1 of 2: D3, missing outcome data".into(),

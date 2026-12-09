@@ -73,6 +73,7 @@ import {
   type RegistryIdView,
   type StatementView,
   type TransparencyEvent,
+  type TransparencyRunSummary,
   type TransparencyRunView,
   type TransparencyView,
   TRANSPARENCY_STATEMENTS,
@@ -211,7 +212,8 @@ const keysMatch: [
   SameKeys<(typeof fixture.transparency_run_rechecked.funders)[number], FunderView>,
   SameKeys<(typeof fixture.transparency_run_rechecked.conflicts)[number], ConflictView>,
   SameKeys<(typeof fixture.transparency_run_rechecked.registry_ids)[number], RegistryIdView>,
-  SameKeys<(typeof fixture.transparency_view.earlier)[number], PrismaRunSummary>,
+  SameKeys<(typeof fixture.transparency_view.earlier)[number], TransparencyRunSummary>,
+  SameKeys<typeof fixture.transparency_found_id, FoundIdView>,
   SameKeys<typeof fixture.transparency_step, Extract<TransparencyEvent, { kind: "step" }>>,
   SameKeys<typeof fixture.transparency_condensing, Extract<TransparencyEvent, { kind: "condensing" }>>,
   SameKeys<typeof fixture.transparency_condensed, Extract<TransparencyEvent, { kind: "condensed" }>>,
@@ -305,7 +307,7 @@ const keysMatch: [
   true, true, true,
   true, true, true, true, true,
   true, true, true,
-  true, true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true, true, true, true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -593,8 +595,10 @@ describe("the Rust↔TS contract", () => {
     const [c] = run.statements[0].quotes.citations;
     expect(sliceSpan(view.text, c.span)).toBe(c.text);
     expect(c.text).toBe("Body 😀 text.");
-    const found: FoundIdView[] = run.found_ids;
-    expect(found).toEqual([]);
+    // `PAPER` holds no registry ID, so the found ID's shape is pinned on its own.
+    expect(run.found_ids).toEqual([]);
+    const found: FoundIdView = fixture.transparency_found_id;
+    expect(sliceSpan("😀ISRCTN12345678", found.span)).toBe(found.id);
   });
 
   test("evidence events, step statuses and run kinds carry Rust's tags, and a citation slices to the paper's wording", () => {

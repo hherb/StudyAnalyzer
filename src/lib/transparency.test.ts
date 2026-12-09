@@ -3,10 +3,11 @@ import fixture from "./fixtures/ipc_contract.json";
 import { TRANSPARENCY_STATEMENTS, type StatementView, type TransparencyRunView, type TransparencyView } from "./api";
 import {
   STATEMENT_LABELS,
+  autoRunHeld,
   citeKeys,
   continueOffered,
+  currentErrorNote,
   dataLevelLabel,
-  earlierIncomplete,
   runCaption,
   runningNote,
   statementLabel,
@@ -39,16 +40,38 @@ describe("a statement's note", () => {
     expect(statementNote(RUN.statements[0])).toBe("Checked again on its own (first not reported), on a condensed paper");
     expect(statementNote(RUN.statements[4])).toBe(
       "Not reported: the model's claim could not be checked against the paper (it said reported) · " +
-        "Judged from a condensed paper",
+        "Judged from a condensed paper · Not final: its check on its own has not run",
     );
-    expect(statementNote(statement(1, { condensed: false }))).toBeNull();
+    expect(statementNote(statement(1, { condensed: false, recheck_owed: false }))).toBeNull();
+    expect(statementNote(statement(0, { condensed: false }))).toBe("Checked again on its own (first not reported)");
   });
 });
 
 describe("the industry ties", () => {
+  /** `RUN` with no re-check owed, and `changes`. */
+  const settled = (changes: Partial<TransparencyRunView>) =>
+    run({ statements: RUN.statements.map((s) => ({ ...s, recheck_owed: false })), ...changes });
+
   test("lists the run's backed ties, or says none were declared", () => {
-    expect(tiesLine(RUN)).toBe("Industry ties: Acme Pharma; A. Smith: fees from Acme");
-    expect(tiesLine(run({ industry_ties: [] }))).toBe("No industry ties declared");
+    expect(tiesLine(settled({}))).toBe("Industry ties: Acme Pharma; A. Smith: fees from Acme");
+    expect(tiesLine(settled({ industry_ties: [] }))).toBe("No industry ties declared");
+  });
+
+  test("never says none while a re-check of funding or conflicts is owed", () => {
+    // The fixture's conflicts re-check is pending.
+    expect(tiesLine(RUN)).toBe(
+      "Industry ties: Acme Pharma; A. Smith: fees from Acme · Not complete: a check of funding or conflicts has not run",
+    );
+    expect(tiesLine(run({ industry_ties: [] }))).toBe("Not complete: a check of funding or conflicts has not run");
+  });
+
+  test("counts the ties left out for want of a located quote", () => {
+    const funders = RUN.funders.map((f) => ({ ...f, unbacked: true }));
+    const conflicts = RUN.conflicts.map((c) => ({ ...c, unbacked: true }));
+    // Acme Pharma (industry) and the conflict; NIH is no industry funder.
+    expect(tiesLine(settled({ industry_ties: [], funders, conflicts }))).toBe(
+      "No industry ties declared · 2 named by the model could not be checked against the paper",
+    );
   });
 
   test("says nothing until funding and conflicts are both answered", () => {
@@ -97,10 +120,15 @@ describe("the run's lifecycle", () => {
     expect(continueOffered(null, false)).toBe(false);
   });
 
-  test("an incomplete earlier run holds back the automatic run", () => {
+  test("an incomplete earlier run on today's prompt, or an unreadable newest run, holds back the automatic run", () => {
     const view = fixture.transparency_view as TransparencyView;
-    expect(earlierIncomplete(view)).toBe(true);
-    expect(earlierIncomplete({ ...view, earlier: [] })).toBe(false);
+    expect(autoRunHeld(view)).toBe(true);
+    expect(autoRunHeld({ ...view, earlier: [] })).toBe(false);
+    expect(autoRunHeld({ ...view, earlier: view.earlier.map((r) => ({ ...r, earlier_rules: true })) })).toBe(false);
+    expect(autoRunHeld({ ...view, earlier: [], current: null, current_error: "damaged" })).toBe(true);
+    expect(currentErrorNote("damaged")).toBe(
+      "The latest transparency run cannot be read: damaged. It is kept; a new run can be started.",
+    );
   });
 
   test("the caption names the model, the condensation, an older text and an earlier prompt", () => {
