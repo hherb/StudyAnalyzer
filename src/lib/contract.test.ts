@@ -109,6 +109,7 @@ import {
   type OverviewNote,
   type OverviewRadar,
   type OverviewShape,
+  type OverviewTransparency,
   type RadarOutcome,
   type OverviewView,
   type RetractionEvidence,
@@ -280,6 +281,8 @@ const keysMatch: [
   SameKeys<(typeof fixture.overview_view.radars)[number]["shapes"][number], OverviewShape>,
   SameKeys<NonNullable<(typeof fixture.overview_view.radars)[number]["outcome"]>, RadarOutcome>,
   SameKeys<typeof fixture.overview_view.retraction, RetractionView>,
+  SameKeys<(typeof fixture.overview_view.transparency)[number], OverviewTransparency>,
+  SameKeys<(typeof fixture.overview_view.transparency)[number]["run"], TransparencyRunView>,
   SameKeys<typeof fixture.retraction_watch_status, RetractionWatchStatus>,
   SameKeys<NonNullable<typeof fixture.overview_view.retraction.state.deciding>, RetractionEvidence>,
   SameKeys<typeof fixture.library_status, LibraryStatus>,
@@ -308,6 +311,7 @@ const keysMatch: [
   true, true, true, true, true,
   true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true,
+  true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -635,6 +639,7 @@ describe("the Rust↔TS contract", () => {
         "nothing_assessed",
         "other_outcomes",
         "reference_unreadable",
+        "transparency_unreadable",
         "unreadable",
       ],
     );

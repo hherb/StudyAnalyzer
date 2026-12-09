@@ -983,6 +983,8 @@ export interface OverviewShape {
 }
 /** The tab an Overview radar's axes belong to. */
 export type RadarTab = { kind: "evidence" } | { kind: "prisma" };
+/** A tab an Overview click opens: a radar's own, or the Transparency tab from the transparency axis. */
+export type OverviewTarget = RadarTab["kind"] | "transparency";
 /** The outcome a trial radar is for. */
 export interface RadarOutcome {
   name: string;
@@ -1003,7 +1005,16 @@ export type OverviewNote =
   | { kind: "not_suitable"; model: string }
   | { kind: "nothing_assessed"; model: string; tab: RadarTab }
   | { kind: "unreadable"; model: string; tab: RadarTab; error: string }
-  | { kind: "reference_unreadable"; error: string };
+  | { kind: "reference_unreadable"; error: string }
+  | { kind: "transparency_unreadable"; model: string; error: string };
+/**
+ * One model's newest transparency run on the paper's latest text (design 2026-12-09, §6): what its
+ * shapes take on the transparency axis (a gap while the run is not complete), and the run itself.
+ */
+export interface OverviewTransparency {
+  value: AxisValue;
+  run: TransparencyRunView;
+}
 /** Everything the Overview tab opens with. */
 export interface OverviewView {
   /** The paper's latest text: only runs on it are drawn. */
@@ -1019,6 +1030,8 @@ export interface OverviewView {
   notes: OverviewNote[];
   /** The paper's retraction status, the last axis of every radar, shown even with no radar. */
   retraction: RetractionView;
+  /** Each model's newest transparency run on the latest text, sorted by model; listed even with no shape or radar. */
+  transparency: OverviewTransparency[];
 }
 /** What the last refresh of the Retraction Watch database could not do (the status line). */
 export interface RetractionWatchStatus {

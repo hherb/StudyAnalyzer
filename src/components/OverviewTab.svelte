@@ -11,10 +11,15 @@
    * records. Above the radars, the paper's retraction status in words (design
    * 2026-12-08, §5.5), also the last axis of every radar; when a check is due
    * it asks for it once per mount (*Checking Crossref…*), then loads again, and
-   * it loads again whenever the Retraction Watch database changes.
+   * it loads again whenever the Retraction Watch database changes. Beside
+   * retraction, every radar has the transparency axis (design 2026-12-09, §6):
+   * each model's shape takes its own newest transparency run's disclosure
+   * completeness. Its table row adds the industry ties in words, each cell a
+   * button that opens that run; the runs of models with no shape on a radar
+   * are listed under it, and on their own when the paper has no radar.
    * `paperId`: the paper.
-   * `onopen(tab, runId)`: an axis or a table row was clicked; opens the radar's
-   *   tab, on `runId` when one model's run is the radar's only run shape.
+   * `onopen(tab, runId)`: an axis, a table row or a transparency cell was
+   *   clicked; opens that tab (`axisTarget`), on `runId` when it names a run.
    * `onerror`: called with every failure to show, already logged.
    * `runs`: the runs going that feed it (`overviewRuns`), each drawn as its
    *   status bar on top; when one ends, the tab loads again.
@@ -23,7 +28,9 @@
   import * as api from "../lib/api";
   import {
     MODEL_PALETTE,
+    TRANSPARENCY_KEY,
     axisLabel,
+    axisTarget,
     fetchOverview,
     modelColours,
     noteLine,
@@ -31,8 +38,10 @@
     opensTab,
     radarTitle,
     retractionLine,
-    runToOpen,
     shouldCheck,
+    transparencyCell,
+    transparencyEntry,
+    undrawnTransparency,
     valueLabel,
     withheldLine,
   } from "../lib/overview";
@@ -48,7 +57,7 @@
   }: {
     paperId: string;
     runs: OverviewRun[];
-    onopen: (tab: "evidence" | "prisma", runId: number | null) => void;
+    onopen: (tab: api.OverviewTarget, runId: number | null) => void;
     onerror: (err: api.CommandError) => void;
   } = $props();
 
@@ -118,9 +127,10 @@
     await load(revealed);
   }
 
-  /** Opens the tab holding `radar`'s runs, on its only run when it has one. */
-  function open(radar: api.OverviewRadar) {
-    onopen(radar.tab.kind, runToOpen(radar));
+  /** Axis `key` of `radar` was clicked: opens its tab, on a run when it names one (`axisTarget`); the retraction axis opens nothing. */
+  function open(radar: api.OverviewRadar, key: string) {
+    const target = view && axisTarget(view, radar, key);
+    if (target) onopen(target.tab, target.runId);
   }
 
   /** A shape's name in the legend and the table's header. */
@@ -153,6 +163,16 @@
     };
   });
 </script>
+
+{#snippet undrawn(lines: string[])}
+  {#if lines.length > 0}
+    <ul class="notes">
+      {#each lines as line (line)}
+        <li>{line}</li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
 
 {#snippet swatch(s: api.OverviewShape)}
   <span
@@ -211,7 +231,7 @@
         </ul>
         <div class="figure">
           <div class="drawing">
-            <Radar {radar} {colourOf} onaxis={(key) => opensTab(key) && open(radar)} />
+            <Radar {radar} {colourOf} onaxis={(key) => open(radar, key)} />
           </div>
           <div class="values">
             <table>
@@ -228,13 +248,24 @@
                   <tr>
                     <th scope="row">
                       {#if opensTab(axis.key)}
-                        <button type="button" class="row" onclick={() => open(radar)}>{axisLabel(axis.key)}</button>
+                        <button type="button" class="row" onclick={() => open(radar, axis.key)}>{axisLabel(axis.key)}</button>
                       {:else}
                         {axisLabel(axis.key)}
                       {/if}
                     </th>
                     {#each shapes as s, k (k)}
-                      <td>{valueLabel(axis, s.values[i])}</td>
+                      {@const entry = axis.key === TRANSPARENCY_KEY ? transparencyEntry(view, s) : null}
+                      <td>
+                        {#if entry}
+                          <button type="button" class="cell" onclick={() => onopen("transparency", entry.run.id)}
+                            >{transparencyCell(view, s)}</button
+                          >
+                        {:else if axis.key === TRANSPARENCY_KEY}
+                          {transparencyCell(view, s)}
+                        {:else}
+                          {valueLabel(axis, s.values[i])}
+                        {/if}
+                      </td>
                     {/each}
                   </tr>
                 {/each}
@@ -242,8 +273,12 @@
             </table>
           </div>
         </div>
+        {@render undrawn(undrawnTransparency(view, radar))}
       </article>
     {/each}
+    {#if view.radars.length === 0}
+      {@render undrawn(undrawnTransparency(view, null))}
+    {/if}
     {#if view.notes.length > 0}
       <ul class="notes">
         {#each view.notes as note, k (k)}
@@ -252,7 +287,7 @@
       </ul>
     {/if}
     {#if nothingToShow(view)}
-      <p class="muted">No assessment of this paper yet. Run one in the Evidence or PRISMA tab.</p>
+      <p class="muted">No assessment of this paper yet. Run one in the Evidence, PRISMA or Transparency tab.</p>
     {/if}
   {/if}
 </section>
@@ -332,12 +367,18 @@
   thead th {
     font-weight: 600;
   }
-  .row {
+  .row,
+  .cell {
     padding: 0;
     border: none;
     text-align: left;
-    font-weight: 600;
     color: var(--accent);
+  }
+  .row {
+    font-weight: 600;
+  }
+  .cell {
+    font: inherit;
   }
   .notes {
     padding-left: 1.2rem;

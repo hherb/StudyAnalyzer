@@ -1,5 +1,18 @@
 import { describe, expect, test } from "vitest";
-import type { AxisSpec, AxisValue, EvidenceRunView, OverviewNote, OverviewRadar, OverviewView, RetractionEvidence, RetractionView, Unanswered } from "./api";
+import type {
+  AxisSpec,
+  AxisValue,
+  EvidenceRunView,
+  OverviewNote,
+  OverviewRadar,
+  OverviewShape,
+  OverviewTransparency,
+  OverviewView,
+  RetractionEvidence,
+  RetractionView,
+  TransparencyRunView,
+  Unanswered,
+} from "./api";
 import fixture from "./fixtures/ipc_contract.json";
 import {
   MODEL_PALETTE,
@@ -11,8 +24,13 @@ import {
   modelColours,
   noteLine,
   nothingToShow,
+  axisTarget,
   openFromOverview,
   opensMachineSide,
+  transparencyCell,
+  transparencyEntry,
+  transparencyWords,
+  undrawnTransparency,
   opensTab,
   retractionLine,
   retractionStatusLine,
@@ -188,6 +206,10 @@ describe("labels", () => {
         "a:m's PRISMA run cannot be read: bad row",
       ],
       [{ kind: "reference_unreadable", error: "bad row" }, "Your appraisal cannot be read, so it is not drawn: bad row"],
+      [
+        { kind: "transparency_unreadable", model: "a:m", error: "bad row" },
+        "a:m's Transparency run cannot be read: bad row",
+      ],
     ];
     for (const [note, line] of notes) expect(noteLine(note)).toBe(line);
   });
@@ -205,6 +227,7 @@ describe("withheldLine", () => {
     radars: [],
     notes,
     retraction: WAITING,
+    transparency: [],
   });
 
   test("nothing when not withheld, even beside a damaged saved appraisal", () => {
@@ -307,12 +330,16 @@ describe("nothingToShow", () => {
     radars: [],
     notes: [],
     retraction: WAITING,
+    transparency: [],
   };
 
   test("only a view with nothing at all says there is no assessment", () => {
     expect(nothingToShow(empty)).toBe(true);
     expect(nothingToShow({ ...empty, notes: [{ kind: "no_primary_outcome", model: "m" }] })).toBe(false);
     expect(nothingToShow({ ...empty, radars: fixture.overview_view.radars as OverviewRadar[] })).toBe(false);
+    expect(nothingToShow({ ...empty, transparency: fixture.overview_view.transparency as OverviewTransparency[] })).toBe(
+      false,
+    );
   });
 
   test("a blind reviewer is never told there is none while runs are hidden or withheld (#187)", () => {
@@ -351,6 +378,8 @@ describe("openFromOverview", () => {
       t: {
         openPrisma: async () => void calls.push("prisma"),
         openPrismaRun: async (id: number) => void calls.push(`prisma run ${id}`),
+        openTransparency: async () => void calls.push("transparency"),
+        openTransparencyRun: async (id: number) => void calls.push(`transparency run ${id}`),
         openEvidence: async () => void calls.push("evidence"),
         reviewerPending: () => opts.pending ?? false,
         openEvidenceRun: async (id: number) => {
@@ -375,6 +404,15 @@ describe("openFromOverview", () => {
     expect(b.calls).toEqual(["prisma"]);
   });
 
+  test("the transparency axis opens its tab, and its run when it names one", async () => {
+    const a = targets();
+    await openFromOverview("transparency", 4, a.t);
+    expect(a.calls).toEqual(["transparency", "transparency run 4"]);
+    const b = targets();
+    await openFromOverview("transparency", null, b.t);
+    expect(b.calls).toEqual(["transparency"]);
+  });
+
   test("an Evidence run shown to the reviewer before opens on the machine's side", async () => {
     const a = targets({ shown: seen });
     await openFromOverview("evidence", 7, a.t);
@@ -394,6 +432,97 @@ describe("openFromOverview", () => {
     const none = targets({ shown: seen });
     await openFromOverview("evidence", null, none.t);
     expect(none.calls).toEqual(["evidence"]);
+  });
+});
+
+describe("the transparency axis", () => {
+  const stored = fixture.transparency_run_rechecked as TransparencyRunView;
+  /** The fixture's run with every re-check done, so complete: one commercial funder and one declared conflict. */
+  const done: TransparencyRunView = {
+    ...stored,
+    status: "complete",
+    statements: stored.statements.map((s) => ({ ...s, recheck_owed: false })),
+  };
+  /** Model `model`'s entry: `run` valued `value`. */
+  const entry = (model: string, value: AxisValue, run: TransparencyRunView = done): OverviewTransparency => ({
+    value,
+    run: { ...run, model },
+  });
+  const share: AxisValue = { kind: "share", share: 0.8 };
+  /** A run shape of `model`. */
+  const shape = (model: string): OverviewShape => ({
+    source: { kind: "run", run_id: 9, model, earlier_rules: false, complete: true },
+    values: [],
+  });
+  const reference: OverviewShape = { source: { kind: "reference" }, values: [] };
+  /** A view with `transparency` and `notes`, and no radar. */
+  const view = (transparency: OverviewTransparency[], notes: OverviewNote[] = []): OverviewView => ({
+    canonical_id: 1,
+    blind: true,
+    withheld: false,
+    hidden: [],
+    radars: [],
+    notes,
+    retraction: WAITING,
+    transparency,
+  });
+  /** A radar of `tab` drawing a run shape per model of `models`. */
+  const radar = (models: string[], tab: "evidence" | "prisma" = "evidence"): OverviewRadar => ({
+    tab: { kind: tab },
+    outcome: null,
+    axes: [],
+    shapes: [reference, ...models.map(shape)],
+  });
+
+  test("a complete run reads its percentage and the ties the tab words", () => {
+    expect(transparencyWords(entry("a:m", share))).toBe("80 % · Industry ties: Acme Pharma; A. Smith: fees from Acme");
+    const none = { ...done, industry_ties: [], funders: [], conflicts: [] };
+    expect(transparencyWords(entry("a:m", share, none))).toBe("80 % · No industry ties declared");
+    expect(transparencyWords(entry("a:m", share, { ...none, earlier_rules: true }))).toBe(
+      "80 % · No industry ties declared · made with an earlier prompt",
+    );
+  });
+
+  test("a gap says why: the run is not complete, or holds a judgement the scale does not know", () => {
+    expect(transparencyWords(entry("a:m", gap, stored))).toBe("Run not complete");
+    expect(transparencyWords(entry("a:m", { kind: "unreadable", value: "maybe" }))).toBe("Unreadable: maybe");
+    expect(transparencyWords(entry("a:m", gap))).toBe("Not assessed");
+  });
+
+  test("a cell is its model's run, or the reason there is none", () => {
+    const unreadable: OverviewNote = { kind: "transparency_unreadable", model: "b:m", error: "bad row" };
+    const v = view([entry("a:m", share)], [unreadable]);
+    expect(transparencyEntry(v, shape("a:m"))?.run.model).toBe("a:m");
+    expect(transparencyCell(v, shape("a:m"))).toBe(transparencyWords(v.transparency[0]));
+    expect(transparencyEntry(v, shape("b:m"))).toBeNull();
+    expect(transparencyCell(v, shape("b:m"))).toBe("Run cannot be read");
+    expect(transparencyCell(v, shape("c:m"))).toBe("No transparency run");
+    expect(transparencyEntry(v, reference)).toBeNull();
+    expect(transparencyCell(v, reference)).toBe("Not assessed");
+  });
+
+  test("a run with no shape on a radar is listed under it, and every run when there is no radar", () => {
+    const v = view([entry("a:m", share), entry("b:m", gap, stored)]);
+    expect(undrawnTransparency(v, radar(["a:m"]))).toEqual(["Transparency, b:m: Run not complete"]);
+    expect(undrawnTransparency(v, radar(["a:m", "b:m"]))).toEqual([]);
+    expect(undrawnTransparency(v, null)).toEqual([
+      "Transparency, a:m: 80 % · Industry ties: Acme Pharma; A. Smith: fees from Acme",
+      "Transparency, b:m: Run not complete",
+    ]);
+  });
+
+  test("its click opens the Transparency tab, on the run when one of the radar's models has one", () => {
+    const one = view([entry("a:m", share, { ...done, id: 5 }), entry("b:m", share, { ...done, id: 6 })]);
+    expect(axisTarget(one, radar(["a:m"]), "transparency")).toEqual({ tab: "transparency", runId: 5 });
+    expect(axisTarget(one, radar(["a:m", "b:m"]), "transparency")).toEqual({ tab: "transparency", runId: null });
+    expect(axisTarget(one, radar(["c:m"]), "transparency")).toEqual({ tab: "transparency", runId: null });
+  });
+
+  test("any other axis opens the radar's own tab, and retraction nothing", () => {
+    const v = view([entry("a:m", share)]);
+    expect(axisTarget(v, radar(["a:m"], "prisma"), "methods")).toEqual({ tab: "prisma", runId: 9 });
+    expect(axisTarget(v, radar(["a:m", "b:m"]), "D2")).toEqual({ tab: "evidence", runId: null });
+    expect(axisTarget(v, radar(["a:m"]), "retraction")).toBeNull();
   });
 });
 

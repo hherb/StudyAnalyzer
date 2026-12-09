@@ -394,10 +394,10 @@
     await prisma.continueRun({ force: false, continueRun: id }, id);
   }
 
-  /** Opens the Transparency tab, as `openPrisma`. */
-  function openTransparency() {
+  /** Opens the Transparency tab, as `openPrisma`; resolves once its view is loaded. */
+  function openTransparency(): Promise<void> {
     tab = "transparency";
-    transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyAutoRunHeld(v), null);
+    return transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyAutoRunHeld(v), null);
   }
 
   /** Continues the transparency run shown, on its own model and text; it stays shown after. */
@@ -459,15 +459,17 @@
   }
 
   /**
-   * An Overview axis or row was clicked: opens the radar's tab, and its run
+   * An Overview axis, row or cell was clicked: opens its tab, and its run
    * when it names one, through this component's tabs (`openFromOverview` in
    * `lib/overview.ts` holds the steps, and when a click turns to the
    * machine's side, with its tests).
    */
-  function openFromOverview(target: "evidence" | "prisma", runId: number | null): Promise<void> {
+  function openFromOverview(target: api.OverviewTarget, runId: number | null): Promise<void> {
     return openOverviewTarget(target, runId, {
       openPrisma,
       openPrismaRun: (id) => prisma.openRun(id),
+      openTransparency,
+      openTransparencyRun: (id) => transparency.openRun(id),
       openEvidence,
       reviewerPending: () => reviewerPending,
       openEvidenceRun: (id) => evidence.openRun(id),

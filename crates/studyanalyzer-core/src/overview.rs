@@ -18,6 +18,8 @@ use crate::config::{PARTLY_REPORTED_CREDIT, PRECISION_REASONS, PRECISION_WORST_L
 use crate::evidence_store::domain_name;
 use crate::evidence_view::{EvidenceRunView, LadderStepView, OutcomeView};
 use crate::prisma_view::PrismaRunView;
+use crate::transparency_store::RunStatus as TransparencyStatus;
+use crate::transparency_view::TransparencyRunView;
 
 /// A risk-of-bias judgement scale, worst to best (D1 to D5 and `overall`).
 const RISK_CATEGORIES: [&str; 3] = ["high", "some_concerns", "low"];
@@ -32,6 +34,14 @@ const CERTAINTY_CATEGORIES: [&str; 4] = ["very_low", "low", "moderate", "high"];
 pub const RETRACTION_CATEGORIES: [&str; 3] = ["retracted", "concern", "clear"];
 /// The key of the retraction axis.
 pub const RETRACTION_KEY: &str = "retraction";
+/// The key of the transparency axis (design 2026-12-09, §6).
+pub const TRANSPARENCY_KEY: &str = "transparency";
+/// The judgements that leave a PRISMA section's denominator.
+const PRISMA_LEFT_OUT: [&str; 2] = ["not_applicable", "reported_elsewhere"];
+/// The judgement that leaves the transparency axis's denominator. bmlib
+/// refuses `reported_elsewhere` in a transparency reply, so a stored one is
+/// damage and reads as [`AxisValue::Unreadable`].
+const TRANSPARENCY_LEFT_OUT: [&str; 1] = ["not_applicable"];
 /// The key of the overall risk-of-bias axis.
 const OVERALL_KEY: &str = "overall";
 /// The key of the precision axis.
@@ -228,6 +238,14 @@ pub fn retraction_axis() -> AxisSpec {
     axis(RETRACTION_KEY, categories(&RETRACTION_CATEGORIES))
 }
 
+/// The paper-level transparency axis, beside the retraction axis on every
+/// radar of a paper (design 2026-12-09, §6): disclosure completeness, a
+/// share. Unlike retraction, each shape has its own value
+/// ([`transparency_value`] of its model's run).
+pub fn transparency_axis() -> AxisSpec {
+    axis(TRANSPARENCY_KEY, AxisScale::Share)
+}
+
 /// The checklist's sections, in checklist order, each once.
 fn sections() -> Vec<ChecklistSection> {
     let mut out: Vec<ChecklistSection> = Vec::new();
@@ -373,6 +391,49 @@ pub fn appraisal_values(version: &StoredVersion, outcome: usize) -> Result<Vec<A
     ))
 }
 
+/// The share of `judgements` reported (§4.2): `reported` 1,
+/// `partly_reported` [`PARTLY_REPORTED_CREDIT`], `not_reported` 0, over the
+/// applicable ones; a judgement in `left_out` leaves the denominator. One
+/// not made (`None`), or no applicable one, is a gap. A word the share does
+/// not know is [`AxisValue::Unreadable`], naming the first (logged as
+/// `what`'s), even when another judgement is not made.
+fn share<'a>(
+    judgements: impl Iterator<Item = Option<&'a str>>,
+    left_out: &[&str],
+    what: &str,
+) -> AxisValue {
+    let mut credit = 0.0;
+    let mut applicable = 0usize;
+    let mut unassessed = false;
+    let mut unknown: Option<&str> = None;
+    for judgement in judgements {
+        match judgement {
+            Some("reported") => credit += 1.0,
+            Some("partly_reported") => credit += PARTLY_REPORTED_CREDIT,
+            Some("not_reported") => {}
+            Some(j) if left_out.contains(&j) => continue,
+            Some(other) => {
+                log::warn!("overview: unknown {what} judgement {other:?}; shown as unreadable");
+                unknown.get_or_insert(other);
+            }
+            None => unassessed = true,
+        }
+        applicable += 1;
+    }
+    // Scan every judgement first, so one not made never hides an unknown one.
+    if let Some(other) = unknown {
+        AxisValue::Unreadable {
+            value: other.into(),
+        }
+    } else if unassessed || applicable == 0 {
+        AxisValue::NotAssessed
+    } else {
+        AxisValue::Share {
+            share: credit / applicable as f64,
+        }
+    }
+}
+
 /// The values of a PRISMA run, in [`prisma_axes`] order: per section the
 /// share of applicable items reported (§4.2). A section with no applicable
 /// item, or with an item not assessed, is a gap; one with a judgement the
@@ -382,40 +443,30 @@ pub fn prisma_values(run: &PrismaRunView) -> Vec<AxisValue> {
     sections()
         .into_iter()
         .map(|section| {
-            let mut credit = 0.0;
-            let mut applicable = 0usize;
-            let mut unassessed = false;
-            let mut unknown: Option<&str> = None;
-            for item in run.items.iter().filter(|i| i.section == section.as_str()) {
-                match item.judgement.as_deref() {
-                    Some("reported") => credit += 1.0,
-                    Some("partly_reported") => credit += PARTLY_REPORTED_CREDIT,
-                    Some("not_reported") => {}
-                    Some("not_applicable" | "reported_elsewhere") => continue,
-                    Some(other) => {
-                        log::warn!(
-                            "overview: unknown PRISMA judgement {other:?}; shown as unreadable"
-                        );
-                        unknown.get_or_insert(other);
-                    }
-                    None => unassessed = true,
-                }
-                applicable += 1;
-            }
-            // Scan the whole section first, so an item not assessed never hides an unknown one.
-            if let Some(other) = unknown {
-                AxisValue::Unreadable {
-                    value: other.into(),
-                }
-            } else if unassessed || applicable == 0 {
-                AxisValue::NotAssessed
-            } else {
-                AxisValue::Share {
-                    share: credit / applicable as f64,
-                }
-            }
+            let items = run.items.iter().filter(|i| i.section == section.as_str());
+            share(
+                items.map(|i| i.judgement.as_deref()),
+                &PRISMA_LEFT_OUT,
+                "PRISMA",
+            )
         })
         .collect()
+}
+
+/// A transparency run's value on the transparency axis (design 2026-12-09,
+/// §6): disclosure completeness, the share of its applicable statements
+/// shown as reported. A run not complete (failed, stopped, going) is a gap,
+/// never a share of the statements answered so far; a judgement the share
+/// does not know is [`AxisValue::Unreadable`].
+pub fn transparency_value(run: &TransparencyRunView) -> AxisValue {
+    if run.status != TransparencyStatus::Complete {
+        return AxisValue::NotAssessed;
+    }
+    share(
+        run.statements.iter().map(|s| s.judgement.as_deref()),
+        &TRANSPARENCY_LEFT_OUT,
+        "transparency",
+    )
 }
 
 #[cfg(test)]
@@ -427,6 +478,9 @@ mod tests {
         DomainView, EvidenceRunView, LadderStepView, LadderView, OutcomeView, QuotesView,
     };
     use crate::prisma_view::{KeyGapsView, PrismaItemView, PrismaRunView};
+    use crate::transparency_store::RunStatus as TransparencyStatus;
+    use crate::transparency_view::{StatementView, TransparencyRunView};
+    use bmlib::quality::transparency_models::Statement;
     use bmlib::quality::Domain;
 
     /// No quotes.
@@ -591,6 +645,10 @@ mod tests {
         assert_eq!(keys.first().map(String::as_str), Some("title"));
         assert_eq!(keys.last().map(String::as_str), Some("other_information"));
         assert_eq!(keys.len(), 7);
+        let paper_level = [transparency_axis(), retraction_axis()];
+        assert_eq!(paper_level[0].key, "transparency");
+        assert_eq!(paper_level[0].scale, AxisScale::Share);
+        assert_eq!(paper_level[1].key, "retraction");
     }
 
     /// A pending domain, and a missing overall or ladder, is a gap.
@@ -897,5 +955,85 @@ mod tests {
         assert_eq!(v[3], AxisValue::NotAssessed);
         assert_eq!(v[4], AxisValue::NotAssessed);
         assert_eq!(v[5], AxisValue::Share { share: 1.0 });
+    }
+
+    /// A transparency run of model `m` at `status`, its five statements
+    /// judged `judgements` in [`Statement::ALL`] order.
+    fn transparency_run(
+        status: TransparencyStatus,
+        judgements: [Option<&str>; 5],
+    ) -> TransparencyRunView {
+        let statements = Statement::ALL
+            .iter()
+            .zip(judgements)
+            .map(|(s, j)| StatementView {
+                statement: s.as_str().into(),
+                judgement: j.map(String::from),
+                model_judgement: j.map(String::from),
+                unbacked: false,
+                explanation: None,
+                data_level: None,
+                condensed: false,
+                rechecked: false,
+                first_judgement: None,
+                recheck_owed: false,
+                quotes: quotes(),
+            })
+            .collect();
+        TransparencyRunView {
+            id: 1,
+            canonical_id: 1,
+            model: "m".into(),
+            created_at: String::new(),
+            status,
+            earlier_rules: false,
+            condensed_from_chars: None,
+            statements,
+            funders: vec![],
+            conflicts: vec![],
+            registry_ids: vec![],
+            refused_ids: vec![],
+            found_ids: vec![],
+            industry_ties: vec![],
+            failed_steps: vec![],
+        }
+    }
+
+    /// Disclosure completeness (design 2026-12-09, §6): reported 1 and partly
+    /// ½ over the applicable statements. A run not complete, or a statement
+    /// with no judgement, is a gap; a word the scale does not know is
+    /// unreadable, and so is `reported_elsewhere`, which no transparency
+    /// reply may hold.
+    #[test]
+    fn transparency_shares() {
+        use TransparencyStatus::{Complete, Incomplete};
+        let all = [
+            Some("reported"),
+            Some("partly_reported"),
+            Some("not_reported"),
+            Some("reported"),
+            Some("not_applicable"),
+        ];
+        assert_eq!(
+            transparency_value(&transparency_run(Complete, all)),
+            AxisValue::Share { share: 0.625 }
+        );
+        assert_eq!(
+            transparency_value(&transparency_run(Incomplete, all)),
+            AxisValue::NotAssessed
+        );
+        let mut one = all;
+        one[2] = None;
+        assert_eq!(
+            transparency_value(&transparency_run(Complete, one)),
+            AxisValue::NotAssessed
+        );
+        for odd in ["reported_elsewhere", "maybe"] {
+            one[2] = Some(odd);
+            assert_eq!(
+                transparency_value(&transparency_run(Complete, one)),
+                AxisValue::Unreadable { value: odd.into() }
+            );
+        }
     }
 }
