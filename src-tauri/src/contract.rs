@@ -36,8 +36,8 @@ use studyanalyzer_core::library_setting::{Changed, LibraryStatus, PaperProblem, 
 use studyanalyzer_core::llm_settings::{KeySource, LlmSettings, ProviderInfo};
 use studyanalyzer_core::open::OpenOutcome;
 use studyanalyzer_core::overview::{
-    category_position, prisma_axes, transparency_value, trial_axes, AxisValue, OverviewRadar,
-    OverviewShape, RadarOutcome, RadarTab, ShapeSource,
+    category_position, prisma_axes, retraction_axis, transparency_axis, trial_axes, AxisValue,
+    OverviewRadar, OverviewShape, RadarOutcome, RadarTab, ShapeSource,
 };
 use studyanalyzer_core::overview_view::{OverviewNote, OverviewTransparency, OverviewView};
 use studyanalyzer_core::pico::PicoEvent;
@@ -1415,6 +1415,8 @@ fn contract() -> Value {
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
         "overview_view": overview_fixture(transparency_run_rechecked.clone()),
+        // The fixture's radars leave these out, so the frontend's keys are pinned here.
+        "overview_paper_axes": [transparency_axis(), retraction_axis()],
         "retraction_states": retraction_states(),
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
@@ -1669,10 +1671,7 @@ fn overview_fixture(transparency_run: TransparencyRunView) -> OverviewView {
             },
         ],
         retraction: retraction_fixture(),
-        transparency: vec![OverviewTransparency {
-            value: transparency_value(&transparency_run),
-            run: transparency_run,
-        }],
+        transparency: vec![OverviewTransparency::of(transparency_run)],
     }
 }
 

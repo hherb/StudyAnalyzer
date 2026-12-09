@@ -981,7 +981,7 @@ export interface OverviewShape {
   source: ShapeSource;
   values: AxisValue[];
 }
-/** The tab an Overview radar's axes belong to. */
+/** The tab an Overview radar's own axes belong to (all but the two paper-level ones). */
 export type RadarTab = { kind: "evidence" } | { kind: "prisma" };
 /** A tab an Overview click opens: a radar's own, or the Transparency tab from the transparency axis. */
 export type OverviewTarget = RadarTab["kind"] | "transparency";
@@ -1009,7 +1009,9 @@ export type OverviewNote =
   | { kind: "transparency_unreadable"; model: string; error: string };
 /**
  * One model's newest transparency run on the paper's latest text (design 2026-12-09, §6): what its
- * shapes take on the transparency axis (a gap while the run is not complete), and the run itself.
+ * shapes take on the transparency axis, and the run itself. The value is a gap while the run is not
+ * complete, or when it is complete with a statement unanswered or none applicable, and unreadable
+ * when the run holds a judgement the share does not know.
  */
 export interface OverviewTransparency {
   value: AxisValue;

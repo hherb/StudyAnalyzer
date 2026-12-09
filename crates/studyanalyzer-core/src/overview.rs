@@ -127,7 +127,7 @@ pub struct OverviewShape {
     pub values: Vec<AxisValue>,
 }
 
-/// The tab a radar's axes belong to.
+/// The tab a radar's own axes belong to (all but the two paper-level ones).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RadarTab {
@@ -624,7 +624,8 @@ mod tests {
     }
 
     /// The trial axes are D1..D5, overall, precision, certainty; the review
-    /// axes are the checklist's seven sections in order.
+    /// axes are the checklist's seven sections in order; the paper-level
+    /// axes are transparency (a share), then retraction.
     #[test]
     fn axes_are_in_order() {
         let keys: Vec<_> = trial_axes().into_iter().map(|a| a.key).collect();

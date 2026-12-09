@@ -48,7 +48,10 @@ export const MODEL_PALETTE: readonly string[] = [
   "var(--model-7, #008a17)",
 ];
 
-/** The words of the trial axes that are not RoB 2 domains. */
+/**
+ * The words of the axes that are neither RoB 2 domains nor PRISMA sections:
+ * the trial's own and the two paper-level ones.
+ */
 const AXIS_LABELS: Record<string, string> = {
   overall: "Risk of bias",
   precision: "Precision",
@@ -59,9 +62,13 @@ const AXIS_LABELS: Record<string, string> = {
 
 /** The transparency axis's key: paper-level, each shape's value its model's own run's (design 2026-12-09, §6). */
 export const TRANSPARENCY_KEY = "transparency";
-/** The words of the transparency axis's gaps, each with its reason (§6). */
+/** What a transparency run not complete reads in place of a value (design 2026-12-09, §6). */
 const TRANSPARENCY_NOT_COMPLETE = "Run not complete";
+/** The same when a step of it failed: the run's own tab names the step and the error. */
+const TRANSPARENCY_FAILED = "Run not complete: a step failed";
+/** What the cell of a model with no transparency run on the paper's latest text reads. */
 const TRANSPARENCY_NO_RUN = "No transparency run";
+/** What the cell of a model whose newest transparency run cannot be read reads; its note says why. */
 const TRANSPARENCY_UNREADABLE = "Run cannot be read";
 /** What a transparency value made with an earlier prompt says after its words. */
 const EARLIER_PROMPT = "made with an earlier prompt";
@@ -173,7 +180,7 @@ export function valueLabel(axis: AxisSpec, value: AxisValue): string {
   return labelOf(JUDGEMENT_LABELS, value.value);
 }
 
-/** An axis's name: a RoB 2 domain's short label, a trial axis's word, or a PRISMA section's heading. */
+/** An axis's name: a RoB 2 domain's short label, a trial or paper-level axis's word, or a PRISMA section's heading. */
 export function axisLabel(key: string): string {
   return DOMAIN_LABELS[key] ?? AXIS_LABELS[key] ?? SECTION_HEADINGS[key] ?? key;
 }
@@ -298,17 +305,28 @@ export function nothingToShow(view: OverviewView): boolean {
 const TRANSPARENCY_AXIS: AxisSpec = { key: TRANSPARENCY_KEY, scale: { kind: "share" } };
 
 /**
- * A model's transparency run in words, joined by " · " (§6): its disclosure
- * completeness as a percentage, the industry ties it found or that none were
- * declared (the tab's own `tiesLine`), and that an earlier prompt made it. A
- * run not complete has no value and says so; a stored judgement the scale does
- * not know reads *Unreadable: ‹value›*.
+ * A model's transparency run in words, joined by " · " (design 2026-12-09,
+ * §6): its disclosure completeness as a percentage, how many of its claims
+ * count as not reported only because their quote was not found in the paper
+ * (so a low percentage is not read as poor disclosure), the industry ties it
+ * found or that none were declared (the tab's own `tiesLine`), and that an
+ * earlier prompt made it. A run not complete has no value and says so, and
+ * that a step failed when one did; a stored judgement the scale does not know
+ * reads *Unreadable: ‹value›*.
  */
 export function transparencyWords(t: OverviewTransparency): string {
-  if (t.value.kind === "not_assessed" && t.run.status !== "complete") return TRANSPARENCY_NOT_COMPLETE;
-  const parts = [valueLabel(TRANSPARENCY_AXIS, t.value)];
-  const ties = t.value.kind === "share" ? tiesLine(t.run) : null;
-  if (ties) parts.push(ties);
+  const parts: string[] = [];
+  if (t.value.kind === "not_assessed" && t.run.status !== "complete") {
+    parts.push(t.run.failed_steps.length ? TRANSPARENCY_FAILED : TRANSPARENCY_NOT_COMPLETE);
+  } else {
+    parts.push(valueLabel(TRANSPARENCY_AXIS, t.value));
+    if (t.value.kind === "share") {
+      const unbacked = t.run.statements.filter((s) => s.unbacked).length;
+      if (unbacked) parts.push(`${unbacked} of its claims could not be checked against the paper`);
+      const ties = tiesLine(t.run);
+      if (ties) parts.push(ties);
+    }
+  }
   if (t.run.earlier_rules) parts.push(EARLIER_PROMPT);
   return parts.join(" · ");
 }
@@ -338,8 +356,9 @@ export function transparencyCell(view: OverviewView, shape: OverviewShape): stri
 /**
  * The transparency runs `radar` draws no shape for, each as a line
  * (*Transparency, ‹model›: 80 % · …*): transparency never makes a shape, so a
- * model hidden while the reviewer appraises, or one with no run of the radar's
- * tab, is listed under it. With `radar` null (the paper has no radar), every run.
+ * model hidden while the reviewer appraises, one with no run of the radar's
+ * tab, or one whose outcomes did not match this radar's is listed under it.
+ * With `radar` null (the paper has no radar), every run.
  */
 export function undrawnTransparency(view: OverviewView, radar: OverviewRadar | null): string[] {
   const drawn = new Set((radar?.shapes ?? []).flatMap((s) => (s.source.kind === "run" ? [s.source.model] : [])));
@@ -382,7 +401,7 @@ export async function fetchOverview(
   }
 }
 
-/** What an Overview axis or row click acts through: the Interrogator's tabs (`openFromOverview`). */
+/** What an Overview axis, row or cell click acts through: the Interrogator's tabs (`openFromOverview`). */
 export interface OverviewTargets {
   /** Opens the PRISMA tab. */
   openPrisma: () => Promise<void>;
@@ -426,6 +445,8 @@ export async function openFromOverview(
     if (runId !== null) await t.openTransparencyRun(runId);
     return;
   }
+  // A target added to `OverviewTarget` fails to compile here until it has its own branch.
+  target satisfies "evidence";
   await t.openEvidence();
   if (runId === null || t.reviewerPending()) return;
   if ((await t.openEvidenceRun(runId)) && opensMachineSide(t.shownEvidenceRun())) t.toMachineSide();

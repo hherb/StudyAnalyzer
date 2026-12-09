@@ -437,11 +437,14 @@ describe("openFromOverview", () => {
 
 describe("the transparency axis", () => {
   const stored = fixture.transparency_run_rechecked as TransparencyRunView;
-  /** The fixture's run with every re-check done, so complete: one commercial funder and one declared conflict. */
+  /**
+   * The fixture's run with every re-check done, so complete, and every claim's quote found: one
+   * commercial funder and one declared conflict.
+   */
   const done: TransparencyRunView = {
     ...stored,
     status: "complete",
-    statements: stored.statements.map((s) => ({ ...s, recheck_owed: false })),
+    statements: stored.statements.map((s) => ({ ...s, recheck_owed: false, unbacked: false })),
   };
   /** Model `model`'s entry: `run` valued `value`. */
   const entry = (model: string, value: AxisValue, run: TransparencyRunView = done): OverviewTransparency => ({
@@ -483,8 +486,26 @@ describe("the transparency axis", () => {
     );
   });
 
+  test("claims whose quote was not found are counted beside the percentage", () => {
+    // Such a claim counts as not reported, so the percentage alone would read as poor disclosure.
+    const unbacked = { ...done, statements: done.statements.map((s, i) => ({ ...s, unbacked: i < 2 })) };
+    expect(transparencyWords(entry("a:m", share, unbacked))).toBe(
+      "80 % · 2 of its claims could not be checked against the paper · Industry ties: Acme Pharma; A. Smith: fees from Acme",
+    );
+    // No percentage, no count: the count explains a share only.
+    expect(transparencyWords(entry("a:m", { kind: "unreadable", value: "maybe" }, unbacked))).toBe("Unreadable: maybe");
+  });
+
   test("a gap says why: the run is not complete, or holds a judgement the scale does not know", () => {
     expect(transparencyWords(entry("a:m", gap, stored))).toBe("Run not complete");
+    const failed = { label: "Re-check: Funding", error_kind: "llm", error_message: "timed out" };
+    expect(transparencyWords(entry("a:m", gap, { ...stored, failed_steps: [failed] }))).toBe(
+      "Run not complete: a step failed",
+    );
+    // Continue refuses an earlier prompt's run, so the reader is told a new run is the way on.
+    expect(transparencyWords(entry("a:m", gap, { ...stored, earlier_rules: true }))).toBe(
+      "Run not complete · made with an earlier prompt",
+    );
     expect(transparencyWords(entry("a:m", { kind: "unreadable", value: "maybe" }))).toBe("Unreadable: maybe");
     expect(transparencyWords(entry("a:m", gap))).toBe("Not assessed");
   });

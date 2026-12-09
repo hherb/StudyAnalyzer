@@ -44,7 +44,7 @@ built*.
 - **On this branch**: the Overview's `transparency` axis (plan
   `2026-12-09-transparency-3-axis.md`, PR #196; no migration). With it the
   Overview's three steps are built. Tests at head: core 948 passed and 1
-  ignored, src-tauri 126, vitest 391.
+  ignored, src-tauri 126, vitest 393.
 
 ## Next
 
@@ -52,11 +52,14 @@ built*.
    `2026-12-07-overview-radar-design.md` §7); nothing of it is left to
    plan. Open: **#195** (the Transparency tab's review leftovers), **#189**
    (the retraction axis's), **#192** (a failed or overrunning step leaves
-   the run progress bar and estimate silent) and **#197** (a run opened
+   the run progress bar and estimate silent), **#197** (a run opened
    from the Overview while its tab still loads is replaced by the newest
-   run; in `RunTab`, so PRISMA's too). What comes after is
-   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
-   tab's step 5).
+   run; in `RunTab`, so PRISMA's too) and **#198** (the axis's review
+   leftovers: a re-check without its statement falls back with a log line
+   only, a run with no step rows reads as complete, and the wording for a
+   model whose only run is on an earlier version of the text). What comes
+   after is the maintainer's pick from ROADMAP (*Later*, or the Evidence
+   weight tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -88,12 +91,16 @@ built*.
   there; [ ] a model without one has a gap (a dashed span, no fill) and
   its cell reads *No transparency run*; [ ] the row's cell reads the
   percentage and the ties (*80 % · Industry ties: …* or *No industry ties
-  declared*), and a click opens that run in the Transparency tab; [ ] the
-  axis label opens the tab; [ ] a paper with a transparency run and no
-  other run lists it (*Transparency, ‹model›: …*) with no radar; [ ] a
-  blind reviewer's hidden model stays hidden and its transparency run is
-  listed under the radar; [ ] a run stopped part-way reads *Run not
-  complete*; [ ] never seen yet: the label's place with nine or ten axes.
+  declared*), and a click opens that run in the Transparency tab; [ ] a
+  run with a claim whose quote was not found says so after the percentage
+  (*60 % · 2 of its claims could not be checked against the paper · …*);
+  [ ] the axis label opens the tab; [ ] a paper with a transparency run
+  and no other run lists it (*Transparency, ‹model›: …*) with no radar;
+  [ ] a blind reviewer's hidden model stays hidden and its transparency
+  run is listed under the radar, or on its own when nothing else is
+  drawn; [ ] a run stopped part-way reads *Run not complete*, and one
+  with a failed step *Run not complete: a step failed*; [ ] never seen
+  yet: the label's place with nine or ten axes.
 
 - **Hand check of the Transparency tab** (`pnpm tauri dev`): [ ] first open
   runs once, five chips with `[n]` buttons highlighting the paper; [ ] a

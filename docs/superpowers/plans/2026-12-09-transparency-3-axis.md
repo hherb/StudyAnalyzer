@@ -113,10 +113,34 @@
   run still owes four re-checks), so its value is a gap. The share's shape
   is pinned by the PRISMA radar's values.
 - **No migration and no new command**: the axis rides on `overview`.
-- Tests at head: core 948 passed and 1 ignored, src-tauri 126, vitest 391.
+- Tests at head: core 948 passed and 1 ignored, src-tauri 126, vitest 393.
+- **`transparency_never_makes_a_shape` stores two runs** (`m1`, `m2`) and
+  checks two entries, sorted by model, not Task 2's one.
 - **From the review (PR #196)**: nothing Critical or Important.
   `transparency_adds_a_value_to_drawn_shapes` now also checks that only
   the Evidence runs are marked shown. Left to issue #197: `RunTab.open`
   returns while a first load runs, so a run opened from the Overview then
   can be replaced by the newest run (older than this plan; PRISMA has it),
   and a complete run with a gap reads only *Not assessed*.
+- **From the final review (PR #196)**: nothing Critical or Important.
+  - `transparencyWords` counts the claims whose quote was not found
+    (*N of its claims could not be checked against the paper*). A run not
+    complete says when a step failed and keeps *made with an earlier
+    prompt*.
+  - `OverviewTransparency::of(run)` is the one way an entry is made, and
+    its fields are private.
+  - The contract fixture holds the two paper-level axes
+    (`overview_paper_axes`), and `contract.test.ts` checks the frontend's
+    keys against them.
+  - `openFromOverview` no longer compiles with a target it has no branch
+    for.
+  - Five tests were made to fail when their rule breaks (each was tried):
+    a model whose only run is on the older text has no entry, an older
+    run never stands in for an unreadable newest one, the entries are
+    listed while the Evidence runs are withheld, the unreadable note
+    outlives the second drawing (`marking_on_this_open_draws_the_rest_too`),
+    and the sort by model.
+  - Left to issue #198: a done re-check without its statement falls back
+    with a log line only, a run with no step rows reads as complete, and
+    the wording for a model whose only run is on an earlier version of
+    the text.

@@ -14,9 +14,9 @@
    * it loads again whenever the Retraction Watch database changes. Beside
    * retraction, every radar has the transparency axis (design 2026-12-09, §6):
    * each model's shape takes its own newest transparency run's disclosure
-   * completeness. Its table row adds the industry ties in words, each cell a
-   * button that opens that run; the runs of models with no shape on a radar
-   * are listed under it, and on their own when the paper has no radar.
+   * completeness. Its table row adds the industry ties in words, each cell of
+   * a model with a run a button that opens it; the runs of models with no shape
+   * on a radar are listed under it, and on their own when the paper has no radar.
    * `paperId`: the paper.
    * `onopen(tab, runId)`: an axis, a table row or a transparency cell was
    *   clicked; opens that tab (`axisTarget`), on `runId` when it names a run.

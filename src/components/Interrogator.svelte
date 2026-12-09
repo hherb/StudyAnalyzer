@@ -377,7 +377,10 @@
     pico.open(readModel, wantsAuto, false);
   }
 
-  /** Opens the PRISMA tab, as `openPico`; resolves once its view is loaded. */
+  /**
+   * Opens the PRISMA tab, as `openPico`; resolves once its view is loaded and
+   * any automatic run has ended, or at once while a load is already going (#197).
+   */
   function openPrisma(): Promise<void> {
     tab = "prisma";
     // An earlier run left incomplete holds the auto-run back: Continue can finish it.
@@ -394,7 +397,10 @@
     await prisma.continueRun({ force: false, continueRun: id }, id);
   }
 
-  /** Opens the Transparency tab, as `openPrisma`; resolves once its view is loaded. */
+  /**
+   * Opens the Transparency tab, as `openPrisma`; resolves once its view is loaded
+   * and any automatic run has ended, or at once while a load is already going (#197).
+   */
   function openTransparency(): Promise<void> {
     tab = "transparency";
     return transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyAutoRunHeld(v), null);

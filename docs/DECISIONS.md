@@ -737,7 +737,16 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **The Overview carries each run whole** (`OverviewView.transparency`:
   the value and the tab's `TransparencyRunView`, sorted by model). The
   table's words are the tab's own `tiesLine`, so the two never disagree.
-  The radars' shapes hold only the value.
+  The radars' shapes hold only the value. An entry is made only by
+  `OverviewTransparency::of(run)`, so its value is always its run's.
+- **The share counts the judgement shown**, so a claim whose quote was not
+  found counts as not reported. The cell says how many (*60 % · 2 of its
+  claims could not be checked against the paper*), so a low share is not
+  read as poor disclosure. A run not complete says *a step failed* when
+  one did, and *made with an earlier prompt* (Continue refuses it).
+- **The two paper-level axes are in the contract fixture**
+  (`overview_paper_axes`): the fixture's radars leave them out, and the
+  frontend's wording and clicks hang on their keys.
 - **Transparency never makes a shape and is never blinded.** The entries
   are read whatever is hidden or withheld, and nothing is recorded as
   shown. A model with a run and no shape on a radar is listed under it
