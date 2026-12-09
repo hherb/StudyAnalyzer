@@ -1,6 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-08 (this session: run progress bars, on bmlib
+_Last updated: 2026-12-09 (this session: the transparency design, on bmlib
 `057cd3dd`. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -48,16 +48,16 @@ while building* / *As built*.
   `docs/DECISIONS.md`, *Overview*.
 - **The Overview, step 2: retraction status** (design
   `2026-12-08-overview-retraction-design.md`, plan
-  `2026-12-08-overview-2-retraction.md`), built on `feat/retraction-axis`: a
-  paper-level `retraction` axis on every radar from the Retraction Watch
-  export (downloaded, or shared through the library; refreshed after 35
-  days) and the paper's Crossref answer (migration 21). Calls in
+  `2026-12-08-overview-2-retraction.md`), merged (PR #190): a paper-level
+  `retraction` axis on every radar from the Retraction Watch export
+  (downloaded, or shared through the library; refreshed after 35 days) and
+  the paper's Crossref answer (migration 21). Calls in
   `docs/DECISIONS.md`, *Overview: retraction status*. Lite reads the shared
   copy in lite #854.
 - **Run progress** (design `2026-12-08-run-progress-design.md`, plan
-  `2026-12-08-run-progress.md`), built on `feat/run-progress`: a status bar
-  (bar, steps done of planned, start, elapsed, about how long is left) in
-  each run's tab, and the running bars on the Overview. Calls in
+  `2026-12-08-run-progress.md`), merged (PR #191): a status bar (bar,
+  steps done of planned, start, elapsed, about how long is left) in each
+  run's tab, and the running bars on the Overview. Calls in
   `docs/DECISIONS.md`, *Run progress*. Tests at head: core 909 passed and 1
   ignored, src-tauri 121, vitest 368.
 
@@ -69,11 +69,13 @@ PRISMA, the hand-off, the paper library) are in
 
 ## Next
 
-1. **The Overview, step 3: transparency**, first the port to bmlib on
-   `condense_text` (Rust and Python on par), then a tab and its axis. Step
-   2's minor follow-ups are **#189**. The run progress bars' follow-up (a
-   failed or overrunning step leaves the bar and estimate silent) is
-   **#192**.
+1. **The Overview, step 3: transparency** (design
+   `2026-12-09-transparency-design.md`, approved 2026-12-09): a new bmlib
+   agent beside `TransparencyAnalyzer` (plan
+   `2026-12-09-transparency-1-bmlib-agent.md`), then the tab, then the
+   disclosure-completeness axis. Step 2's minor follow-ups are **#189**.
+   The run progress bars' follow-up (a failed or overrunning step leaves
+   the bar and estimate silent) is **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
