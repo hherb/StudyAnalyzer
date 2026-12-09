@@ -147,11 +147,13 @@ The Overview tab (`2026-12-07-overview-radar-design.md`, §7): step 1 (the
 radars for the Evidence weight and PRISMA runs, the overlay, matching and the
 blinding setting) is merged (PR #185; its follow-ups #186 and #187 in PR
 #188) and step 2 (retraction status) is merged (PR #190); step 3, transparency
-(`2026-12-09-transparency-design.md`): the bmlib agent (PR #863) and the tab
-(plan 2) are built; its disclosure-completeness axis on the Overview is next.
+(`2026-12-09-transparency-design.md`), is built: the bmlib agent (PR #863),
+the tab (PR #194) and the disclosure-completeness axis (PR #196). Later, if
+wanted: bmlib's `TransparencyAnalyzer` database lookups as one more shape
+(a non-goal of the transparency design).
 
-Further analysis tabs (the Transparency tab is built; its Overview axis is
-step 3 above), each its own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
+Further analysis tabs (the Transparency tab and its Overview axis are
+built), each its own tab on the PICO pattern (the PRISMA 2020 tab is built and its shared
 run-tab lifecycle is the one to reuse); "study assessment" is covered by the
 Evidence weight tab (a non-goal of the Overview's design); fetching a
 review's supplements (and open registry records), so *reported elsewhere,

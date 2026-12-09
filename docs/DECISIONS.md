@@ -719,6 +719,38 @@ in flight and what is owed stays in `HANDOVER.md`.
   and PRISMA's judgement words, chips and `FailedPartView`. Each
   statement's facts show beneath it.
 
+## Overview: transparency (plan `2026-12-09-transparency-3-axis.md`)
+
+- **The axis** (`transparency` in `overview.rs`) is paper-level and stands
+  before `retraction`, which stays last on every radar. Its value is per
+  shape: the disclosure completeness of that model's newest transparency
+  run on the latest text, a share (`reported` 1, `partly_reported` ½,
+  `not_reported` 0; `not_applicable` leaves the denominator).
+- **One share rule** (`overview::share`) serves this axis and PRISMA's
+  sections. They differ only in what leaves the denominator: a stored
+  `reported_elsewhere` does on a PRISMA axis, and is *Unreadable* on this
+  one (bmlib refuses it in a transparency reply, so it is damage).
+- **Gaps**: no run of the model on the latest text, a newest run not
+  complete, or a statement with no judgement. An older run is never read
+  instead. The reference always has a gap. So a model with no transparency
+  run draws no fill on any radar.
+- **The Overview carries each run whole** (`OverviewView.transparency`:
+  the value and the tab's `TransparencyRunView`, sorted by model). The
+  table's words are the tab's own `tiesLine`, so the two never disagree.
+  The radars' shapes hold only the value.
+- **Transparency never makes a shape and is never blinded.** The entries
+  are read whatever is hidden or withheld, and nothing is recorded as
+  shown. A model with a run and no shape on a radar is listed under it
+  (`undrawnTransparency`), and every run on its own when there is no
+  radar.
+- **A newest run that cannot be read is a note**
+  (`OverviewNote::TransparencyUnreadable`) with no entry; its cell reads
+  *Run cannot be read*.
+- **Clicks**: a cell of the transparency row opens that model's run in
+  the Transparency tab. The axis label and the row's heading open the tab,
+  on the run when exactly one of the radar's models has one
+  (`axisTarget`). The lines under a radar are plain text.
+
 ## Phase 2d: the hand-off (plan `2026-11-04-phase2d-handoff.md`)
 
 - **The format** is `docs/handoff-format.md`, pinned by

@@ -104,4 +104,13 @@
 
 ## Changed while building
 
-_Nothing yet._
+- **Tasks 1 to 4 are one commit.** The contract fixture, `api.ts` and the
+  type test change together, so no gate passes between them.
+- **`transparency_of(entries, source)`** (core) gives a shape its value;
+  the reference's gap is tested on it.
+- **`TRANSPARENCY_KEY` is exported** from `overview.ts` for the tab's row.
+- **The contract's entry is a run not complete** (the fixture's re-checked
+  run still owes four re-checks), so its value is a gap. The share's shape
+  is pinned by the PRISMA radar's values.
+- **No migration and no new command**: the axis rides on `overview`.
+- Tests at head: core 948 passed and 1 ignored, src-tauri 126, vitest 391.

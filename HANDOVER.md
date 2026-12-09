@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-09 (this session: the re-pin to bmlib PR #863 and
-the Transparency tab, plan 2. Earlier sessions are in git history)._
+_Last updated: 2026-12-10 (this session: the Overview's transparency
+axis, plan 3. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -38,21 +38,23 @@ built*.
   the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC BY-NC-ND
   and never committed); the Overview's radars (PRs #185, #188, migration
   20) and retraction axis (PR #190, migration 21; lite's reading of the
-  shared copy is lite issue #854); run progress bars (PR #191). Their hand
+  shared copy is lite issue #854); run progress bars (PR #191); the
+  Transparency tab (PR #194, migration 22; bmlib #863's agent). Their hand
   checks are owed (below).
-- **On this branch**: the Transparency tab (plan 2, migration 22; PR #194,
-  its review's leftovers in **#195**). Tests at head: core 943 passed and 1
-  ignored, src-tauri 126, vitest 384.
+- **On this branch**: the Overview's `transparency` axis (plan
+  `2026-12-09-transparency-3-axis.md`, PR #196; no migration). With it the
+  Overview's three steps are built. Tests at head: core 948 passed and 1
+  ignored, src-tauri 126, vitest 391.
 
 ## Next
 
-1. **The Overview, step 3: transparency** (design
-   `2026-12-09-transparency-design.md`). The agent (bmlib #863) and the tab
-   (plan 2) are built; next plan Transparency 3, the disclosure axis on
-   the Overview, from `transparency_view`. The tab's review follow-ups are
-   **#195**. Step 2's minor follow-ups are **#189**. The run progress bars' follow-up (a
-   failed or overrunning step leaves the bar and estimate silent) is
-   **#192**.
+1. **The Overview's follow-ups.** Its three steps are built (design
+   `2026-12-07-overview-radar-design.md` §7); nothing of it is left to
+   plan. Open: **#195** (the Transparency tab's review leftovers), **#189**
+   (the retraction axis's) and **#192** (a failed or overrunning step
+   leaves the run progress bar and estimate silent). What comes after is
+   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
+   tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -77,6 +79,19 @@ built*.
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Hand check of the transparency axis** (`pnpm tauri dev`, a paper with
+  an Evidence or PRISMA run): [ ] every radar has *Transparency* beside
+  *Retraction*, and a model with a complete transparency run has a point
+  there; [ ] a model without one has a gap (a dashed span, no fill) and
+  its cell reads *No transparency run*; [ ] the row's cell reads the
+  percentage and the ties (*80 % · Industry ties: …* or *No industry ties
+  declared*), and a click opens that run in the Transparency tab; [ ] the
+  axis label opens the tab; [ ] a paper with a transparency run and no
+  other run lists it (*Transparency, ‹model›: …*) with no radar; [ ] a
+  blind reviewer's hidden model stays hidden and its transparency run is
+  listed under the radar; [ ] a run stopped part-way reads *Run not
+  complete*; [ ] never seen yet: the label's place with nine or ten axes.
 
 - **Hand check of the Transparency tab** (`pnpm tauri dev`): [ ] first open
   runs once, five chips with `[n]` buttons highlighting the paper; [ ] a
