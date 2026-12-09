@@ -360,4 +360,36 @@ export, statistics and enrichment are **not**.
 
 ## Changed while building
 
-(Empty until built.)
+Recorded 2026-12-09 from bmlib branch `feat/transparency-agent` (worktree
+`~/src/bmlib-transparency`), bmlib PR #863. Plan Transparency 2 uses these.
+
+- **`Statement::condense_query()`** was added in Task 3, not Task 2.
+- **The replies fixture** is `{min_similarity, cases, prompts}`. Each case
+  carries a `warnings` count, so both languages assert the WARN.
+- **Registry IDs.**
+  - EudraCT accepts connectors between the word and the number
+    (`number:`, `No.`, `-Nr.`, `#`).
+  - `is_registry_id` also accepts the bare EudraCT number, through a
+    pinned `WHOLE_ONLY_PATTERNS`.
+  - A leading PROSPERO or EudraCT word is dropped when IDs are compared.
+  - `registry_ids_found` filters `named` and `skip` before deduping.
+- **`data_level`** on a statement other than `data_availability` is
+  dropped with a WARN, not refused.
+- **The prompt's example** holds placeholders only. It says: one entry per
+  listed statement, each once, no others. `TRANSPARENCY_PROMPT_VERSION` is
+  1.
+- **`assess` and `recheck` condense and ask in one call**, as the outcome
+  agent does, so no digest is returned to store. *Continue* after a stop
+  condenses again.
+- **Task 5** found that author notes, acknowledgements and data sections
+  already reached the text; only `<role>`s were missing.
+  - A `<role>` is kept out of a contributor's name.
+  - Rust now cuts from a contributor's own name what Python cuts, so the
+    `Author contributions` section is identical in both languages.
+  - `RENDERER_VERSION` 7 → 8 (every cached full text re-renders once).
+  - `jats-2`; bmlib-ffi's `JatsAuthor` gains `roles`.
+- **Follow-ups**, opened as bmlib issues:
+  - #860: unanchored registry patterns;
+  - #861: `<role>` edge cases;
+  - #862: Rust names in the reference list are not cut as Python cuts
+    them.

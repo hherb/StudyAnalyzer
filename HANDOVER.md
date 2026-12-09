@@ -70,10 +70,13 @@ PRISMA, the hand-off, the paper library) are in
 ## Next
 
 1. **The Overview, step 3: transparency** (design
-   `2026-12-09-transparency-design.md`, approved 2026-12-09): a new bmlib
-   agent beside `TransparencyAnalyzer` (plan
-   `2026-12-09-transparency-1-bmlib-agent.md`), then the tab, then the
-   disclosure-completeness axis. Step 2's minor follow-ups are **#189**.
+   `2026-12-09-transparency-design.md`, approved 2026-12-09). Step 1, the
+   bmlib agent (plan `2026-12-09-transparency-1-bmlib-agent.md`), is built
+   as bmlib **PR #863**: review and merge it, then re-pin here. The re-pin
+   brings `jats-2`, so stored JATS texts re-derive on their next open
+   unless cited. Then plan Transparency 2 (the tab), then the
+   disclosure-completeness axis; the names to build on are in plan 1's
+   *Changed while building*. Step 2's minor follow-ups are **#189**.
    The run progress bars' follow-up (a failed or overrunning step leaves
    the bar and estimate silent) is **#192**.
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
