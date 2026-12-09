@@ -104,7 +104,10 @@ fn unread_records(problem: &Problem) -> Option<&str> {
         | Problem::UnrecordedFile { .. }
         | Problem::StrayEntry { .. }
         | Problem::BadFolderName { .. }
-        | Problem::UndecodableName { .. } => None,
+        | Problem::UndecodableName { .. }
+        // A link or FIFO beside the sources, or a folder bmlib never makes: no record is in either.
+        | Problem::SpecialFile { .. }
+        | Problem::StrayFolder { .. } => None,
     }
 }
 
