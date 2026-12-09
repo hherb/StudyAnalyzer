@@ -14,7 +14,9 @@
    * here; a stopped or failed run is reloaded, since it keeps the parts it
    * finished. *Evidence*: the evidence weight beside the paper
    * (*Evidence | Paper* on phones), with PRISMA's lifecycle and its own run
-   * state here. The Evidence tab first asks who is appraising (`Reviewers`)
+   * state here. *Transparency*: the five transparency statements beside the
+   * paper (*Transparency | Paper* on phones), with PRISMA's lifecycle and its
+   * own run state here. The Evidence tab first asks who is appraising (`Reviewers`)
    * when Rust says to; then it offers the choice between the reviewer's own
    * appraisal and the machine's verdict on a paper never shown to them, and
    * opens on their open appraisal; the appraisal's state lives here too. For
@@ -26,18 +28,18 @@
    * `view`: the paper's latest text. One that neither passed the full-text check
    *   nor was confirmed shows the earlier conversations but takes no question.
    * `question`: the question box's text (bindable, so it outlives a trip to Settings).
-   * `busy`: whether an answer, download, PICO, PRISMA or evidence run or load
+   * `busy`: whether an answer, download, PICO, PRISMA, transparency or evidence run or load
    *   is running (bindable, read by the parent). The chat's own controls wait
    *   only for the chat's work.
    * `older`: whether the text in use shows an earlier version than `view`'s: the
-   *   PICO, PRISMA or evidence run's on its tab, otherwise the chat's
+   *   PICO, PRISMA, transparency or evidence run's on its tab, otherwise the chat's
    *   (bindable, read by the parent, so the banner never offers to confirm a
    *   text not on screen).
    * `onerror`: called with every failure to show, already logged; `needs_embedder`
-   *   is handled here and never passed on, nor is an automatic PICO, PRISMA or
-   *   evidence run's missing model or key, nor such a run's `not_full_text`
+   *   is handled here and never passed on, nor is an automatic PICO, PRISMA,
+   *   transparency or evidence run's missing model or key, nor such a run's `not_full_text`
    *   (both shown in the tab).
-   * `onsettings`: opens Settings (the PICO, PRISMA or evidence tab's button
+   * `onsettings`: opens Settings (the PICO, PRISMA, transparency or evidence tab's button
    *   when no model or key is set).
    */
   import { onMount } from "svelte";
@@ -68,16 +70,23 @@
     type EvidenceCite,
   } from "../lib/evidence";
   import { continueOffered, earlierIncomplete, prismaMarks, type PrismaCite } from "../lib/prisma";
+  import {
+    continueOffered as transparencyContinueOffered,
+    earlierIncomplete as transparencyEarlierIncomplete,
+    transparencyMarks,
+    type TransparencyCite,
+  } from "../lib/transparency";
   import { RunTab } from "../lib/runTab.svelte";
   import ChatPane from "./ChatPane.svelte";
   import EmbedderDownload from "./EmbedderDownload.svelte";
   import EvidenceTab from "./EvidenceTab.svelte";
   import OverviewTab from "./OverviewTab.svelte";
-  import { evidenceCount, overviewRuns, prismaCount } from "../lib/runStatus.svelte";
+  import { evidenceCount, overviewRuns, prismaCount, transparencyCount } from "../lib/runStatus.svelte";
   import OriginalPdf from "./OriginalPdf.svelte";
   import PaperPane from "./PaperPane.svelte";
   import PicoTab from "./PicoTab.svelte";
   import PrismaTab from "./PrismaTab.svelte";
+  import TransparencyTab from "./TransparencyTab.svelte";
 
   let {
     view,
@@ -95,8 +104,10 @@
     onsettings: () => void;
   } = $props();
 
-  /** Which tab shows: the Interrogator, the Overview, PICO, PRISMA, Evidence, or (for a paper with a PDF) the original PDF. */
-  let tab = $state<"interrogator" | "overview" | "pico" | "prisma" | "evidence" | "original">("interrogator");
+  /** Which tab shows: the Interrogator, the Overview, PICO, PRISMA, Transparency, Evidence, or (for a paper with a PDF) the original PDF. */
+  let tab = $state<"interrogator" | "overview" | "pico" | "prisma" | "transparency" | "evidence" | "original">(
+    "interrogator",
+  );
   /** Which half shows on a phone; on an analysis tab, `"chat"` is that tab's side. */
   let pane = $state<"chat" | "paper">("chat");
   let iv = $state<api.InterrogatorView | null>(null);
@@ -166,6 +177,23 @@
     reloadOnEnd: true,
     countOf: prismaCount,
   });
+  /** The Transparency tab's run state, started with the run to continue (null for a new one); reloaded as PRISMA's. */
+  const transparency = new RunTab<
+    api.TransparencyView,
+    api.TransparencyRunView,
+    number | null,
+    api.TransparencyEvent,
+    TransparencyCite
+  >({
+    ...tabHooks,
+    names: { view: "transparency", run: "run transparency", stop: "stop transparency" },
+    loadView: () => api.transparency(view.paper_id),
+    loadRun: api.transparencyRun,
+    start: (continueRun, onEvent) => api.runTransparency(view.paper_id, continueRun, onEvent),
+    stop: api.stopTransparency,
+    reloadOnEnd: true,
+    countOf: transparencyCount,
+  });
   /** The Evidence tab's run state, started with the run to continue (null for a new one); reloaded as PRISMA's. */
   const evidence = new RunTab<api.EvidenceView, api.EvidenceRunView, number | null, api.EvidenceEvent, EvidenceCite>({
     ...tabHooks,
@@ -213,6 +241,8 @@
       pico.working ||
       prisma.running ||
       prisma.working ||
+      transparency.running ||
+      transparency.working ||
       evidence.running ||
       evidence.working ||
       appraisal.running ||
@@ -224,7 +254,9 @@
         ? pico
         : tab === "prisma"
           ? prisma
-          : tab === "evidence"
+          : tab === "transparency"
+            ? transparency
+            : tab === "evidence"
             ? evidenceMode === "appraisal"
               ? appraisal
               : evidence
@@ -360,6 +392,19 @@
     const id = prisma.shown?.id;
     if (id === undefined) return;
     await prisma.continueRun({ force: false, continueRun: id }, id);
+  }
+
+  /** Opens the Transparency tab, as `openPrisma`. */
+  function openTransparency() {
+    tab = "transparency";
+    transparency.open(readModel, (v, attempted) => wantsAuto(v, attempted) && !transparencyEarlierIncomplete(v), null);
+  }
+
+  /** Continues the transparency run shown, on its own model and text; it stays shown after. */
+  async function continueTransparency() {
+    const id = transparency.shown?.id;
+    if (id === undefined) return;
+    await transparency.continueRun(id, id);
   }
 
   /**
@@ -589,6 +634,7 @@
     <button role="tab" aria-selected={tab === "overview"} onclick={openOverview}>Overview</button>
     <button role="tab" aria-selected={tab === "pico"} onclick={openPico}>PICO</button>
     <button role="tab" aria-selected={tab === "prisma"} onclick={openPrisma}>PRISMA</button>
+    <button role="tab" aria-selected={tab === "transparency"} onclick={openTransparency}>Transparency</button>
     <button role="tab" aria-selected={tab === "evidence"} onclick={openEvidence}>Evidence</button>
     {#if view.has_original_pdf}
       <button role="tab" aria-selected={tab === "original"} onclick={() => (tab = "original")}>Original</button>
@@ -629,7 +675,7 @@
     {:else}
       {@render appraising(reviewers)}
       {#key reviewers.current}
-        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} runs={overviewRuns(evidence, appraisal, prisma)} />
+        <OverviewTab paperId={view.paper_id} onopen={openFromOverview} {onerror} runs={overviewRuns(evidence, appraisal, prisma, transparency)} />
       {/key}
     {/if}
   {:else if tab === "pico"}
@@ -708,6 +754,50 @@
       </section>
       <section class="paper-side" aria-label="Paper">
         <PaperPane view={prisma.text ?? view} marks={prisma.shown ? prismaMarks(prisma.shown, prisma.current) : []} />
+      </section>
+    </div>
+  {:else if tab === "transparency"}
+    <div class="pane-switch" role="group" aria-label="Show">
+      <button aria-pressed={pane === "chat"} onclick={() => (pane = "chat")}>Transparency</button>
+      <button aria-pressed={pane === "paper"} onclick={() => (pane = "paper")}>Paper</button>
+    </div>
+    <div class="split">
+      <section class="chat-side" aria-label="Transparency">
+        <TransparencyTab
+          run={transparency.shown}
+          readOnly={transparency.readOnly}
+          latestCanonicalId={transparency.view?.canonical_id ?? view.canonical_id}
+          current={transparency.current}
+          oncite={(cite) => {
+            transparency.current = cite;
+            pane = "paper";
+          }}
+          running={transparency.running}
+          stopping={transparency.stopping}
+          progress={transparency.progress}
+          clock={transparency.clock}
+          blocked={askBlockedNote(view.full_text)}
+          needsModel={!modelChosen}
+          {chosenModel}
+          notice={transparency.notice}
+          offer={transparency.view !== null && offerRun(transparency.view, askable, transparency.running)}
+          offerContinue={transparencyContinueOffered(transparency.shown, transparency.running)}
+          earlier={(transparency.view?.earlier ?? []).filter((r) => r.id !== transparency.shown?.id)}
+          busy={transparency.working}
+          navBusy={busy}
+          onrun={() => transparency.run(null)}
+          oncontinue={continueTransparency}
+          onstop={() => transparency.stopRun()}
+          onopen={(id) => transparency.openRun(id)}
+          oncurrent={() => transparency.toCurrent()}
+          {onsettings}
+        />
+      </section>
+      <section class="paper-side" aria-label="Paper">
+        <PaperPane
+          view={transparency.text ?? view}
+          marks={transparency.shown ? transparencyMarks(transparency.shown, transparency.current) : []}
+        />
       </section>
     </div>
   {:else if tab === "evidence"}
