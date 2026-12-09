@@ -43,4 +43,7 @@ pub mod retry;
 pub mod reviewers;
 pub mod schema;
 pub mod store;
+pub mod transparency;
+pub mod transparency_store;
+pub mod transparency_view;
 pub mod view;

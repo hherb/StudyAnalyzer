@@ -34,7 +34,7 @@ use crate::store::{
     source_info, source_notices, touch_opened, NewSource, PaperId, RederiveFailure, SourcePlace,
     StoreError,
 };
-use crate::{appraisal_rows, evidence_store, pico_store, prisma_store};
+use crate::{appraisal_rows, evidence_store, pico_store, prisma_store, transparency_store};
 use bmlib::library::sha256_hex;
 
 /// What the user (or a hand-off) asked to open.
@@ -721,13 +721,14 @@ fn persist(
 }
 
 /// Whether spans point into canonical text `canonical_id`: a conversation turn,
-/// a PICO, PRISMA or evidence weight citation, or a mark of the reader's
+/// a PICO, PRISMA, evidence weight or transparency citation, or a mark of the reader's
 /// appraisal. Such a text is never re-derived or replaced.
 fn has_dependents(db: &mut dyn Db, canonical_id: i64) -> Result<bool, StoreError> {
     Ok(has_turns(db, canonical_id)?
         || pico_store::has_citations(db, canonical_id)?
         || prisma_store::has_citations(db, canonical_id)?
         || evidence_store::has_citations(db, canonical_id)?
+        || transparency_store::has_citations(db, canonical_id)?
         || appraisal_rows::has_marks(db, canonical_id)?)
 }
 
