@@ -66,8 +66,12 @@ export const TRANSPARENCY_KEY = "transparency";
 const TRANSPARENCY_NOT_COMPLETE = "Run not complete";
 /** The same when a step of it failed: the run's own tab names the step and the error. */
 const TRANSPARENCY_FAILED = "Run not complete: a step failed";
-/** What the cell of a model with no transparency run on the paper's latest text reads. */
-const TRANSPARENCY_NO_RUN = "No transparency run";
+/**
+ * What the cell of a model with no transparency run on the paper's latest
+ * text reads; it names the version, as a run on an earlier one is not drawn
+ * but is listed in the Transparency tab (#198).
+ */
+const TRANSPARENCY_NO_RUN = "No transparency run on this version of the text";
 /** What the cell of a model whose newest transparency run cannot be read reads; its note says why. */
 const TRANSPARENCY_UNREADABLE = "Run cannot be read";
 /** What a transparency value made with an earlier prompt says after its words. */
@@ -287,9 +291,9 @@ export function opensMachineSide(run: EvidenceRunView | null): boolean {
 
 /**
  * Whether the Overview has nothing to show, so it says *No assessment of this
- * paper yet*: no radar, no note, no hidden model, no transparency run and
- * nothing withheld. A blind reviewer whose runs are hidden or withheld is never
- * told there is none.
+ * version of the text yet*: no radar, no note, no hidden model, no
+ * transparency run and nothing withheld. A blind reviewer whose runs are
+ * hidden or withheld is never told there is none.
  */
 export function nothingToShow(view: OverviewView): boolean {
   return (

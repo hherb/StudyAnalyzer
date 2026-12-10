@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-10 (this session: the review follow-ups that
-needed no call, #189 and #195, and the bmlib pin. Earlier sessions are in
-git history)._
+_Last updated: 2026-12-10 (this session: the maintainer's two wording
+calls, #192 and #198 point 3. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -47,40 +46,39 @@ built*.
   Transparency tab (PR #194, migration 22; bmlib #863's agent) and its
   Overview axis (PR #196; the Overview's three steps are built); the
   reviews' first follow-ups (PR #199: #197, #198 points 1–2, #189's code
-  items). Their hand checks are owed (below).
-- **On this branch** (`fix/transparency-followups`, no migration, no
-  plan: the follow-ups that needed no call, and the pin above). #189: a
-  stored download failure that cannot be read is removed and said, where
-  it failed every refresh; the Overview's load guards are `loadLatest`
-  in `lib/overview.ts`, each with a test. #195: a tab opened right after
-  a reset that overtook its first load (the reviewer changed) loads
-  afresh, where it stayed empty; Continue refuses a model that is not
-  the run's (Transparency and PRISMA); a step's kind is derived from its
-  statement (`StepKind::asking`), so the two cannot disagree;
-  `run_text`, which had no caller, is gone; `StatementView.statement`
-  is a `string`, as PRISMA's `section`; two store tests (`has_citations`
-  wherever the quote sits, `reset_failed` by run). Tests at head: core
-  953 passed and 1 ignored, src-tauri 130, vitest 402.
+  items) and those that needed no call (PR #200: #189, #195, the pin
+  above). Their hand checks are owed (below).
+- **On this branch** (`fix/progress-and-overview-wording-192-198`, no
+  migration, no plan: the maintainer's two wording calls, made
+  2026-12-10, in DECISIONS). #192: a failed step is settled, so the bar
+  fills to done + failed, the count reads *5 of 17 steps, 1 failed*
+  (`EvidenceEvent::Step` and `AppraisalEvent::Progress` carry `failed`),
+  and the estimate counts it; a step running past the whole estimate
+  reads *taking longer than expected* (`RunClock.overrunning`). #198
+  point 3: the Overview reads *No transparency run on this version of the
+  text* and *No assessment of this version of the text yet*. Tests at
+  head: core 953 passed and 1 ignored, src-tauri 130, vitest 406.
 
 ## Next
 
-1. **The reviews' follow-ups left.** Two wait on the maintainer's
-   wording (owed, below): **#192** (a failed or overrunning step leaves
-   the run progress bar and estimate silent) and **#198** point 3 (*No
-   transparency run* for a model whose only run is on an earlier version
-   of the text). **#189** keeps one item: a 3xx from the export URL,
-   unconfirmed (the retraction hand check's first download would show
-   it). **#195** keeps what needs a call or has no use yet (the issue's
-   last comment lists each): a run stored by a newer build reads *earlier
-   rules* (wording); an unreadable earlier run opened from the history
-   shows the error banner, not the tab's held-apart note; `check_shape`
-   goes by today's statements (due when a prompt version adds one); a
-   second `open` resolving before the first's automatic run (nothing
-   reaches it today); the rest of the low-rated tests; and a model-named
-   ID in another case or spelling, which is **bmlib #872** (the
-   Transparency tab is its consumer). What comes after is the
-   maintainer's pick from ROADMAP (*Later*, or the Evidence weight tab's
-   step 5).
+1. **The reviews' follow-ups left.** **#189** keeps one item: a 3xx from
+   the export URL, unconfirmed (the retraction hand check's first download
+   would show it). **#195** keeps what needs a call or has no use yet (the
+   issue's last comment lists each): a run stored by a newer build reads
+   *earlier rules* (wording); an unreadable earlier run opened from the
+   history shows the error banner, not the tab's held-apart note;
+   `check_shape` goes by today's statements (due when a prompt version adds
+   one); a second `open` resolving before the first's automatic run
+   (nothing reaches it today); the rest of the low-rated tests; and a
+   model-named ID in another case or spelling, which is **bmlib #872** (the
+   Transparency tab is its consumer; fixed in bmlib PR #878, open: once
+   merged, re-pin and the tab lists an ID named twice once; its two smaller
+   points are bmlib #876). **#202** holds #192's follow-ups from PR #201's
+   review, each needing a call: the overrun rule shows a stall late early
+   in a run and not at all without an estimate, and PRISMA's and
+   transparency's bars show no failure while they run. What comes after is
+   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
+   tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -106,11 +104,12 @@ built*.
 
 ## Owed by the maintainer
 
-- **Two wording calls** (the issues hold the proposals): **#192**, a
-  failed step in the bar (*5 of 17 steps, 1 failed*) and a step that
-  overruns its estimate (*taking longer than expected*); **#198** point 3,
-  whether the Overview says *on this version of the text* when a model's
-  only run is on an earlier one (one call for every tab's runs).
+- **Hand check of #192** (`pnpm tauri dev`): make one Evidence domain
+  fail mid-run (a model that answers it unreadably, or the network cut
+  for that step only): [ ] the bar reads *n of m steps, 1 failed* and
+  its fill counts the failed step; [ ] a step held in retries reads *taking
+  longer than expected* once it outruns the estimate, and the next step
+  brings back *about … left*.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model
@@ -121,10 +120,10 @@ built*.
   an Evidence or PRISMA run): [ ] every radar has *Transparency* beside
   *Retraction*, and a model with a complete transparency run has a point
   there; [ ] a model without one has a gap (a dashed span, no fill) and
-  its cell reads *No transparency run*; [ ] the row's cell reads the
-  percentage and the ties (*80 % · Industry ties: …* or *No industry ties
-  declared*), and a click opens that run in the Transparency tab; [ ] a
-  run with a claim whose quote was not found says so after the percentage
+  its cell reads *No transparency run on this version of the text*;
+  [ ] the row's cell reads the percentage and the ties (*80 % · Industry
+  ties: …* or *No industry ties declared*), and a click opens that run in
+  the Transparency tab; [ ] a run with a claim whose quote was not found says so after the percentage
   (*60 % · 2 of its claims could not be checked against the paper · …*);
   [ ] the axis label opens the tab; [ ] a paper with a transparency run
   and no other run lists it (*Transparency, ‹model›: …*) with no radar;

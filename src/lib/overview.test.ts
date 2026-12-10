@@ -593,7 +593,7 @@ describe("the transparency axis", () => {
     expect(transparencyCell(v, shape("a:m"))).toBe(transparencyWords(v.transparency[0]));
     expect(transparencyEntry(v, shape("b:m"))).toBeNull();
     expect(transparencyCell(v, shape("b:m"))).toBe("Run cannot be read");
-    expect(transparencyCell(v, shape("c:m"))).toBe("No transparency run");
+    expect(transparencyCell(v, shape("c:m"))).toBe("No transparency run on this version of the text");
     expect(transparencyEntry(v, reference)).toBeNull();
     expect(transparencyCell(v, reference)).toBe("Not assessed");
   });

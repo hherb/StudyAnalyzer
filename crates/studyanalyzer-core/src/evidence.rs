@@ -90,6 +90,9 @@ pub enum EvidenceEvent {
         label: String,
         /// The run's steps done before this one.
         done: usize,
+        /// The run's steps that failed before this one; settled, as the done
+        /// ones, but not counted among them (#192).
+        failed: usize,
         /// The run's steps planned; `None` until RoB 2 is planned, when the
         /// outcomes are known.
         total: Option<usize>,
@@ -829,10 +832,11 @@ fn drive(
             run_id,
             label: step_label(&next.step, outcomes.len()),
         };
-        let (done, total) = step_progress(ctx.db, run_id)?;
+        let (done, failed, total) = step_progress(ctx.db, run_id)?;
         calls.emit(EvidenceEvent::Step {
             label: step.label.clone(),
             done,
+            failed,
             total,
         });
         let paper = Paper {
@@ -2014,6 +2018,7 @@ mod tests {
             EvidenceEvent::Step {
                 label: DESIGN_LABEL.into(),
                 done: 0,
+                failed: 0,
                 total: None,
             }
         );
@@ -2022,7 +2027,8 @@ mod tests {
     }
 
     /// A D3 that stays unreadable fails and the run goes on: D4 and D5 run,
-    /// the outcome has no ladder, and the run is incomplete.
+    /// the outcome has no ladder, and the run is incomplete. The steps after
+    /// it are announced with one failed (#192).
     #[test]
     fn an_unreadable_domain_fails_and_the_run_goes_on() {
         let (mut c, p) = store_with(&trial_md(""));
@@ -2030,7 +2036,24 @@ mod tests {
             Asked::Domain(Domain::D3, Some(o)) if o == MORTALITY => unreadable(),
             other => reply_to(other),
         });
-        let id = start(&mut c, &p, &mut chat, &AtomicBool::new(false)).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&events);
+        let mut ctx = context(&mut c, &mut chat, WIDE);
+        ctx.on_event = Arc::new(move |e| seen.lock().unwrap().push(e));
+        let id = run_evidence(&mut ctx, &p, &AtomicBool::new(false)).unwrap();
+        let failed: Vec<usize> = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                EvidenceEvent::Step { failed, .. } => Some(*failed),
+                _ => None,
+            })
+            .collect();
+        let d3 = 2 + 2; // design, outcomes, then D1 and D2 of outcome 1
+        assert!(failed.len() > d3 + 1, "steps after D3 are announced");
+        assert!(failed[..=d3].iter().all(|&f| f == 0));
+        assert!(failed[d3 + 1..].iter().all(|&f| f == 1));
         assert_eq!(
             status(&mut c, id, dom(Domain::D3, Some(0))),
             StepStatus::Failed

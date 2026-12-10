@@ -1001,6 +1001,7 @@ mod tests {
         sink(EvidenceEvent::Step {
             label: "Study design".into(),
             done: 0,
+            failed: 0,
             total: None,
         });
         sink(EvidenceEvent::Condensed);
@@ -1011,7 +1012,7 @@ mod tests {
             .collect();
         assert_eq!(
             sent,
-            [serde_json::json!({"kind": "progress", "done": 0, "total": 1})]
+            [serde_json::json!({"kind": "progress", "done": 0, "failed": 0, "total": 1})]
         );
     }
 

@@ -1,15 +1,25 @@
 // A running run's status (design 2026-12-08, run progress): how many steps it
-// has done of those planned, when it started, and about how long is left. The
-// timing is the frontend's: each tab controller keeps a `RunClock`, and
-// `RunStatus.svelte` draws it with the words made here.
+// has done (and failed) of those planned, when it started, and about how long
+// is left. The timing is the frontend's: each tab controller keeps a
+// `RunClock`, and `RunStatus.svelte` draws it with the words made here.
 import type { AppraisalEvent, EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
 import { runningNote as prismaNote } from "./prisma";
 import { runningNote as transparencyNote } from "./transparency";
 
-/** A run's steps done, of `total` planned; a null total is not known yet. */
-export type RunCount = { done: number; total: number | null };
+/**
+ * A run's steps done, of `total` planned; a null total is not known yet.
+ * `failed` steps are settled, as the done ones, but not counted among them
+ * (#192); left out where a count is positional (PRISMA, transparency), as a
+ * failed part is then among the parts before.
+ */
+export type RunCount = { done: number; failed?: number; total: number | null };
+
+/** The steps of `count` settled: done or failed. */
+function settled(count: RunCount): number {
+  return count.done + (count.failed ?? 0);
+}
 
 /** How often a status bar's times move, in milliseconds. */
 export const TICK_MS = 1000;
@@ -20,27 +30,34 @@ const MINUTE_MS = 60_000;
 /**
  * About how long run `count` has left, in milliseconds: the time per step
  * finished in this call (`elapsedMs`, from the call's start to when the count
- * last moved, over the steps done since `baseDone`, the count this call
- * started from) times the steps left. Null while that cannot be known: no
- * count, no total, or no step finished in this call yet.
+ * last moved, over the steps settled since `baseSettled`, the settled steps
+ * this call started from) times the steps left. A failed step counts as
+ * finished: this call will not run it again. Null while that cannot be
+ * known: no count, no total, or no step finished in this call yet.
  */
-export function remainingMs(count: RunCount | null, baseDone: number | null, elapsedMs: number): number | null {
-  if (count === null || count.total === null || baseDone === null) return null;
-  const finished = count.done - baseDone;
+export function remainingMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
+  if (count === null || count.total === null || baseSettled === null) return null;
+  const finished = settled(count) - baseSettled;
   if (finished <= 0) return null;
-  return (elapsedMs / finished) * Math.max(0, count.total - count.done);
+  return (elapsedMs / finished) * Math.max(0, count.total - settled(count));
 }
 
-/** The count in words: "5 of 17 steps", or "Step 2" (the step begun) while the total is not known; null without a count. */
+/**
+ * The count in words: "5 of 17 steps", with ", 1 failed" once a step failed,
+ * or "Step 2" (the step begun) while the total is not known; null without a
+ * count.
+ */
 export function countLine(count: RunCount | null): string | null {
   if (count === null) return null;
-  return count.total === null ? `Step ${count.done + 1}` : `${count.done} of ${count.total} steps`;
+  if (count.total === null) return `Step ${settled(count) + 1}`;
+  const failed = count.failed ? `, ${count.failed} failed` : "";
+  return `${count.done} of ${count.total} steps${failed}`;
 }
 
-/** The bar's value and max, never past full; null (an indeterminate bar) without a count or a total. */
+/** The bar's value (the steps settled) and max, never past full; null (an indeterminate bar) without a count or a total. */
 export function fraction(count: RunCount | null): { value: number; max: number } | null {
   if (count === null || count.total === null) return null;
-  return { value: Math.min(count.done, count.total), max: count.total };
+  return { value: Math.min(settled(count), count.total), max: count.total };
 }
 
 /** Clock time `ms` as local `HH:MM`. */
@@ -58,17 +75,19 @@ function minutes(ms: number): string {
 /**
  * The status bar's times: "Started 14:02 · 7 min so far", and once an
  * estimate is known " · about 16 min left" (below a minute, "under a minute
- * left", with no *about*).
+ * left", with no *about*), or " · taking longer than expected" while
+ * `overrunning` (`RunClock.overrunning`).
  */
-export function timeLine(startedAt: number, now: number, remaining: number | null): string {
+export function timeLine(startedAt: number, now: number, remaining: number | null, overrunning = false): string {
   const so = `Started ${clockTime(startedAt)} · ${minutes(now - startedAt)} so far`;
+  if (overrunning) return `${so} · taking longer than expected`;
   if (remaining === null) return so;
   return remaining < MINUTE_MS ? `${so} · under a minute left` : `${so} · about ${minutes(remaining)} left`;
 }
 
 /** The count an evidence weight event carries: a step begun's; none for any other. */
 export function evidenceCount(e: EvidenceEvent): RunCount | null {
-  return e.kind === "step" ? { done: e.done, total: e.total } : null;
+  return e.kind === "step" ? { done: e.done, failed: e.failed, total: e.total } : null;
 }
 
 /** The count a PRISMA event carries: a part begun counts the parts before it; none for any other. */
@@ -83,7 +102,7 @@ export function transparencyCount(e: TransparencyEvent): RunCount | null {
 
 /** The count of the blinded appraisal's paired run. */
 export function appraisalCount(e: AppraisalEvent): RunCount {
-  return { done: e.done, total: e.total };
+  return { done: e.done, failed: e.failed, total: e.total };
 }
 
 /**
@@ -96,11 +115,11 @@ export class RunClock {
   startedAt = $state<number | null>(null);
   /** The latest count; null before one arrives. */
   count = $state<RunCount | null>(null);
-  /** The first count of this call, so only steps finished in it are timed; null before one. */
-  private baseDone: number | null = null;
+  /** The steps settled at this call's first count, so only steps finished in it are timed; null before one. */
+  private baseSettled: number | null = null;
   /**
-   * When the count's `done` last moved; null before a count. The estimate is
-   * timed to it, not to now, so it holds still while a step runs.
+   * When the count's settled steps last moved; null before a count. The
+   * estimate is timed to it, not to now, so it holds still while a step runs.
    */
   private movedAt: number | null = null;
 
@@ -108,15 +127,15 @@ export class RunClock {
   begin(now: number): void {
     this.startedAt = now;
     this.count = null;
-    this.baseDone = null;
+    this.baseSettled = null;
     this.movedAt = null;
   }
 
   /** An event arrived at `now` with `count`; one with none (null) keeps the last count. */
   see(count: RunCount | null, now: number): void {
     if (count === null) return;
-    if (this.baseDone === null) this.baseDone = count.done;
-    if (this.movedAt === null || count.done !== this.count?.done) this.movedAt = now;
+    if (this.baseSettled === null) this.baseSettled = settled(count);
+    if (this.movedAt === null || this.count === null || settled(count) !== settled(this.count)) this.movedAt = now;
     this.count = count;
   }
 
@@ -124,14 +143,24 @@ export class RunClock {
   end(): void {
     this.startedAt = null;
     this.count = null;
-    this.baseDone = null;
+    this.baseSettled = null;
     this.movedAt = null;
   }
 
   /** About how long is left (`remainingMs`, timed to when the count last moved); null while it cannot be known or nothing runs. */
   remaining(): number | null {
     if (this.startedAt === null || this.movedAt === null) return null;
-    return remainingMs(this.count, this.baseDone, this.movedAt - this.startedAt);
+    return remainingMs(this.count, this.baseSettled, this.movedAt - this.startedAt);
+  }
+
+  /**
+   * Whether the step running at `now` has run longer than the whole estimate
+   * left when it began (#192), as a step stuck in retries does; false while
+   * there is no estimate.
+   */
+  overrunning(now: number): boolean {
+    const remaining = this.remaining();
+    return remaining !== null && this.movedAt !== null && now - this.movedAt > remaining;
   }
 }
 

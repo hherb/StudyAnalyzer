@@ -39,6 +39,11 @@ describe("the estimate", () => {
     expect(remainingMs({ done: 10, total: 10 }, 1, min(2))).toBe(0);
     expect(remainingMs({ done: 11, total: 10 }, 1, min(2))).toBe(0);
   });
+
+  test("counts a failed step as finished: its time is spent and it is not run again (#192)", () => {
+    // 2 settled in 2 min, 1 done and 1 failed: 1 min each, 7 left.
+    expect(remainingMs({ done: 2, failed: 1, total: 10 }, 1, min(2))).toBe(min(7));
+  });
 });
 
 describe("the words", () => {
@@ -48,11 +53,19 @@ describe("the words", () => {
     expect(countLine(null)).toBeNull();
   });
 
+  test("the count names failed steps apart, and the step begun follows them (#192)", () => {
+    expect(countLine({ done: 5, failed: 0, total: 17 })).toBe("5 of 17 steps");
+    expect(countLine({ done: 5, failed: 1, total: 17 })).toBe("5 of 17 steps, 1 failed");
+    expect(countLine({ done: 1, failed: 1, total: null })).toBe("Step 3");
+  });
+
   test("the bar: done of planned, never past full; indeterminate without a total", () => {
     expect(fraction({ done: 5, total: 17 })).toEqual({ value: 5, max: 17 });
     expect(fraction({ done: 18, total: 17 })).toEqual({ value: 17, max: 17 });
     expect(fraction({ done: 1, total: null })).toBeNull();
     expect(fraction(null)).toBeNull();
+    // A failed step is settled: it fills the bar as a done one does (#192).
+    expect(fraction({ done: 16, failed: 1, total: 17 })).toEqual({ value: 17, max: 17 });
   });
 
   test("the times: the start's clock time, the time so far, about how long is left", () => {
@@ -60,16 +73,22 @@ describe("the words", () => {
     expect(timeLine(START, START + min(7), min(16))).toBe("Started 14:02 · 7 min so far · about 16 min left");
     expect(timeLine(START, START + min(7), 20_000)).toBe("Started 14:02 · 7 min so far · under a minute left");
     expect(timeLine(new Date(2026, 11, 8, 9, 5).getTime(), START, null)).toBe("Started 09:05 · 297 min so far");
+    expect(timeLine(START, START + min(7), min(1), true)).toBe("Started 14:02 · 7 min so far · taking longer than expected");
   });
 });
 
 describe("the counts of each run's events", () => {
   test("an evidence step carries its counts; a condensation none", () => {
-    expect(evidenceCount({ kind: "step", label: "Study design", done: 0, total: null })).toEqual({
+    expect(evidenceCount({ kind: "step", label: "Study design", done: 0, failed: 0, total: null })).toEqual({
       done: 0,
+      failed: 0,
       total: null,
     });
-    expect(evidenceCount({ kind: "step", label: "x", done: 5, total: 17 })).toEqual({ done: 5, total: 17 });
+    expect(evidenceCount({ kind: "step", label: "x", done: 5, failed: 1, total: 17 })).toEqual({
+      done: 5,
+      failed: 1,
+      total: 17,
+    });
     expect(evidenceCount({ kind: "condensing", batch: 1, batches: 2, level: 0 })).toBeNull();
     expect(evidenceCount({ kind: "condensed" })).toBeNull();
     expect(evidenceCount({ kind: "other", stage: "s", message: "m" })).toBeNull();
@@ -82,7 +101,7 @@ describe("the counts of each run's events", () => {
   });
 
   test("the appraisal's progress is its counts", () => {
-    expect(appraisalCount({ kind: "progress", done: 4, total: 13 })).toEqual({ done: 4, total: 13 });
+    expect(appraisalCount({ kind: "progress", done: 4, failed: 1, total: 13 })).toEqual({ done: 4, failed: 1, total: 13 });
   });
 });
 
@@ -123,6 +142,30 @@ describe("the run's clock", () => {
     clock.see({ done: 2, total: 16 }, START + min(4));
     expect(clock.remaining()).toBe(min(28));
   });
+
+  test("a failed step moves the count as a done one does (#192)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, failed: 0, total: 10 }, START);
+    clock.see({ done: 0, failed: 1, total: 10 }, START + min(2));
+    expect(clock.remaining()).toBe(min(18));
+  });
+
+  test("a step running past the whole estimate is overrunning; none before an estimate (#192)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: 4 }, START);
+    expect(clock.overrunning(START + min(60))).toBe(false);
+    clock.see({ done: 2, total: 4 }, START + min(2));
+    // 2 min left, timed from START + 2 min.
+    expect(clock.overrunning(START + min(4))).toBe(false);
+    expect(clock.overrunning(START + min(4) + 1)).toBe(true);
+    // The next step resets it, a failed one too.
+    clock.see({ done: 2, failed: 1, total: 4 }, START + min(5));
+    expect(clock.overrunning(START + min(5) + 1)).toBe(false);
+    clock.end();
+    expect(clock.overrunning(START + min(60))).toBe(false);
+  });
 });
 
 describe("a transparency run's count", () => {
@@ -149,7 +192,7 @@ describe("the Overview's runs", () => {
   });
 
   test("two at once, each under its own name with its tab's note", () => {
-    const step: EvidenceEvent = { kind: "step", label: "Study design", done: 0, total: null };
+    const step: EvidenceEvent = { kind: "step", label: "Study design", done: 0, failed: 0, total: null };
     const part: PrismaEvent = { kind: "part", index: 3, of: 9, label: "Methods 5–13c" };
     const runs = overviewRuns(going(true, step), going(false), going(true, part), going(false));
     expect(runs.map((r) => [r.name, r.note])).toEqual([

@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
    * A running run's status bar (design 2026-12-08, run progress): a bar with
-   * its steps done of those planned (indeterminate until a total is known),
-   * the tab's own note on what it does now, then when it started, how long it
-   * has run and, once a step has finished in this call and the total is
-   * known, about how long is left. Draws nothing while the clock is not
-   * running.
+   * its steps settled (done or failed) of those planned (indeterminate until
+   * a total is known), the tab's own note on what it does now, then when it
+   * started, how long it has run and, once a step has finished in this call
+   * and the total is known, about how long is left (or that a step takes
+   * longer than expected). Draws nothing while the clock is not running.
    * `clock`: the run's clock, kept by its tab controller.
    * `heading`: the run's name, on the Overview; left out in its own tab.
    * `note`: the tab's running note (`runningNote`); left out for the blinded
@@ -54,7 +54,7 @@
     </div>
     {#if note}<p>{note}</p>{/if}
     <div class="times">
-      <span>{timeLine(clock.startedAt, now, clock.remaining())}</span>
+      <span>{timeLine(clock.startedAt, now, clock.remaining(), clock.overrunning(now))}</span>
       {#if onstop}<button onclick={onstop} disabled={stopping}>Stop</button>{/if}
     </div>
   </div>

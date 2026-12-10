@@ -295,7 +295,9 @@
       </ul>
     {/if}
     {#if nothingToShow(view)}
-      <p class="muted">No assessment of this paper yet. Run one in the Evidence, PRISMA or Transparency tab.</p>
+      <p class="muted">
+        No assessment of this version of the text yet. Run one in the Evidence, PRISMA or Transparency tab.
+      </p>
     {/if}
   {/if}
 </section>

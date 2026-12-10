@@ -1097,9 +1097,10 @@ export interface RetractionView {
 export type EvidenceEvent =
   /**
    * A step has begun, named by its progress label: `done` steps are done
-   * before it, of `total` planned (null until RoB 2 is planned).
+   * and `failed` have failed before it, of `total` planned (null until
+   * RoB 2 is planned).
    */
-  | { kind: "step"; label: string; done: number; total: number | null }
+  | { kind: "step"; label: string; done: number; failed: number; total: number | null }
   /** Batch `batch` of `batches` of a condensation is being condensed. */
   | { kind: "condensing"; batch: number; batches: number; level: number }
   /** The condensation has ended, whether it succeeded or failed. */
@@ -1360,8 +1361,8 @@ export interface AppraisalView {
   /** Both raters side by side; non-null only once revealed. */
   compare: CompareView | null;
 }
-/** What arrives while an appraisal's paired run works: counts only. */
-export type AppraisalEvent = { kind: "progress"; done: number; total: number };
+/** What arrives while an appraisal's paired run works: counts only (steps done, failed and planned). */
+export type AppraisalEvent = { kind: "progress"; done: number; failed: number; total: number };
 /** One outcome as the reader confirms it. */
 export interface ConfirmedOutcomeInput {
   /** The proposed outcome it came from; null for one the reader added. */
