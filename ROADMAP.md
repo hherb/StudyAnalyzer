@@ -65,7 +65,11 @@ judged; closed by bmlib PR #747, in our pin); PR #105's click-through opened
 Open Data bucket serves it; closed by bmlib PR #749, in our pin; its follow-ups #750 and #751, the
 bucket's record and JATS, closed by bmlib PR #752, in our pin). #649 and
 #652 (a *Stop* left the server reading the prompt) closed by bmlib PR #714, in
-our pin.
+our pin. The Transparency tab reads registry IDs by bmlib's rules: #860,
+#867 and #869 closed by bmlib PRs #866 and #870, in our pin; open are
+**#872** (an ID the model names in two spellings or another case; the tab
+is its consumer), **#871** (an EU CT number without its last two digits)
+and **#868** (a `<break/>` welds the words on either side).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 

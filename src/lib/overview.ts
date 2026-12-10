@@ -415,6 +415,44 @@ export function latestOnly(): () => () => boolean {
   };
 }
 
+/** What one load of the Overview reads and sets (`loadLatest`). */
+export interface OverviewLoad {
+  /** Whether no later load has begun (`latestOnly`). */
+  latest: () => boolean;
+  /** Reads the view. */
+  get: () => Promise<OverviewView>;
+  /** Logs and shows a failed read, whichever load it was. */
+  report: (err: CommandError) => void;
+  /** Marks the tab's load as failed, so it offers *Try again*. */
+  failed: () => void;
+  /** Sets the tab's view. */
+  loaded: (view: OverviewView) => void;
+  /** Ends the tab's wait. */
+  idle: () => void;
+  /** What follows the load: the retraction check, when one is due. */
+  after: () => Promise<void>;
+}
+
+/**
+ * One load of the Overview among loads that may overlap (a run ending, the
+ * Retraction Watch database changing, a check done): only the latest load
+ * marks a failure, sets the view, ends the wait and goes on to `after`, so an
+ * older one that answers late changes nothing (#189). A failure is always
+ * reported.
+ */
+export async function loadLatest(load: OverviewLoad): Promise<void> {
+  try {
+    const got = await fetchOverview(load.get, (err) => {
+      load.report(err);
+      if (load.latest()) load.failed();
+    });
+    if (got && load.latest()) load.loaded(got);
+  } finally {
+    if (load.latest()) load.idle();
+  }
+  if (load.latest()) await load.after();
+}
+
 /** What an Overview axis, row or cell click acts through: the Interrogator's tabs (`openFromOverview`). */
 export interface OverviewTargets {
   /** Opens the PRISMA tab. */

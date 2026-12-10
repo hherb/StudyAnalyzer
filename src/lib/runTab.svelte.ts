@@ -78,8 +78,12 @@ export class RunTab<
   private showCount = 0;
   /** Counts resets, so a view read for the previous reviewer never lands after one. */
   private resetCount = 0;
-  /** The first open's load while it goes, so a second caller waits for it and never races it (#197). */
-  private opening: Promise<void> | null = null;
+  /**
+   * The first open's load while it goes, so a second caller waits for it and
+   * never races it (#197); with the `resetCount` it began at, so a caller
+   * after a reset knows the load is not for its reviewer (#195).
+   */
+  private opening: { load: Promise<void>; resets: number } | null = null;
 
   /** The commands and host hooks this state works with. */
   private readonly opts: RunTabOptions<V, R, A, E>;
@@ -157,14 +161,21 @@ export class RunTab<
    * `autoArgs` if `wantsAuto` says so (it is told whether a run was attempted).
    * A call while that first load still goes resolves when the load ends, so a
    * run asked to show after it (`openRun`) is never replaced by the view's
-   * own (#197).
+   * own (#197). A load that a `reset` overtook shows nothing, so a call made
+   * after that reset waits for it and then loads afresh, for the reviewer
+   * chosen (#195); a call made before the reset ends with the load.
    */
   async open(prepare: () => Promise<void>, wantsAuto: (view: V, attempted: boolean) => boolean, autoArgs: A) {
-    if (this.opening !== null) return this.opening;
+    while (this.opening !== null) {
+      const { load, resets } = this.opening;
+      const overtaken = resets !== this.resetCount;
+      await load;
+      if (!overtaken) return;
+    }
     if (this.view !== null || this.working) return;
     let auto = false;
     const resets = this.resetCount;
-    this.opening = this.load(this.opts.names.view, async () => {
+    const load = this.load(this.opts.names.view, async () => {
       const [loaded] = await Promise.all([this.opts.loadView(), prepare()]);
       if (resets !== this.resetCount) return;
       // Kept only once its run shows, so a failed load can be retried by opening the tab again.
@@ -178,7 +189,8 @@ export class RunTab<
       .finally(() => {
         this.opening = null;
       });
-    await this.opening;
+    this.opening = { load, resets };
+    await load;
     if (auto) await this.run(autoArgs, true);
   }
 

@@ -519,8 +519,8 @@ export const TRANSPARENCY_STATEMENTS = [
 ] as const;
 /** One transparency statement as the tab shows it. */
 export interface StatementView {
-  /** bmlib's word for it, one of `TRANSPARENCY_STATEMENTS`. */
-  statement: (typeof TRANSPARENCY_STATEMENTS)[number];
+  /** bmlib's word for it: today one of `TRANSPARENCY_STATEMENTS`; a string, as PRISMA's `section`, so a word this version does not know is shown as sent. */
+  statement: string;
   /** The judgement shown, or null while no step has answered it. */
   judgement: string | null;
   /** What the model said; it differs from `judgement` only for an unbacked claim. */

@@ -170,13 +170,13 @@ fn source(steps: &[StoredStep], statement: Statement) -> Option<(&TransparencyRe
     let recheck = steps
         .iter()
         .rev()
-        .filter(|s| s.kind == StepKind::Recheck && s.statement == Some(statement))
+        .filter(|s| s.kind() == StepKind::Recheck && s.statement == Some(statement))
         .find(answers);
     match recheck {
         Some(s) => s.reply.as_ref().map(|r| (r, true)),
         None => steps
             .iter()
-            .filter(|s| s.kind == StepKind::Assess)
+            .filter(|s| s.kind() == StepKind::Assess)
             .find(answers)
             .and_then(|s| s.reply.as_ref())
             .map(|r| (r, false)),
@@ -187,7 +187,7 @@ fn source(steps: &[StoredStep], statement: Statement) -> Option<(&TransparencyRe
 fn question(steps: &[StoredStep]) -> Option<&TransparencyReply> {
     steps
         .iter()
-        .find(|s| s.kind == StepKind::Assess)
+        .find(|s| s.kind() == StepKind::Assess)
         .and_then(|s| s.reply.as_ref())
 }
 
@@ -263,7 +263,7 @@ fn statement_view(
         rechecked: false,
         first_judgement: None,
         recheck_owed: steps.iter().any(|s| {
-            s.kind == StepKind::Recheck
+            s.kind() == StepKind::Recheck
                 && s.statement == Some(statement)
                 && s.status != StepStatus::Done
         }),

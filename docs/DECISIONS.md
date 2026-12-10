@@ -200,7 +200,12 @@ in flight and what is owed stays in `HANDOVER.md`.
   run or text fetch when a later run was chosen (#154). `RunTab.open`
   called while the first load still goes resolves when that load ends, so
   a run opened after it (an Overview click) is never replaced by the
-  view's own (#197).
+  view's own (#197). A load that a `reset` overtook (the reviewer changed)
+  shows nothing, so an `open` made after that reset loads afresh (#195).
+- **Continue refuses a model that is not the run's** (`continue_prisma`,
+  and `continue_transparency` likewise; `Internal`, #195): the command
+  passes the run's own, and no part is stored under a model that did not
+  answer it.
 
 ## Evidence weight (plan `2026-11-25-evidence-tab-2-tab.md`)
 
@@ -668,10 +673,16 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **A stored failure dated in the future** (the clock was set back) is
   stored again as made now when read, so it holds the download one 24 h,
   not until the clock passes its date.
+- **A stored failure that cannot be read is removed and said** (#189): it
+  only holds the next download back, so `refresh` drops it, adds a line
+  to the status line's problems and downloads. Left as it was, every
+  refresh failed until the setting was removed by hand. The copy in use
+  (`export_in_use`) is not treated so: a damaged one still fails.
 - **The Overview keeps its latest load only** (`latestOnly`, #189): its
   loads overlap (a run ending, the database changing, a check done), and
   an older one that answers late never replaces the newer view or asks
-  for a check.
+  for a check. The guarded steps are `loadLatest` in `lib/overview.ts`,
+  so each guard has a test; a failure is reported whichever load it was.
 - **Copies kept**: bmlib's `record_use` and `remove_unused` drop superseded
   copies; once a library copy is in use the app's own `retraction-watch`
   folder is removed whole (only this installation writes there, and bmlib
@@ -726,6 +737,11 @@ in flight and what is owed stays in `HANDOVER.md`.
   there, and is `Corrupt` when opened. The reply rule goes by today's
   statements whatever the run's prompt version; a prompt version that
   adds a statement must judge earlier runs by their own list.
+- **A step's kind is its statement's** (`StepKind::asking`, #195): a
+  re-check holds a statement, the question none. `PendingStep` and
+  `StoredStep` hold the statement only and `kind()` derives it, so the two
+  cannot disagree in memory; the `kind` column stays, and a row where
+  they disagree is `Corrupt` when read.
 - **`save_step` adds the re-checks in its own transaction**: a condensed
   assess reply gets one pending re-check per statement shown
   `not_reported`, in `Statement::ALL` order. A save also clears the error
@@ -735,8 +751,9 @@ in flight and what is owed stays in `HANDOVER.md`.
   complete* in place of "none declared" while funding's or conflicts' is
   owed. The line also counts the ties left out as unbacked.
 - **Continue** resets failed steps and runs the pending ones on the run's
-  own text and model; it refuses a complete run and one on an older
-  `prompt_version` (`EarlierRules`, *Re-run* only). Opening the tab starts
+  own text and model; it refuses a complete run, one on an older
+  `prompt_version` (`EarlierRules`, *Re-run* only) and a context whose
+  model is not the run's (`Internal`, #195). Opening the tab starts
   no run while another is incomplete that Continue can finish (`autoRunHeld`;
   a run summary carries `earlier_rules` for it). A reply that arrives as
   Stop is pressed is kept.
@@ -748,7 +765,10 @@ in flight and what is owed stays in `HANDOVER.md`.
   `industry_ties`. **IDs found in the text** are bmlib's
   `registry_ids_found`, skipping the IDs the model named and the reference
   list (`reference_spans`, sections headed by `REFERENCE_HEADINGS`); empty
-  until `registration` is answered.
+  until `registration` is answered. They are found when the run is read,
+  not stored, so they follow the pinned bmlib's rules (since the pin of
+  2026-12-10: no ID cut out of a longer number, bmlib #860, #867, #869),
+  for earlier runs too.
 - **The tab is the fourth `RunTab`** and reuses the Evidence tab's
   `QuotesView`, `EvidenceQuotes` and `{key, index}` citations (`citeKeys`),
   and PRISMA's judgement words, chips and `FailedPartView`. Each

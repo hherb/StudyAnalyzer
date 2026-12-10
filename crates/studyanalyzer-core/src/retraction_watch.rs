@@ -255,7 +255,9 @@ struct Candidate<'a> {
 /// `places.write` and handed to `on_loaded`; once saved it is put in use (one
 /// that cannot be saved is used this launch only, see `fetch_new`). A
 /// failure is stored and returned as `error`, and the stale copy stays
-/// loaded; without an email a stale copy is kept, and a problem says so.
+/// loaded; without an email a stale copy is kept, and a problem says so. A
+/// stored failure that cannot be read is removed, with a problem saying so,
+/// and the download goes ahead.
 ///
 /// Putting a copy in use writes this installation's record, keeps its
 /// notice count, removes the copies no record names (bmlib's
@@ -304,7 +306,20 @@ pub fn refresh(
         out.no_email = true;
         return Ok(out);
     };
-    if let Some(failure) = recent_failure(db)? {
+    let recent = match recent_failure(db) {
+        // A record of a failure only holds the next download back, so a
+        // damaged one is removed and said, never left to fail every refresh
+        // until someone edits the database (#189).
+        Err(StoreError::Corrupt(why)) => {
+            clear_failure(db)?;
+            out.problems.push(said(format!(
+                "the record of the last failed download could not be read and was removed ({why})"
+            )));
+            None
+        }
+        other => other?,
+    };
+    if let Some(failure) = recent {
         log::info!(
             "the Retraction Watch export failed less than a day ago ({}); not tried again yet",
             failure.reason
@@ -861,6 +876,27 @@ mod tests {
             r.retry_in.is_some_and(|left| left > Duration::ZERO),
             "the wait left is the failure's own"
         );
+    }
+
+    /// A stored failure this code did not write is removed and said, and the
+    /// download goes ahead: it does not fail every refresh (#189).
+    #[test]
+    fn a_damaged_failure_is_dropped_and_said() {
+        let mut db = open_memory_store().unwrap();
+        let p = own_places(&folder());
+        crate::store::set_setting(&mut db, crate::config::RETRACTION_WATCH_FAILED_KEY, "{")
+            .unwrap();
+        let (r, seen) = run(&mut db, &p, &Serve::new(200, export(3)), Some("a@b.org"));
+        assert_eq!(seen.len(), 1, "the download went ahead");
+        assert!(r.error.is_none());
+        assert!(
+            r.problems
+                .iter()
+                .any(|l| l.contains("could not be read and was removed")),
+            "{:?}",
+            r.problems
+        );
+        assert_eq!(recent_failure(&mut db).unwrap(), None);
     }
 
     /// A download that cannot be saved is still used this launch, and the
