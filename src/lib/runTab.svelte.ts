@@ -172,9 +172,12 @@ export class RunTab<
       if (resets !== this.resetCount) return;
       this.view = loaded;
       auto = wantsAuto(loaded, this.attempted);
-    }).then(() => {
-      this.opening = null;
-    });
+    })
+      .then(() => {})
+      // Cleared however the load ended, or one that rejected would be every later open's answer.
+      .finally(() => {
+        this.opening = null;
+      });
     await this.opening;
     if (auto) await this.run(autoArgs, true);
   }

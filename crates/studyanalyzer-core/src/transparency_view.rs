@@ -151,9 +151,9 @@ pub struct TransparencyView {
     pub canonical_id: i64,
     /// The newest run on that text, if there is one that can be read.
     pub current: Option<TransparencyRunView>,
-    /// Why the newest run on that text cannot be read (a damaged row, or a
-    /// reply this bmlib cannot read), when it cannot: the tab says so and
-    /// still offers a new run.
+    /// Why the newest run on that text cannot be read (a damaged row,
+    /// steps that make no run, or a reply this bmlib cannot read), when it
+    /// cannot: the tab says so and still offers a new run.
     pub current_error: Option<String>,
     /// Every other run, newest first.
     pub earlier: Vec<TransparencyRunSummary>,

@@ -45,11 +45,12 @@ built*.
 - **On this branch** (PR #199, no migration, no plan: fixes from the
   reviews' issues): a run opened from the Overview while its tab still
   loads stays shown (#197, closed by it); a transparency run whose steps
-  make no run is `Corrupt`, not complete (#198 points 1–2, #195's shape
+  make no run is `Corrupt` when read (#198 points 1–2, #195's shape
   item); and #189's code items (the Overview keeps its latest load, a
-  panicking refresh is reported, a stored failure keeps its own 24 h, the
-  wording for an unusable PMID). Tests at head: core 949 passed and 1
-  ignored, src-tauri 128, vitest 395.
+  panicking refresh is reported, with its place in the log, a failed
+  refresh is never started over by its own event, a stored failure keeps
+  its own 24 h, the wording for an unusable PMID). Tests at head: core
+  950 passed and 1 ignored, src-tauri 130, vitest 397.
 
 ## Next
 
@@ -59,9 +60,13 @@ built*.
    transparency run* for a model whose only run is on an earlier version
    of the text). Open without a call: **#195** (the Transparency tab's
    design suggestions and low-rated test gaps; its run-shape item is
-   done) and **#189**'s last item (a 3xx from the export URL, unconfirmed;
-   in the retraction hand check). What comes after is the maintainer's
-   pick from ROADMAP (*Later*, or the Evidence weight tab's step 5).
+   done, and PR #199's review left it two notes on `RunTab` and
+   `check_shape`) and **#189** (a 3xx from the export URL, unconfirmed:
+   the retraction hand check's first download would show it; and two
+   leftovers of PR #199's review, the Overview's load guards untested for
+   want of a component harness and a damaged stored failure failing every
+   refresh). What comes after is the maintainer's pick from ROADMAP
+   (*Later*, or the Evidence weight tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -93,9 +98,10 @@ built*.
   whether the Overview says *on this version of the text* when a model's
   only run is on an earlier one (one call for every tab's runs).
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
-  PRISMA or transparency runs): open that tab, switch to the Overview
-  while it still loads, click the cell of the model whose run is not the
-  newest: the tab shows the run clicked.
+  transparency runs): open the Transparency tab, switch to the Overview
+  while it still loads, click the Transparency row's cell of the model
+  whose run is not the newest: the tab shows the run clicked. (PRISMA
+  opens on a run only by an axis of a radar with one run.)
 
 - **Hand check of the transparency axis** (`pnpm tauri dev`, a paper with
   an Evidence or PRISMA run): [ ] every radar has *Transparency* beside

@@ -657,7 +657,17 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **A refresh that panics is caught** (#189): the index is unusable when
   none was built, the status line names the defect, and the next try
   waits as after any failure, so the Overview does not meet it at every
-  open.
+  open. Every panic is also logged with its place in the code
+  (`log_panics`), which a caught one's message does not carry.
+- **After a refresh that failed, `retry_at` alone decides the next one**
+  (a panic or a database failure; PR #199's review): an index still
+  waiting for an email becomes unusable and a stale copy no longer counts
+  as kept for want of one. Else a refresh started because an email was
+  set would be wanted again at once, and its own event, which reloads the
+  Overview, would start it over for as long as the tab is open.
+- **A stored failure dated in the future** (the clock was set back) is
+  stored again as made now when read, so it holds the download one 24 h,
+  not until the clock passes its date.
 - **The Overview keeps its latest load only** (`latestOnly`, #189): its
   loads overlap (a run ending, the database changing, a check done), and
   an older one that answers late never replaces the newer view or asks
@@ -711,7 +721,11 @@ in flight and what is owed stays in `HANDOVER.md`.
   question not done, and a done step whose reply lacks a statement it
   asked. Such a run is held apart as any unreadable one (the tab's
   `current_error`, the Overview's *Run cannot be read*) and never scored.
-  The run list's summary reads no replies, so it does not check.
+  The run list's summary (`runs`) reads only each step's status, so it
+  checks none of this: a run with no step rows still lists as complete
+  there, and is `Corrupt` when opened. The reply rule goes by today's
+  statements whatever the run's prompt version; a prompt version that
+  adds a statement must judge earlier runs by their own list.
 - **`save_step` adds the re-checks in its own transaction**: a condensed
   assess reply gets one pending re-check per statement shown
   `not_reported`, in `Statement::ALL` order. A save also clears the error
@@ -752,9 +766,10 @@ in flight and what is owed stays in `HANDOVER.md`.
   `reported_elsewhere` does on a PRISMA axis, and is *Unreadable* on this
   one (bmlib refuses it in a transparency reply, so it is damage).
 - **Gaps**: no run of the model on the latest text, a newest run not
-  complete, or a statement with no judgement. An older run is never read
-  instead. The reference always has a gap. So a model with no transparency
-  run draws no fill on any radar.
+  complete, or a complete run with no applicable statement (one with a
+  statement unanswered is `Corrupt`, see *Transparency*). An older run is
+  never read instead. The reference always has a gap. So a model with no
+  transparency run draws no fill on any radar.
 - **The Overview carries each run whole** (`OverviewView.transparency`:
   the value and the tab's `TransparencyRunView`, sorted by model). The
   table's words are the tab's own `tiesLine`, so the two never disagree.

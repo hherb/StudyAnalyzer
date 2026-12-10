@@ -411,7 +411,8 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredTransparencyRun>
 /// would read as complete), a first step that is not the question, the
 /// question asked twice, a re-check beside a question not done, and a done
 /// step whose reply lacks a statement it asked (all five for the question,
-/// its own for a re-check; the view would fall back to another answer).
+/// its own for a re-check; the view would else show the question's answer
+/// for a re-check, and none for the question).
 fn check_shape(run_id: i64, steps: &[StoredStep]) -> Result<(), StoreError> {
     let bad = |why: String| StoreError::Corrupt(format!("transparency run {run_id}: {why}"));
     let Some((question, rechecks)) = steps.split_first() else {
@@ -431,6 +432,8 @@ fn check_shape(run_id: i64, steps: &[StoredStep]) -> Result<(), StoreError> {
     }
     for step in steps {
         let Some(reply) = &step.reply else { continue };
+        // shortcut: today's statements, whatever the run's prompt_version; judge a run
+        // by its own version's list once a prompt version adds a statement.
         let asked = match &step.statement {
             Some(s) => std::slice::from_ref(s),
             None => &Statement::ALL[..],
@@ -878,6 +881,28 @@ pub(crate) mod tests {
             corrupt(&mut c, id),
             format!("transparency run {id}: it has no steps")
         );
+    }
+
+    /// A done re-check must answer the statement it asked: one that judges
+    /// only another is Corrupt, or the view would show the question's
+    /// condensed answer in its place (#198). Its own statement is enough.
+    #[test]
+    fn a_recheck_without_its_own_statement_is_corrupt() {
+        let mut c = open_memory_store().unwrap();
+        let (_, _, id) = new_run(&mut c);
+        let step = only_pending(&mut c, id);
+        save_step(&mut c, step.id, &condensed_nothing()).unwrap();
+        let pending = pending_steps(&mut c, id).unwrap();
+        let (first, second) = (&pending[0], &pending[1]);
+        let own = judged(first.statement.unwrap(), Judgement::Reported, vec![]);
+        save_step(&mut c, first.id, &reply(vec![own.clone()])).unwrap();
+        assert!(run(&mut c, id).is_ok(), "its own statement is all it asked");
+        save_step(&mut c, second.id, &reply(vec![own])).unwrap();
+        let asked = second.statement.unwrap().as_str();
+        assert!(corrupt(&mut c, id).ends_with(&format!(
+            "step {} is done without an answer on {asked}",
+            second.id
+        )));
     }
 
     /// A reply bmlib cannot read is Corrupt, never an empty step.

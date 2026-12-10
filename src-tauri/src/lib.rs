@@ -650,6 +650,19 @@ fn on_exit<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
     }
 }
 
+/// Sends every panic to the log as well, with its place in the code, before
+/// the standard report on stderr. A caught panic (`catch_unwind`, as around
+/// the Retraction Watch refresh) is reported by its message alone, and a
+/// bundled app's stderr is not kept, so without this the log file would
+/// never say where the defect is.
+fn log_panics() {
+    let standard = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("panic: {info}");
+        standard(info);
+    }));
+}
+
 /// Builds and runs the app with its plugins (single instance first, on
 /// desktop, so a second launch hands over before anything else runs).
 ///
@@ -657,6 +670,7 @@ fn on_exit<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
 /// app handle to show a dialog with, so the error is logged to stderr.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    log_panics();
     let builder = tauri::Builder::default()
         .manage(handoff::EarlyOpened::default())
         .manage(handoff::EarlyLinks::default())

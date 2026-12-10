@@ -238,7 +238,8 @@ pub fn set_export_in_use(db: &mut dyn Db, used: &InUse) -> Result<(), StoreError
 /// Why the last download of the export failed and how long it still keeps
 /// the next one back, while that was less than
 /// [`RETRACTION_WATCH_RETRY_HOURS`] ago; `None` otherwise. A failure dated
-/// in the future (the clock was set back) counts as made now.
+/// in the future (the clock was set back) is stored again as made now, so
+/// it holds the download one wait, not until the clock passes its date.
 ///
 /// # Errors
 ///
@@ -263,6 +264,13 @@ pub fn recent_failure(db: &mut dyn Db) -> Result<Option<RecentFailure>, StoreErr
             )))
         }
     };
+    if age < 0.0 {
+        log::warn!(
+            "the last failed download is dated in the future ({}); it counts from now",
+            failure.at
+        );
+        set_failure(db, &failure.reason)?;
+    }
     let left = RETRACTION_WATCH_RETRY_HOURS - (age * HOURS_PER_DAY).max(0.0);
     Ok((left > 0.0).then(|| RecentFailure {
         reason: failure.reason,
@@ -408,7 +416,8 @@ mod tests {
         let wait = Duration::from_secs_f64(RETRACTION_WATCH_RETRY_HOURS * SECONDS_PER_HOUR);
         assert_eq!(recent.reason, "x");
         assert!(recent.retry_in <= wait && recent.retry_in > wait - Duration::from_secs(60));
-        // Dated in the future (the clock was set back): the full wait, never more.
+        // Dated in the future (the clock was set back): the full wait, never
+        // more, and from now on, not until the clock passes that date.
         let ahead = r#"{"at":"2999-01-01 00:00:00","reason":"x"}"#;
         execute(
             &mut db,
@@ -417,6 +426,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(recent_failure(&mut db).unwrap().unwrap().retry_in, wait);
+        let stored = get_setting(&mut db, RETRACTION_WATCH_FAILED_KEY).unwrap();
+        assert!(
+            !stored.unwrap().contains("2999"),
+            "it is stored as made now"
+        );
+        // Part of the wait gone: what is left of it; all of it gone: nothing.
+        let aged = |db: &mut Connection, hours: &str| {
+            execute(
+                db,
+                "UPDATE settings SET value = json_object('at', datetime('now', ?), 'reason', 'x')
+                 WHERE key = ?",
+                &[Value::from(hours), Value::from(RETRACTION_WATCH_FAILED_KEY)],
+            )
+            .unwrap();
+            recent_failure(db).unwrap().map(|f| f.retry_in)
+        };
+        let hour = Duration::from_secs(3600);
+        let left = aged(&mut db, "-23 hours").expect("an hour is left");
+        assert!(left <= hour && left > hour - Duration::from_secs(60));
+        assert_eq!(aged(&mut db, "-25 hours"), None);
         let old = r#"{"at":"2000-01-01 00:00:00","reason":"x"}"#;
         execute(
             &mut db,

@@ -857,7 +857,10 @@ mod tests {
         let (r, seen) = run(&mut db, &p, &Never, Some("a@b.org"));
         assert_eq!(r.error.as_deref(), Some("x"));
         assert!(r.loaded.is_none() && seen.is_empty());
-        assert!(r.retry_in.is_some(), "the wait left is the failure's own");
+        assert!(
+            r.retry_in.is_some_and(|left| left > Duration::ZERO),
+            "the wait left is the failure's own"
+        );
     }
 
     /// A download that cannot be saved is still used this launch, and the

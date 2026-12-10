@@ -44,7 +44,8 @@ fn retry_wait() -> Duration {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct RetractionWatchStatus {
     /// Why the download failed or was refused, or the earlier failure it
-    /// waits on.
+    /// waits on; or why the refresh itself stopped (a database failure, a
+    /// defect).
     pub error: Option<String>,
     /// Lesser things: a copy skipped, a removal that failed, notice kinds
     /// not known.
@@ -85,9 +86,9 @@ impl Default for RetractionSlot {
 /// Whether the Overview should start a refresh (none runs): while nothing is
 /// built; with no email before, once `email_set`; and when the index is
 /// unusable, or its copy older than [`RETRACTION_WATCH_MAX_AGE_DAYS`] on
-/// `today`, once the slot's `retry_at` has come (the stored failure keeps
-/// the download itself to that wait too), or at once for a stale copy kept
-/// for want of an email, once `email_set`.
+/// `today`, once the slot's `retry_at` has come (a stored failure keeps
+/// the download itself back for [`RETRACTION_WATCH_RETRY_HOURS`] too), or
+/// at once for a stale copy kept for want of an email, once `email_set`.
 pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> bool {
     if slot.running.load(Ordering::SeqCst) {
         return false;
@@ -140,7 +141,9 @@ pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
 /// built. `changed` is called after each change. A database failure is
 /// logged and is the status's error; so is a panic in the refresh (a
 /// defect), which would otherwise leave the index waiting and be met again
-/// at every Overview open (#189).
+/// at every Overview open (#189). After either, the next refresh waits for
+/// the slot's `retry_at` even if this one was started for a new email:
+/// `changed` reloads the Overview, which would else start it over at once.
 pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     if s.retraction.running.swap(true, Ordering::SeqCst) {
         return;
@@ -203,8 +206,11 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
                 "the Retraction Watch database could not be refreshed: {}",
                 e.message
             );
+            // From here the wait decides the next try, whatever the index held: a refresh
+            // started for a new email would else be started over by its own event.
+            s.retraction.waits_on_email.store(false, Ordering::SeqCst);
             let mut index = lock(&s.retraction.index);
-            if matches!(*index, IndexState::Waiting) {
+            if matches!(*index, IndexState::Waiting | IndexState::NoEmail) {
                 *index = IndexState::Unusable(e.message.clone());
             }
             RetractionWatchStatus {
@@ -217,7 +223,8 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     changed();
 }
 
-/// A panic's message, when it carries one in words.
+/// A panic's message when it is text (`panic!`'s `&str` or `String`), else
+/// `no message`.
 fn panic_message(panic: &(dyn std::any::Any + Send)) -> &str {
     panic
         .downcast_ref::<String>()
@@ -320,6 +327,8 @@ mod tests {
     const HOUR: Duration = Duration::from_secs(60 * 60);
     /// A wait that has ended.
     const DUE: Duration = Duration::ZERO;
+    /// The slack a test allows a time measured around a refresh.
+    const MINUTE: Duration = Duration::from_secs(60);
 
     /// A refresh is wanted while nothing is built, when an email was set
     /// since, and once the wait has ended when unusable or stale; never
@@ -423,10 +432,16 @@ mod tests {
             )],
         )
         .unwrap();
+        let before = Instant::now();
         refresh_with(&s, &Never, &|| {});
         assert!(matches!(&*lock(&s.retraction.index), IndexState::Unusable(why) if why == "x"));
         let at = lock(&s.retraction.retry_at).expect("a next try is set");
         assert!(at <= Instant::now() + HOUR, "an hour is left, not a day");
+        assert!(
+            at > before + HOUR - MINUTE,
+            "and not less: it is not due yet"
+        );
+        assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -454,6 +469,7 @@ mod tests {
     fn a_panicking_refresh_is_reported() {
         let (s, dir) = state_with_email();
         let told = std::sync::atomic::AtomicUsize::new(0);
+        let before = Instant::now();
         refresh_with(&s, &Panics, &|| {
             told.fetch_add(1, Ordering::SeqCst);
         });
@@ -469,7 +485,47 @@ mod tests {
         assert_eq!(told.load(Ordering::SeqCst), 1);
         assert!(!s.retraction.running.load(Ordering::SeqCst));
         assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
+        let at = lock(&s.retraction.retry_at).expect("a next try is set");
+        assert!(
+            at > before + retry_wait() - MINUTE && at <= Instant::now() + retry_wait(),
+            "the whole wait, from when the refresh started"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A refresh started because an email was set since (no copy yet, or a
+    /// stale one kept for want of it) and that fails is not wanted again
+    /// at once, or its own event would start it over for as long as the
+    /// Overview is open; a copy already built is kept.
+    #[test]
+    fn a_failed_refresh_for_a_new_email_is_not_started_over() {
+        for index in [IndexState::NoEmail, ready("2026-10-01")] {
+            let built = matches!(index, IndexState::Ready(_));
+            let (s, dir) = state_with_email();
+            *lock(&s.retraction.index) = index;
+            s.retraction.waits_on_email.store(true, Ordering::SeqCst);
+            assert!(wants_refresh(&s.retraction, true, "2026-12-10"));
+            refresh_with(&s, &Panics, &|| {});
+            assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
+            assert_eq!(
+                matches!(*lock(&s.retraction.index), IndexState::Ready(_)),
+                built
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// A panic's message is kept whether it was formatted or a literal;
+    /// one that carries no words says so.
+    #[test]
+    fn a_panics_message_is_kept_in_either_form() {
+        let message = |f: fn()| {
+            let panic = catch_unwind(f).unwrap_err();
+            panic_message(panic.as_ref()).to_string()
+        };
+        assert_eq!(message(|| panic!("n = {}", 1)), "n = 1");
+        assert_eq!(message(|| panic!("plain")), "plain");
+        assert_eq!(message(|| std::panic::panic_any(7)), "no message");
     }
 
     /// With no contact email, a stale copy on disk is still used, and the

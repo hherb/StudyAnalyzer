@@ -60,6 +60,38 @@ describe("opening the tab", () => {
     expect(t.working).toBe(false);
   });
 
+  test("a first load that fails releases a waiting caller, and the tab opens again", async () => {
+    let fail: (e: CommandError) => void = () => {};
+    const loadView = vi
+      .fn<() => Promise<View>>()
+      .mockImplementationOnce(() => new Promise<View>((_, reject) => (fail = reject)))
+      .mockResolvedValue({ current: null });
+    const { t, reported } = tab({ loadView });
+    const both = [t.open(async () => {}, () => false, false), t.open(async () => {}, () => false, false)];
+    await settle();
+    fail(failure("storage"));
+    await Promise.all(both);
+    expect(reported).toEqual(["t"]);
+    expect([t.view, t.working]).toEqual([null, false]);
+    await t.open(async () => {}, () => false, false);
+    expect(loadView).toHaveBeenCalledTimes(2);
+    expect(t.view).not.toBeNull();
+  });
+
+  test("a load whose report throws still lets the tab open again", async () => {
+    const loadView = vi
+      .fn<() => Promise<View>>()
+      .mockRejectedValueOnce(failure("storage"))
+      .mockResolvedValue({ current: null });
+    const report = vi.fn(() => {
+      throw new Error("the report failed");
+    });
+    const { t } = tab({ loadView, report });
+    await expect(t.open(async () => {}, () => false, false)).rejects.toThrow("the report failed");
+    await t.open(async () => {}, () => false, false);
+    expect(t.view).not.toBeNull();
+  });
+
   test("an open while the first still loads waits for it, so a run opened after stays shown (#197)", async () => {
     const newest = { id: 2, canonical_id: 2 };
     let loaded: (v: View) => void = () => {};

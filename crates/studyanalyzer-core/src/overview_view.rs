@@ -86,9 +86,10 @@ pub enum OverviewNote {
         /// Why it cannot be read.
         error: String,
     },
-    /// The model's newest transparency run cannot be read (damaged data, or
-    /// a reply this bmlib cannot read); it stays stored, has no value on the
-    /// transparency axis, and its older runs are not read instead.
+    /// The model's newest transparency run cannot be read (damaged data,
+    /// steps that make no run, or a reply this bmlib cannot read); it stays
+    /// stored, has no value on the transparency axis, and its older runs
+    /// are not read instead.
     TransparencyUnreadable {
         /// The `provider:model` that ran it.
         model: String,
@@ -104,9 +105,10 @@ pub enum OverviewNote {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OverviewTransparency {
     /// The run's disclosure completeness ([`transparency_value`]): a gap
-    /// while the run is not complete, or when it is complete with a
-    /// statement unanswered or none applicable; unreadable when it holds a
-    /// judgement the share does not know.
+    /// while the run is not complete, or when it is complete with no
+    /// statement applicable (a complete run answers all five: the store
+    /// refuses any other); unreadable when it holds a judgement the share
+    /// does not know.
     value: AxisValue,
     /// The run.
     run: TransparencyRunView,
