@@ -57,15 +57,32 @@ vocabulary! {
     }
 }
 
+impl StepKind {
+    /// What a step asking `statement` is: a re-check of that statement, or
+    /// the question (all five) for `None`. A step holds its statement only,
+    /// so its kind and statement cannot disagree.
+    pub fn asking(statement: Option<Statement>) -> Self {
+        match statement {
+            Some(_) => StepKind::Recheck,
+            None => StepKind::Assess,
+        }
+    }
+}
+
 /// A step left to ask.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingStep {
     /// The step's row id.
     pub id: i64,
-    /// What it asks.
-    pub kind: StepKind,
     /// The statement a re-check asks; `None` for [`StepKind::Assess`].
     pub statement: Option<Statement>,
+}
+
+impl PendingStep {
+    /// What it asks ([`StepKind::asking`]).
+    pub fn kind(&self) -> StepKind {
+        StepKind::asking(self.statement)
+    }
 }
 
 /// Why a step failed, as stored.
@@ -82,8 +99,6 @@ pub struct StepError {
 pub struct StoredStep {
     /// The step's row id; id order is the order the steps were asked in.
     pub id: i64,
-    /// What it asks.
-    pub kind: StepKind,
     /// The statement a re-check asks; `None` for [`StepKind::Assess`].
     pub statement: Option<Statement>,
     /// Where it stands.
@@ -93,6 +108,13 @@ pub struct StoredStep {
     /// Why it failed. A step Continue made pending again keeps its last
     /// error until it is saved, so the view can still name it.
     pub error: Option<StepError>,
+}
+
+impl StoredStep {
+    /// What it asks ([`StepKind::asking`]).
+    pub fn kind(&self) -> StepKind {
+        StepKind::asking(self.statement)
+    }
 }
 
 /// A stored run with its steps and the text its spans point into.
@@ -189,11 +211,7 @@ fn insert_step(
     run_id: i64,
     statement: Option<Statement>,
 ) -> Result<(), StoreError> {
-    let kind = if statement.is_some() {
-        StepKind::Recheck
-    } else {
-        StepKind::Assess
-    };
+    let kind = StepKind::asking(statement);
     execute(
         db,
         "INSERT INTO transparency_steps (run_id, kind, statement, status) VALUES (?, ?, ?, ?)",
@@ -221,12 +239,8 @@ pub fn pending_steps(db: &mut dyn Db, run_id: i64) -> Result<Vec<PendingStep>, S
     rows.iter()
         .map(|r| {
             let id = r.get_i64("id")?;
-            let (kind, statement) = kind_and_statement(r).map_err(|e| step_corrupt(id, &e))?;
-            Ok(PendingStep {
-                id,
-                kind,
-                statement,
-            })
+            let (_, statement) = kind_and_statement(r).map_err(|e| step_corrupt(id, &e))?;
+            Ok(PendingStep { id, statement })
         })
         .collect()
 }
@@ -418,13 +432,13 @@ fn check_shape(run_id: i64, steps: &[StoredStep]) -> Result<(), StoreError> {
     let Some((question, rechecks)) = steps.split_first() else {
         return Err(bad("it has no steps".into()));
     };
-    if question.kind != StepKind::Assess {
+    if question.kind() != StepKind::Assess {
         return Err(bad(format!(
             "its first step {} is not the question",
             question.id
         )));
     }
-    if let Some(s) = rechecks.iter().find(|s| s.kind == StepKind::Assess) {
+    if let Some(s) = rechecks.iter().find(|s| s.kind() == StepKind::Assess) {
         return Err(bad(format!("step {} asks the question again", s.id)));
     }
     if !rechecks.is_empty() && question.status != StepStatus::Done {
@@ -454,7 +468,7 @@ fn check_shape(run_id: i64, steps: &[StoredStep]) -> Result<(), StoreError> {
 fn step_from(r: &Row) -> Result<StoredStep, StoreError> {
     let id = r.get_i64("id")?;
     let bad = |why: &str| step_corrupt(id, why);
-    let (kind, statement) = kind_and_statement(r).map_err(|e| bad(&e))?;
+    let (_, statement) = kind_and_statement(r).map_err(|e| bad(&e))?;
     let status = r.get_str("status")?;
     let status =
         StepStatus::parse(status).ok_or_else(|| bad(&format!("unknown status {status:?}")))?;
@@ -481,7 +495,6 @@ fn step_from(r: &Row) -> Result<StoredStep, StoreError> {
     }
     Ok(StoredStep {
         id,
-        kind,
         statement,
         status,
         reply,
@@ -494,23 +507,6 @@ fn reply_from_json(json: &str) -> Result<TransparencyReply, String> {
     let value: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("its reply is not JSON: {e}"))?;
     TransparencyReply::from_json(&value).map_err(|e| format!("its reply cannot be read: {e}"))
-}
-
-/// The paper and canonical text run `run_id` is on, or `None` if there is no
-/// such run.
-pub fn run_text(db: &mut dyn Db, run_id: i64) -> Result<Option<(PaperId, i64)>, StoreError> {
-    let row = fetch_one(
-        db,
-        "SELECT paper_id, canonical_id FROM transparency_runs WHERE id = ?",
-        &[Value::from(run_id)],
-    )?;
-    Ok(match row {
-        Some(r) => Some((
-            PaperId(r.get_str("paper_id")?.to_string()),
-            r.get_i64("canonical_id")?,
-        )),
-        None => None,
-    })
 }
 
 /// The newest run on canonical text `canonical_id` of `paper`, complete or not.
@@ -606,7 +602,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::pico_store::tests::{cite, count, paper_with_text};
     use crate::store::open_memory_store;
-    use bmlib::quality::transparency_models::{Funder, StatementAssessment};
+    use bmlib::quality::transparency_models::{Conflict, Funder, RegistryId, StatementAssessment};
     use bmlib::quality::PicoCitation;
     use rusqlite::Connection;
 
@@ -676,7 +672,7 @@ pub(crate) mod tests {
         let mut c = open_memory_store().unwrap();
         let (_, cid, id) = new_run(&mut c);
         let step = only_pending(&mut c, id);
-        assert_eq!((step.kind, step.statement), (StepKind::Assess, None));
+        assert_eq!((step.kind(), step.statement), (StepKind::Assess, None));
         let run = run(&mut c, id).unwrap().unwrap();
         assert_eq!(run.canonical_id, cid);
         assert_eq!(run.prompt_version, i64::from(TRANSPARENCY_PROMPT_VERSION));
@@ -750,7 +746,7 @@ pub(crate) mod tests {
                 Some(Statement::Registration),
             ]
         );
-        assert!(pending.iter().all(|s| s.kind == StepKind::Recheck));
+        assert!(pending.iter().all(|s| s.kind() == StepKind::Recheck));
         let mut again = condensed_nothing();
         again.statements.truncate(1);
         save_step(&mut c, pending[0].id, &again).unwrap();
@@ -948,6 +944,61 @@ pub(crate) mod tests {
         assert!(has_citations(&mut c, cid).unwrap());
     }
 
+    /// A quote counts wherever the reply holds it (a statement, a conflict,
+    /// a registry ID), and only for the text its run is on: each of these
+    /// keeps that text from being derived again.
+    #[test]
+    fn has_citations_wherever_the_quote_sits() {
+        let quoted = |c: &mut Connection, p: &PaperId, cid: i64| Quoted {
+            citations: vec![cite(c, p, cid, "Para two.")],
+            ..Default::default()
+        };
+        let places: [fn(&mut TransparencyReply, Quoted); 3] = [
+            |r, quoted| r.statements[0].quoted = quoted,
+            |r, quoted| {
+                r.conflicts = vec![Conflict {
+                    author: None,
+                    declared: "x".into(),
+                    quoted,
+                }]
+            },
+            |r, quoted| {
+                r.registry_ids = vec![RegistryId {
+                    id: "NCT01234567".into(),
+                    quoted,
+                }]
+            },
+        ];
+        for place in places {
+            let mut c = open_memory_store().unwrap();
+            let (p, cid, id) = new_run(&mut c);
+            let mut r = whole(Judgement::Reported);
+            let quoted = quoted(&mut c, &p, cid);
+            place(&mut r, quoted);
+            let step = only_pending(&mut c, id);
+            save_step(&mut c, step.id, &r).unwrap();
+            assert!(has_citations(&mut c, cid).unwrap());
+            assert!(!has_citations(&mut c, cid + 1).unwrap(), "another text");
+        }
+    }
+
+    /// Continue makes only its own run's failed steps pending again.
+    #[test]
+    fn reset_failed_touches_only_its_run() {
+        let mut c = open_memory_store().unwrap();
+        let (p, cid, first) = new_run(&mut c);
+        let second = create_run(&mut c, &p, cid, "m:y").unwrap();
+        for id in [first, second] {
+            let step = only_pending(&mut c, id);
+            fail_step(&mut c, step.id, "request_failed", "down").unwrap();
+        }
+        assert_eq!(reset_failed(&mut c, first).unwrap(), 1);
+        assert_eq!(pending_steps(&mut c, first).unwrap().len(), 1);
+        assert!(pending_steps(&mut c, second).unwrap().is_empty());
+        let other = run(&mut c, second).unwrap().unwrap();
+        assert_eq!(other.steps[0].status, StepStatus::Failed);
+    }
+
     /// The run list is newest first; the latest run is the newest on the text.
     #[test]
     fn runs_are_listed_newest_first() {
@@ -957,7 +1008,6 @@ pub(crate) mod tests {
         let ids: Vec<_> = runs(&mut c, &p).unwrap().iter().map(|r| r.id).collect();
         assert_eq!(ids, vec![second, first]);
         assert_eq!(latest_run(&mut c, &p, cid).unwrap(), Some(second));
-        assert_eq!(run_text(&mut c, first).unwrap(), Some((p, cid)));
         assert_eq!(run(&mut c, first + 100).unwrap(), None);
     }
 

@@ -21,6 +21,7 @@ import {
   axisLabel,
   fetchOverview,
   latestOnly,
+  loadLatest,
   modelColour,
   modelColours,
   noteLine,
@@ -379,6 +380,67 @@ describe("latestOnly", () => {
     // Another task's calls are counted apart.
     latestOnly()();
     expect(newer()).toBe(true);
+  });
+});
+
+describe("loadLatest", () => {
+  const view = fixture.overview_view as OverviewView;
+
+  /** One load whose answer is held until `answer` is called; `said` lists what it set, in order. */
+  function held(latest: () => boolean, said: string[]) {
+    let answer: (v: OverviewView | null) => void = () => {};
+    const done = loadLatest({
+      latest,
+      get: () =>
+        new Promise<OverviewView>((ok, no) => {
+          answer = (v) => (v ? ok(v) : no({ kind: "storage", message: "locked" }));
+        }),
+      report: (e) => said.push(`reported ${e.kind}`),
+      failed: () => said.push("failed"),
+      loaded: () => said.push("loaded"),
+      idle: () => said.push("idle"),
+      after: async () => void said.push("after"),
+    });
+    return { answer: (v: OverviewView | null) => answer(v), done };
+  }
+
+  test("the latest load sets its view, ends the wait and goes on to the check", async () => {
+    const said: string[] = [];
+    const load = held(() => true, said);
+    load.answer(view);
+    await load.done;
+    expect(said).toEqual(["loaded", "idle", "after"]);
+  });
+
+  test("the latest load that fails is reported and marked, and still goes on to the check", async () => {
+    const said: string[] = [];
+    const load = held(() => true, said);
+    load.answer(null);
+    await load.done;
+    expect(said).toEqual(["reported storage", "failed", "idle", "after"]);
+  });
+
+  test("an older load that answers late sets nothing and asks no check (#189)", async () => {
+    const begin = latestOnly();
+    const said: string[] = [];
+    const older = held(begin(), said);
+    const newer = held(begin(), said);
+    newer.answer(view);
+    await newer.done;
+    expect(said).toEqual(["loaded", "idle", "after"]);
+    older.answer(view);
+    await older.done;
+    expect(said).toEqual(["loaded", "idle", "after"]);
+  });
+
+  test("an older load that fails late is still reported, and marks nothing (#189)", async () => {
+    const begin = latestOnly();
+    const said: string[] = [];
+    const older = held(begin(), said);
+    held(begin(), said);
+    older.answer(null);
+    await older.done;
+    expect(said).toEqual(["reported storage"]);
   });
 });
 

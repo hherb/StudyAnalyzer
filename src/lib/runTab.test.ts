@@ -172,6 +172,28 @@ describe("a reset during a load", () => {
     expect([second.view, second.shown]).toEqual([null, null]);
   });
 
+  test("an open after a reset during the first load loads afresh, for the reviewer chosen (#195)", async () => {
+    const lands: ((v: View) => void)[] = [];
+    const loadView = vi.fn(() => new Promise<View>((r) => lands.push(r)));
+    const { t } = tab({ loadView });
+    const first = t.open(async () => {}, () => false, false);
+    await settle();
+    // The reviewer changed: the tab is reset, then opened for them, twice over.
+    t.reset();
+    const again = t.open(async () => {}, () => false, false);
+    const third = t.open(async () => {}, () => false, false);
+    lands[0]({ current: { id: 1, canonical_id: 2 } });
+    await first;
+    await settle();
+    expect(loadView).toHaveBeenCalledTimes(2);
+    expect(t.view).toBeNull();
+    const theirs = { id: 2, canonical_id: 2 };
+    lands[1]({ current: theirs });
+    await Promise.all([again, third]);
+    expect(loadView).toHaveBeenCalledTimes(2);
+    expect([t.view?.current, t.shown]).toEqual([theirs, theirs]);
+  });
+
   test("a reset while the opened run's text loads keeps the view out", async () => {
     let text: (p: PaperView) => void = () => {};
     const { t } = tab({

@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-10 (this session: the Overview's follow-ups,
-#197, #198 points 1–2 and #189. Earlier sessions are in git history)._
+_Last updated: 2026-12-10 (this session: the review follow-ups that
+needed no call, #189 and #195, and the bmlib pin. Earlier sessions are in
+git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,11 +20,15 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7dbc50da`, bmlib
-  PR #863's merge (2026-12-09): the transparency agent, and `jats-2`, so
-  stored JATS texts re-derive on their next open unless something points
-  into them. What each pin brought: `git log -p Cargo.toml` and this
-  file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `03a4794d`, bmlib
+  PR #870's merge (2026-12-10): a registry ID is no longer cut out of a
+  longer number or path, and three more printed forms are read (bmlib
+  #860, #867, #869), so the Transparency tab's *found in the text* list
+  changes for earlier runs too (it is made when a run is read); a library
+  record's display text carries no control characters (bmlib PR #864).
+  The pin before (PR #863) brought `jats-2`: stored JATS texts re-derive
+  on their next open unless something points into them. What each pin
+  brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -40,33 +45,42 @@ built*.
   20) and retraction axis (PR #190, migration 21; lite's reading of the
   shared copy is lite issue #854); run progress bars (PR #191); the
   Transparency tab (PR #194, migration 22; bmlib #863's agent) and its
-  Overview axis (PR #196; the Overview's three steps are built). Their
-  hand checks are owed (below).
-- **On this branch** (PR #199, no migration, no plan: fixes from the
-  reviews' issues): a run opened from the Overview while its tab still
-  loads stays shown (#197, closed by it); a transparency run whose steps
-  make no run is `Corrupt` when read (#198 points 1–2, #195's shape
-  item); and #189's code items (the Overview keeps its latest load, a
-  panicking refresh is reported, with its place in the log, a failed
-  refresh is never started over by its own event, a stored failure keeps
-  its own 24 h, the wording for an unusable PMID). Tests at head: core
-  950 passed and 1 ignored, src-tauri 130, vitest 397.
+  Overview axis (PR #196; the Overview's three steps are built); the
+  reviews' first follow-ups (PR #199: #197, #198 points 1–2, #189's code
+  items). Their hand checks are owed (below).
+- **On this branch** (`fix/transparency-followups`, no migration, no
+  plan: the follow-ups that needed no call, and the pin above). #189: a
+  stored download failure that cannot be read is removed and said, where
+  it failed every refresh; the Overview's load guards are `loadLatest`
+  in `lib/overview.ts`, each with a test. #195: a tab opened right after
+  a reset that overtook its first load (the reviewer changed) loads
+  afresh, where it stayed empty; Continue refuses a model that is not
+  the run's (Transparency and PRISMA); a step's kind is derived from its
+  statement (`StepKind::asking`), so the two cannot disagree;
+  `run_text`, which had no caller, is gone; `StatementView.statement`
+  is a `string`, as PRISMA's `section`; two store tests (`has_citations`
+  wherever the quote sits, `reset_failed` by run). Tests at head: core
+  953 passed and 1 ignored, src-tauri 130, vitest 402.
 
 ## Next
 
-1. **The Overview's follow-ups left.** Two wait on the maintainer's
+1. **The reviews' follow-ups left.** Two wait on the maintainer's
    wording (owed, below): **#192** (a failed or overrunning step leaves
    the run progress bar and estimate silent) and **#198** point 3 (*No
    transparency run* for a model whose only run is on an earlier version
-   of the text). Open without a call: **#195** (the Transparency tab's
-   design suggestions and low-rated test gaps; its run-shape item is
-   done, and PR #199's review left it two notes on `RunTab` and
-   `check_shape`) and **#189** (a 3xx from the export URL, unconfirmed:
-   the retraction hand check's first download would show it; and two
-   leftovers of PR #199's review, the Overview's load guards untested for
-   want of a component harness and a damaged stored failure failing every
-   refresh). What comes after is the maintainer's pick from ROADMAP
-   (*Later*, or the Evidence weight tab's step 5).
+   of the text). **#189** keeps one item: a 3xx from the export URL,
+   unconfirmed (the retraction hand check's first download would show
+   it). **#195** keeps what needs a call or has no use yet (the issue's
+   last comment lists each): a run stored by a newer build reads *earlier
+   rules* (wording); an unreadable earlier run opened from the history
+   shows the error banner, not the tab's held-apart note; `check_shape`
+   goes by today's statements (due when a prompt version adds one); a
+   second `open` resolving before the first's automatic run (nothing
+   reaches it today); the rest of the low-rated tests; and a model-named
+   ID in another case or spelling, which is **bmlib #872** (the
+   Transparency tab is its consumer). What comes after is the
+   maintainer's pick from ROADMAP (*Later*, or the Evidence weight tab's
+   step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -153,7 +167,12 @@ built*.
   - [ ] PubMed unreachable on a paper's first check: the error banner names
     the label lookup, and the axis reads *unchecked* with *PubMed's label
     not looked up yet*, never *Clear*;
-  - [ ] a paper without a DOI: *unchecked*, the reason named.
+  - [ ] a paper without a DOI: *unchecked*, the reason named;
+  - [ ] a damaged stored failure (quit; `sqlite3 … "insert or replace
+    into settings (key, value) values ('retraction_watch_failed', '{')"`;
+    relaunch with a contact email and a copy older than 35 days, or
+    none): the status line says the record of the last failed download
+    could not be read and was removed, and the download goes ahead.
 
 - **Hand check of the Overview tab** (nobody has seen a radar on screen),
   with `pnpm tauri dev`:

@@ -31,8 +31,8 @@
     TRANSPARENCY_KEY,
     axisLabel,
     axisTarget,
-    fetchOverview,
     latestOnly,
+    loadLatest,
     modelColours,
     noteLine,
     nothingToShow,
@@ -96,29 +96,27 @@
 
   /**
    * Loads the view; `reveal` first shows a blind reviewer the machine's
-   * verdicts. A failure is logged and reported. Loads may overlap (a run
-   * ending, the Retraction Watch database changing, a check done): only the
-   * latest one's view is kept, and only it asks for a check (#189).
+   * verdicts. A failure is logged and reported. Loads may overlap: only the
+   * latest one's view is kept, and only it asks for a check (`loadLatest`).
    */
   async function load(reveal: boolean) {
-    const latest = beginLoad();
     revealed = revealed || reveal;
     working = true;
     failed = false;
-    try {
-      const got = await fetchOverview(
-        () => api.overview(paperId, reveal),
-        (err) => {
-          if (latest()) failed = true;
-          api.logFailure("overview", err);
-          onerror(err);
-        },
-      );
-      if (got && latest()) view = got;
-    } finally {
-      if (latest()) working = false;
-    }
-    if (latest() && view && shouldCheck(view, checked)) await check();
+    await loadLatest({
+      latest: beginLoad(),
+      get: () => api.overview(paperId, reveal),
+      report: (err) => {
+        api.logFailure("overview", err);
+        onerror(err);
+      },
+      failed: () => (failed = true),
+      loaded: (got) => (view = got),
+      idle: () => (working = false),
+      after: async () => {
+        if (view && shouldCheck(view, checked)) await check();
+      },
+    });
   }
 
   /** Asks Crossref and the record sources what is due about the paper's retraction status, then loads again; a failure is logged and reported. */

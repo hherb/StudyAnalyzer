@@ -250,8 +250,10 @@ pub fn run_transparency(
 
 /// Continues run `run_id` on its own canonical text, even if the paper has a
 /// newer one: its failed steps are made pending again, then every pending
-/// step runs as in [`run_transparency`], with `ctx.model` (the command passes
-/// the run's). A complete run is refused as [`TransparencyRunError::Internal`],
+/// step runs as in [`run_transparency`], with `ctx.model`, which must be the
+/// run's (the command passes it; another is refused as
+/// [`TransparencyRunError::Internal`], so no step is stored under a model that
+/// did not answer it). A complete run is refused as [`TransparencyRunError::Internal`],
 /// a run made with an earlier prompt as
 /// [`TransparencyRunError::EarlierRules`], a window too small for the paper as
 /// [`TransparencyRunError::TooLong`]; no such run is [`StoreError::NotFound`].
@@ -311,6 +313,12 @@ fn continue_inner(
         .ok_or_else(|| StoreError::NotFound(format!("transparency run {run_id}")))?;
     if run.prompt_version != i64::from(TRANSPARENCY_PROMPT_VERSION) {
         return Err(TransparencyRunError::EarlierRules);
+    }
+    if ctx.model != run.model {
+        return Err(TransparencyRunError::Internal(format!(
+            "transparency run {run_id} was made with {}: {} cannot continue it",
+            run.model, ctx.model
+        )));
     }
     if run.status() == RunStatus::Complete {
         return Err(TransparencyRunError::Internal(format!(
@@ -777,7 +785,7 @@ pub(crate) mod tests {
         let run = stored(&mut c, id);
         assert_eq!(run.status(), RunStatus::Complete);
         assert_eq!(run.steps.len(), 5);
-        assert!(run.steps[1..].iter().all(|s| s.kind == StepKind::Recheck));
+        assert!(run.steps[1..].iter().all(|s| s.kind() == StepKind::Recheck));
         assert!(run.steps[0]
             .reply
             .as_ref()
@@ -831,6 +839,14 @@ pub(crate) mod tests {
             continue_transparency(&mut ctx, id, &stop),
             Err(TransparencyRunError::Internal(_))
         ));
+        // Another model's chat never continues it (#195).
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        ctx.model = "ollama:other".into();
+        let r = continue_transparency(&mut ctx, id, &stop);
+        assert!(
+            matches!(&r, Err(TransparencyRunError::Internal(why)) if why.contains("ollama:other")),
+            "{r:?}"
+        );
     }
 
     /// A refusal is not retried.

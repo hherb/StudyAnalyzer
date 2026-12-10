@@ -259,8 +259,10 @@ pub fn run_prisma(
 
 /// Continues run `run_id` on its own canonical text, even if the paper has a
 /// newer one: its failed parts are made pending again, then every pending
-/// part runs as in [`run_prisma`], with `ctx.model` (the command passes the
-/// run's). The suitability check never runs again. A complete run (a
+/// part runs as in [`run_prisma`], with `ctx.model`, which must be the run's
+/// (the command passes it; another is refused as
+/// [`PrismaRunError::Internal`], so no part is stored under a model that did
+/// not answer it). The suitability check never runs again. A complete run (a
 /// finished one, or one stopped at its check) has nothing to continue and
 /// is refused as [`PrismaRunError::Internal`]; no such run is
 /// [`StoreError::NotFound`].
@@ -339,6 +341,12 @@ fn continue_inner(
 ) -> Result<i64, PrismaRunError> {
     let run = stored_run(ctx.db, run_id)?
         .ok_or_else(|| StoreError::NotFound(format!("PRISMA run {run_id}")))?;
+    if ctx.model != run.model {
+        return Err(PrismaRunError::Internal(format!(
+            "PRISMA run {run_id} was made with {}: {} cannot continue it",
+            run.model, ctx.model
+        )));
+    }
     if run.status == RunStatus::Complete {
         return Err(PrismaRunError::Internal(format!(
             "PRISMA run {run_id} is complete: there is nothing to continue"
@@ -1232,6 +1240,14 @@ mod tests {
         let mut ctx = context(&mut c, &mut chat, &model, WIDE, MIN_REPLY_TOKENS);
         let r = continue_prisma(&mut ctx, id, &go_on);
         assert!(matches!(r, Err(PrismaRunError::Internal(_))), "{r:?}");
+        // Another model's chat never continues it (#195).
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, MIN_REPLY_TOKENS);
+        ctx.model = "ollama:other".into();
+        let r = continue_prisma(&mut ctx, id, &go_on);
+        assert!(
+            matches!(&r, Err(PrismaRunError::Internal(why)) if why.contains("ollama:other")),
+            "{r:?}"
+        );
         let mut ctx = context(&mut c, &mut chat, &model, WIDE, MIN_REPLY_TOKENS);
         let r = continue_prisma(&mut ctx, id + 1, &go_on);
         assert!(
