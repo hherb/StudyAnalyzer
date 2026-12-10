@@ -329,32 +329,8 @@ pub fn reference_spans(text: &CanonicalText) -> Vec<(usize, usize)> {
     spans
 }
 
-/// Warns of each done step whose reply lacks a statement it asked. bmlib's
-/// reader refuses such a reply, so the view falling back for one (to the
-/// question's answer, or to none) is a defect to see in the log.
-fn warn_of_unanswered(run: &StoredTransparencyRun) {
-    for step in &run.steps {
-        let Some(reply) = &step.reply else { continue };
-        let asked = match step.statement {
-            Some(s) => vec![s],
-            None => Statement::ALL.to_vec(),
-        };
-        for s in asked {
-            if !reply.statements.iter().any(|a| a.statement == s) {
-                log::warn!(
-                    "transparency run {}: step {} is done without an answer on {}",
-                    run.id,
-                    step.id,
-                    s.as_str()
-                );
-            }
-        }
-    }
-}
-
 /// Run `run` as shown.
 fn run_view(run: &StoredTransparencyRun) -> Result<TransparencyRunView, StoreError> {
-    warn_of_unanswered(run);
     let t = RunText {
         text: &run.text,
         offsets: utf16_offsets(&run.text.text),

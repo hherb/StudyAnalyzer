@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-10 (this session: the Overview's transparency
-axis, plan 3. Earlier sessions are in git history)._
+_Last updated: 2026-12-10 (this session: the Overview's follow-ups,
+#197, #198 points 1–2 and #189. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -39,27 +39,29 @@ built*.
   and never committed); the Overview's radars (PRs #185, #188, migration
   20) and retraction axis (PR #190, migration 21; lite's reading of the
   shared copy is lite issue #854); run progress bars (PR #191); the
-  Transparency tab (PR #194, migration 22; bmlib #863's agent). Their hand
-  checks are owed (below).
-- **On this branch**: the Overview's `transparency` axis (plan
-  `2026-12-09-transparency-3-axis.md`, PR #196; no migration). With it the
-  Overview's three steps are built. Tests at head: core 948 passed and 1
-  ignored, src-tauri 126, vitest 393.
+  Transparency tab (PR #194, migration 22; bmlib #863's agent) and its
+  Overview axis (PR #196; the Overview's three steps are built). Their
+  hand checks are owed (below).
+- **On this branch** (PR #199, no migration, no plan: fixes from the
+  reviews' issues): a run opened from the Overview while its tab still
+  loads stays shown (#197, closed by it); a transparency run whose steps
+  make no run is `Corrupt`, not complete (#198 points 1–2, #195's shape
+  item); and #189's code items (the Overview keeps its latest load, a
+  panicking refresh is reported, a stored failure keeps its own 24 h, the
+  wording for an unusable PMID). Tests at head: core 949 passed and 1
+  ignored, src-tauri 128, vitest 395.
 
 ## Next
 
-1. **The Overview's follow-ups.** Its three steps are built (design
-   `2026-12-07-overview-radar-design.md` §7); nothing of it is left to
-   plan. Open: **#195** (the Transparency tab's review leftovers), **#189**
-   (the retraction axis's), **#192** (a failed or overrunning step leaves
-   the run progress bar and estimate silent), **#197** (a run opened
-   from the Overview while its tab still loads is replaced by the newest
-   run; in `RunTab`, so PRISMA's too) and **#198** (the axis's review
-   leftovers: a re-check without its statement falls back with a log line
-   only, a run with no step rows reads as complete, and the wording for a
-   model whose only run is on an earlier version of the text). What comes
-   after is the maintainer's pick from ROADMAP (*Later*, or the Evidence
-   weight tab's step 5).
+1. **The Overview's follow-ups left.** Two wait on the maintainer's
+   wording (owed, below): **#192** (a failed or overrunning step leaves
+   the run progress bar and estimate silent) and **#198** point 3 (*No
+   transparency run* for a model whose only run is on an earlier version
+   of the text). Open without a call: **#195** (the Transparency tab's
+   design suggestions and low-rated test gaps; its run-shape item is
+   done) and **#189**'s last item (a 3xx from the export URL, unconfirmed;
+   in the retraction hand check). What comes after is the maintainer's
+   pick from ROADMAP (*Later*, or the Evidence weight tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -84,6 +86,16 @@ built*.
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Two wording calls** (the issues hold the proposals): **#192**, a
+  failed step in the bar (*5 of 17 steps, 1 failed*) and a step that
+  overruns its estimate (*taking longer than expected*); **#198** point 3,
+  whether the Overview says *on this version of the text* when a model's
+  only run is on an earlier one (one call for every tab's runs).
+- **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
+  PRISMA or transparency runs): open that tab, switch to the Overview
+  while it still loads, click the cell of the model whose run is not the
+  newest: the tab shows the run clicked.
 
 - **Hand check of the transparency axis** (`pnpm tauri dev`, a paper with
   an Evidence or PRISMA run): [ ] every radar has *Transparency* beside

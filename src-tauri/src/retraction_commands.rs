@@ -3,6 +3,7 @@
 //! main thread at launch and when the Overview asks for it, the webview told
 //! by [`RETRACTION_WATCH_EVENT`]; and the commands the Overview tab calls.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -30,8 +31,14 @@ use crate::state::{lock, AppState};
 /// Overview and the status line read them again.
 pub const RETRACTION_WATCH_EVENT: &str = "retraction-watch";
 
-/// Seconds in an hour, to compare a wait in hours with an [`Instant`].
+/// Seconds in an hour, to give a wait in hours as a [`Duration`].
 const SECONDS_PER_HOUR: f64 = 3600.0;
+
+/// How long a stale or unusable index waits before it is refreshed again
+/// ([`RETRACTION_WATCH_RETRY_HOURS`]).
+fn retry_wait() -> Duration {
+    Duration::from_secs_f64(RETRACTION_WATCH_RETRY_HOURS * SECONDS_PER_HOUR)
+}
 
 /// What the last refresh could not do, for the status line.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -50,9 +57,11 @@ pub struct RetractionSlot {
     pub index: Mutex<IndexState>,
     /// Set while a refresh runs: one at a time.
     pub running: AtomicBool,
-    /// When the last refresh started, so a stale or unusable index is not
-    /// refreshed on every Overview open.
-    pub last_try: Mutex<Option<Instant>>,
+    /// When a stale or unusable index may next be refreshed, so it is not
+    /// on every Overview open: `retry_wait` after the last refresh
+    /// started, or sooner when a failure stored before held the download
+    /// back (the end of that failure's own wait, #189).
+    pub retry_at: Mutex<Option<Instant>>,
     /// What the last refresh could not do.
     pub status: Mutex<RetractionWatchStatus>,
     /// Whether the last refresh kept a stale copy for want of a contact
@@ -66,7 +75,7 @@ impl Default for RetractionSlot {
         RetractionSlot {
             index: Mutex::new(IndexState::Waiting),
             running: AtomicBool::new(false),
-            last_try: Mutex::new(None),
+            retry_at: Mutex::new(None),
             status: Mutex::new(RetractionWatchStatus::default()),
             waits_on_email: AtomicBool::new(false),
         }
@@ -76,16 +85,14 @@ impl Default for RetractionSlot {
 /// Whether the Overview should start a refresh (none runs): while nothing is
 /// built; with no email before, once `email_set`; and when the index is
 /// unusable, or its copy older than [`RETRACTION_WATCH_MAX_AGE_DAYS`] on
-/// `today`, once [`RETRACTION_WATCH_RETRY_HOURS`] have passed since the
-/// last try (the stored failure keeps the download itself to that wait too),
-/// or at once for a stale copy kept for want of an email, once `email_set`.
+/// `today`, once the slot's `retry_at` has come (the stored failure keeps
+/// the download itself to that wait too), or at once for a stale copy kept
+/// for want of an email, once `email_set`.
 pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> bool {
     if slot.running.load(Ordering::SeqCst) {
         return false;
     }
-    let waited = lock(&slot.last_try).is_none_or(|t| {
-        t.elapsed() >= Duration::from_secs_f64(RETRACTION_WATCH_RETRY_HOURS * SECONDS_PER_HOUR)
-    });
+    let waited = lock(&slot.retry_at).is_none_or(|at| Instant::now() >= at);
     match &*lock(&slot.index) {
         IndexState::Waiting => true,
         IndexState::NoEmail => email_set,
@@ -131,18 +138,20 @@ pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
 /// holds the copy loaded for this launch or why there is none, and the
 /// status what could not be done. A database failure keeps an index already
 /// built. `changed` is called after each change. A database failure is
-/// logged and is the status's error.
+/// logged and is the status's error; so is a panic in the refresh (a
+/// defect), which would otherwise leave the index waiting and be met again
+/// at every Overview open (#189).
 pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     if s.retraction.running.swap(true, Ordering::SeqCst) {
         return;
     }
     let _running = Running(&s.retraction.running);
-    *lock(&s.retraction.last_try) = Some(Instant::now());
+    *lock(&s.retraction.retry_at) = Some(Instant::now() + retry_wait());
     let mut on_loaded = |l: Arc<LoadedExport>| {
         *lock(&s.retraction.index) = IndexState::Ready(l);
         changed();
     };
-    let result = (|| -> Result<_, CommandError> {
+    let work = AssertUnwindSafe(|| -> Result<_, CommandError> {
         let mut db = s.connect()?;
         let configured = s.library(&mut db)?;
         let who = match &configured {
@@ -162,9 +171,19 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
             RETRY_BASE_DELAY,
             &mut on_loaded,
         )?)
-    })();
+    });
+    let result = catch_unwind(work).unwrap_or_else(|panic| {
+        Err(CommandError::internal(format!(
+            "the refresh stopped on a defect: {}",
+            panic_message(panic.as_ref())
+        )))
+    });
     let status = match result {
         Ok(r) => {
+            // A failure stored before held the download back: its wait ends sooner than one from now.
+            if let Some(left) = r.retry_in {
+                *lock(&s.retraction.retry_at) = Some(Instant::now() + left);
+            }
             s.retraction
                 .waits_on_email
                 .store(r.no_email, Ordering::SeqCst);
@@ -196,6 +215,15 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
     };
     *lock(&s.retraction.status) = status;
     changed();
+}
+
+/// A panic's message, when it carries one in words.
+fn panic_message(panic: &(dyn std::any::Any + Send)) -> &str {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("no message")
 }
 
 /// [`check_retraction`]'s work: `invalid_input` for an unknown paper or with
@@ -256,7 +284,7 @@ mod tests {
     use super::*;
     use crate::commands::tests::temp_state;
     use bmlib::library::ExportCopy;
-    use bmlib::publications::fetchers::registry::{FetchError, HttpResponse};
+    use bmlib::publications::fetchers::registry::{FetchError, HttpResponse, HttpStream};
     use bmlib::publications::retraction_status::RetractionIndex;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -279,20 +307,23 @@ mod tests {
         }))
     }
 
-    /// A slot holding `index`, tried `ago` before now (or never), idle.
-    fn slot(index: IndexState, ago: Option<Duration>) -> RetractionSlot {
+    /// A slot holding `index`, idle, whose next try may go `retry_in` from
+    /// now (or was never held back).
+    fn slot(index: IndexState, retry_in: Option<Duration>) -> RetractionSlot {
         let s = RetractionSlot::default();
         *lock(&s.index) = index;
-        *lock(&s.last_try) = ago.map(|a| Instant::now() - a);
+        *lock(&s.retry_at) = retry_in.map(|d| Instant::now() + d);
         s
     }
 
-    /// Just past the retry wait (25 hours).
-    const DAY: Duration = Duration::from_secs(25 * 60 * 60);
+    /// A wait still on.
+    const HOUR: Duration = Duration::from_secs(60 * 60);
+    /// A wait that has ended.
+    const DUE: Duration = Duration::ZERO;
 
     /// A refresh is wanted while nothing is built, when an email was set
-    /// since, and after a day's wait once unusable or stale; never while one
-    /// runs, nor for a fresh copy.
+    /// since, and once the wait has ended when unusable or stale; never
+    /// while one runs, nor for a fresh copy.
     #[test]
     fn wants_refresh_follows_the_slot() {
         let today = "2026-12-08";
@@ -306,34 +337,30 @@ mod tests {
             today
         ));
         assert!(wants_refresh(
-            &slot(IndexState::NoEmail, Some(Duration::ZERO)),
+            &slot(IndexState::NoEmail, Some(HOUR)),
             true,
             today
         ));
         let unusable = || IndexState::Unusable("x".into());
-        assert!(!wants_refresh(
-            &slot(unusable(), Some(Duration::ZERO)),
-            true,
-            today
-        ));
-        assert!(wants_refresh(&slot(unusable(), Some(DAY)), true, today));
+        assert!(!wants_refresh(&slot(unusable(), Some(HOUR)), true, today));
+        assert!(wants_refresh(&slot(unusable(), Some(DUE)), true, today));
         assert!(!wants_refresh(
             &slot(ready("2026-12-01"), None),
             true,
             today
         ));
         assert!(!wants_refresh(
-            &slot(ready("2026-10-01"), Some(Duration::ZERO)),
+            &slot(ready("2026-10-01"), Some(HOUR)),
             true,
             today
         ));
         assert!(wants_refresh(
-            &slot(ready("2026-10-01"), Some(DAY)),
+            &slot(ready("2026-10-01"), Some(DUE)),
             true,
             today
         ));
         assert!(wants_refresh(&slot(ready("2026-10-01"), None), true, today));
-        let kept = slot(ready("2026-10-01"), Some(Duration::ZERO));
+        let kept = slot(ready("2026-10-01"), Some(HOUR));
         kept.waits_on_email.store(true, Ordering::SeqCst);
         assert!(!wants_refresh(&kept, false, today));
         assert!(wants_refresh(&kept, true, today), "an email was set");
@@ -365,8 +392,83 @@ mod tests {
             RetractionWatchStatus::default()
         );
         assert!(told.load(Ordering::SeqCst) >= 1);
-        assert!(lock(&s.retraction.last_try).is_some());
+        assert!(lock(&s.retraction.retry_at).is_some());
         assert!(!s.retraction.running.load(Ordering::SeqCst));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A state with a contact email set, and its data folder.
+    fn state_with_email() -> (AppState, std::path::PathBuf) {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        studyanalyzer_core::store::set_setting(&mut db, CONTACT_EMAIL_KEY, "a@b.org").unwrap();
+        (s, dir)
+    }
+
+    /// A download held back by a failure stored 23 hours ago may go again
+    /// when that failure's own wait ends, an hour on, not a day from this
+    /// refresh (#189).
+    #[test]
+    fn a_stored_failure_keeps_its_own_wait() {
+        let (s, dir) = state_with_email();
+        let mut db = s.connect().unwrap();
+        studyanalyzer_core::retraction_store::set_failure(&mut db, "x").unwrap();
+        bmlib::db::execute(
+            &mut db,
+            "UPDATE settings SET value = json_object('at', datetime('now', '-23 hours'), 'reason', 'x')
+             WHERE key = ?",
+            &[bmlib::db::Value::from(
+                studyanalyzer_core::config::RETRACTION_WATCH_FAILED_KEY,
+            )],
+        )
+        .unwrap();
+        refresh_with(&s, &Never, &|| {});
+        assert!(matches!(&*lock(&s.retraction.index), IndexState::Unusable(why) if why == "x"));
+        let at = lock(&s.retraction.retry_at).expect("a next try is set");
+        assert!(at <= Instant::now() + HOUR, "an hour is left, not a day");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A client whose download panics, as a defect in the refresh would.
+    struct Panics;
+
+    impl HttpClient for Panics {
+        fn get(&self, url: &str) -> Result<HttpResponse, FetchError> {
+            panic!("a plain GET of {url}");
+        }
+
+        fn get_with_headers_stream(
+            &self,
+            _url: &str,
+            _headers: &std::collections::BTreeMap<String, String>,
+        ) -> Result<HttpStream, FetchError> {
+            panic!("a defect in the download");
+        }
+    }
+
+    /// A refresh that panics leaves the index unusable and the status
+    /// naming it, tells the webview and frees the slot; the next try waits
+    /// as after any failure (#189).
+    #[test]
+    fn a_panicking_refresh_is_reported() {
+        let (s, dir) = state_with_email();
+        let told = std::sync::atomic::AtomicUsize::new(0);
+        refresh_with(&s, &Panics, &|| {
+            told.fetch_add(1, Ordering::SeqCst);
+        });
+        assert!(matches!(
+            *lock(&s.retraction.index),
+            IndexState::Unusable(_)
+        ));
+        let error = lock(&s.retraction.status).error.clone().unwrap();
+        assert!(
+            error.contains("a defect in the download"),
+            "the panic's own message is kept: {error}"
+        );
+        assert_eq!(told.load(Ordering::SeqCst), 1);
+        assert!(!s.retraction.running.load(Ordering::SeqCst));
+        assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -393,7 +495,7 @@ mod tests {
         let (s, _dir) = temp_state();
         s.retraction.running.store(true, Ordering::SeqCst);
         refresh_with(&s, &Never, &|| panic!("nothing changed"));
-        assert!(lock(&s.retraction.last_try).is_none());
+        assert!(lock(&s.retraction.retry_at).is_none());
         assert!(matches!(*lock(&s.retraction.index), IndexState::Waiting));
         assert!(s.retraction.running.load(Ordering::SeqCst));
     }

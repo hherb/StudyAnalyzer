@@ -32,6 +32,7 @@
     axisLabel,
     axisTarget,
     fetchOverview,
+    latestOnly,
     modelColours,
     noteLine,
     nothingToShow,
@@ -90,8 +91,17 @@
   /** A model's colour; every model drawn is in `colours`, so the fallback is never reached. */
   const colourOf = (model: string) => colours.get(model) ?? MODEL_PALETTE[0];
 
-  /** Loads the view; `reveal` first shows a blind reviewer the machine's verdicts. A failure is logged and reported. */
+  /** Begins a load and tells whether it is still the latest (`latestOnly`). */
+  const beginLoad = latestOnly();
+
+  /**
+   * Loads the view; `reveal` first shows a blind reviewer the machine's
+   * verdicts. A failure is logged and reported. Loads may overlap (a run
+   * ending, the Retraction Watch database changing, a check done): only the
+   * latest one's view is kept, and only it asks for a check (#189).
+   */
   async function load(reveal: boolean) {
+    const latest = beginLoad();
     revealed = revealed || reveal;
     working = true;
     failed = false;
@@ -99,16 +109,16 @@
       const got = await fetchOverview(
         () => api.overview(paperId, reveal),
         (err) => {
-          failed = true;
+          if (latest()) failed = true;
           api.logFailure("overview", err);
           onerror(err);
         },
       );
-      if (got) view = got;
+      if (got && latest()) view = got;
     } finally {
-      working = false;
+      if (latest()) working = false;
     }
-    if (view && shouldCheck(view, checked)) await check();
+    if (latest() && view && shouldCheck(view, checked)) await check();
   }
 
   /** Asks Crossref and the record sources what is due about the paper's retraction status, then loads again; a failure is logged and reported. */

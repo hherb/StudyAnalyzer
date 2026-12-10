@@ -197,7 +197,10 @@ in flight and what is owed stays in `HANDOVER.md`.
   plan (tests); `run_prisma` plans all 42.
 - **Continue in the frontend** is `RunTab.continueRun` (an earlier run stays
   shown, also after a stopped or failed Continue); `showRun` drops a stale
-  run or text fetch when a later run was chosen (#154).
+  run or text fetch when a later run was chosen (#154). `RunTab.open`
+  called while the first load still goes resolves when that load ends, so
+  a run opened after it (an Overview click) is never replaced by the
+  view's own (#197).
 
 ## Evidence weight (plan `2026-11-25-evidence-tab-2-tab.md`)
 
@@ -643,11 +646,22 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **When a refresh starts**: at launch, and when the Overview opens and
   `wants_refresh` says so: nothing built; no contact email before and one
   now; or the index unusable or older than
-  `RETRACTION_WATCH_MAX_AGE_DAYS`, 24 h after the last try, or at once
-  once an email is set when the stale copy was kept for want of one (the
-  status line says it is out of date). A failed download is stored and not
-  retried for 24 h across relaunches. One refresh runs at a time; it does
-  not take `library_op` (bmlib writes each copy atomically).
+  `RETRACTION_WATCH_MAX_AGE_DAYS`, once the slot's `retry_at` has come, or
+  at once once an email is set when the stale copy was kept for want of
+  one (the status line says it is out of date). `retry_at` is 24 h after
+  the last refresh started; when a failure stored before held the
+  download back, it is the end of that failure's own 24 h (#189). A failed
+  download is stored and not retried for 24 h across relaunches. One
+  refresh runs at a time; it does not take `library_op` (bmlib writes each
+  copy atomically).
+- **A refresh that panics is caught** (#189): the index is unusable when
+  none was built, the status line names the defect, and the next try
+  waits as after any failure, so the Overview does not meet it at every
+  open.
+- **The Overview keeps its latest load only** (`latestOnly`, #189): its
+  loads overlap (a run ending, the database changing, a check done), and
+  an older one that answers late never replaces the newer view or asks
+  for a check.
 - **Copies kept**: bmlib's `record_use` and `remove_unused` drop superseded
   copies; once a library copy is in use the app's own `retraction-watch`
   folder is removed whole (only this installation writes there, and bmlib
@@ -691,6 +705,13 @@ in flight and what is owed stays in `HANDOVER.md`.
   conflicts with `conflicts_of_interest`, registry IDs with
   `registration`. The run's status is derived (complete when every step
   is done); there is no status column.
+- **Steps that make no run are `Corrupt`** (`check_shape` in
+  `transparency_store::run`, #195, #198): none at all, a first step that
+  is not the question, the question asked twice, a re-check beside a
+  question not done, and a done step whose reply lacks a statement it
+  asked. Such a run is held apart as any unreadable one (the tab's
+  `current_error`, the Overview's *Run cannot be read*) and never scored.
+  The run list's summary reads no replies, so it does not check.
 - **`save_step` adds the re-checks in its own transaction**: a condensed
   assess reply gets one pending re-check per statement shown
   `not_reported`, in `Statement::ALL` order. A save also clears the error

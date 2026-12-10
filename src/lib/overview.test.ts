@@ -20,6 +20,7 @@ import {
   axisAngle,
   axisLabel,
   fetchOverview,
+  latestOnly,
   modelColour,
   modelColours,
   noteLine,
@@ -365,6 +366,19 @@ describe("fetchOverview", () => {
     );
     expect(got).toBeNull();
     expect(reported).toEqual([{ kind: "storage", message: "database is locked" }]);
+  });
+});
+
+describe("latestOnly", () => {
+  test("a call is the latest until another begins, whichever answers first (#189)", () => {
+    const begin = latestOnly();
+    const older = begin();
+    expect(older()).toBe(true);
+    const newer = begin();
+    expect([older(), newer()]).toEqual([false, true]);
+    // Another task's calls are counted apart.
+    latestOnly()();
+    expect(newer()).toBe(true);
   });
 });
 

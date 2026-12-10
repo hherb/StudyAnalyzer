@@ -60,6 +60,26 @@ describe("opening the tab", () => {
     expect(t.working).toBe(false);
   });
 
+  test("an open while the first still loads waits for it, so a run opened after stays shown (#197)", async () => {
+    const newest = { id: 2, canonical_id: 2 };
+    let loaded: (v: View) => void = () => {};
+    const loadView = vi.fn(() => new Promise<View>((r) => (loaded = r)));
+    const { t } = tab({ loadView });
+    const first = t.open(async () => {}, () => false, false);
+    // The Overview's click: the tab's open, then the run clicked.
+    const clicked = t.open(async () => {}, () => false, false).then(() => t.openRun(1));
+    await settle();
+    expect(t.shown).toBeNull();
+    loaded({ current: newest });
+    await Promise.all([first, clicked]);
+    expect(loadView).toHaveBeenCalledTimes(1);
+    expect(t.view?.current).toBe(newest);
+    expect(t.shown?.id).toBe(1);
+    // Once it ended, an open with the view loaded does nothing again.
+    await t.open(async () => {}, () => true, false);
+    expect(loadView).toHaveBeenCalledTimes(1);
+  });
+
   test("a run on an older text shows with that text; the latest needs none", async () => {
     const older = { title: "older" } as PaperView;
     const { t } = tab({ paperAt: async () => older });

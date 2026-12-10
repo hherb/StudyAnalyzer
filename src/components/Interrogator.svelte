@@ -379,7 +379,8 @@
 
   /**
    * Opens the PRISMA tab, as `openPico`; resolves once its view is loaded and
-   * any automatic run has ended, or at once while a load is already going (#197).
+   * any automatic run has ended. A call while that first load still goes
+   * resolves when the load ends (#197).
    */
   function openPrisma(): Promise<void> {
     tab = "prisma";
@@ -399,7 +400,8 @@
 
   /**
    * Opens the Transparency tab, as `openPrisma`; resolves once its view is loaded
-   * and any automatic run has ended, or at once while a load is already going (#197).
+   * and any automatic run has ended. A call while that first load still goes
+   * resolves when the load ends (#197).
    */
   function openTransparency(): Promise<void> {
     tab = "transparency";
