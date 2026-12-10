@@ -1280,6 +1280,7 @@
   },
   "appraisal_event_progress": {
     "done": 6,
+    "failed": 1,
     "kind": "progress",
     "total": 11
   },
@@ -5667,12 +5668,14 @@
   },
   "evidence_step": {
     "done": 0,
+    "failed": 0,
     "kind": "step",
     "label": "Study design",
     "total": null
   },
   "evidence_step_planned": {
     "done": 5,
+    "failed": 1,
     "kind": "step",
     "label": "Outcome 1 of 2: D3, missing outcome data",
     "total": 17

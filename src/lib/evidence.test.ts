@@ -212,7 +212,7 @@ describe("a run's lines", () => {
       "Assessing the evidence weight… A trial is assessed step by step and can take several minutes.",
     );
     expect(runningNote(fixture.evidence_step as never, false)).toBe("Study design");
-    expect(runningNote({ kind: "step", label: "Outcome 1 of 2: D3, missing outcome data", done: 5, total: 17 }, false)).toBe(
+    expect(runningNote({ kind: "step", label: "Outcome 1 of 2: D3, missing outcome data", done: 5, failed: 0, total: 17 }, false)).toBe(
       "Outcome 1 of 2: D3, missing outcome data",
     );
     expect(runningNote({ kind: "condensing", batch: 1, batches: 2, level: 0 }, false)).toBe(
@@ -222,7 +222,7 @@ describe("a run's lines", () => {
     expect(runningNote({ kind: "other", stage: "s", message: "m" }, false)).toBe(
       "Condensing… m (stage “s”, not known to this version)",
     );
-    expect(runningNote({ kind: "step", label: "Study design", done: 0, total: null }, true)).toBe("Stopping…");
+    expect(runningNote({ kind: "step", label: "Study design", done: 0, failed: 0, total: null }, true)).toBe("Stopping…");
   });
 });
 

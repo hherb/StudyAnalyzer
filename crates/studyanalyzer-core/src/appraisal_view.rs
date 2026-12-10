@@ -363,10 +363,14 @@ pub struct AppraisalView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AppraisalEvent {
-    /// A step has begun: `done` of `total` planned steps are done.
+    /// A step has begun: `done` of `total` planned steps are done, and
+    /// `failed` more have failed.
     Progress {
         /// Steps done.
         done: usize,
+        /// Steps failed: settled, as the done ones, but not counted among
+        /// them (#192).
+        failed: usize,
         /// Steps planned so far.
         total: usize,
     },
@@ -400,11 +404,15 @@ pub fn appraisal_event(
 ///
 /// Any store failure as [`StoreError`].
 pub fn progress(db: &mut dyn Db, appraisal_id: i64) -> Result<AppraisalEvent, StoreError> {
-    let (done, total) = match latest_paired_run(db, appraisal_id)? {
+    let (done, failed, total) = match latest_paired_run(db, appraisal_id)? {
         Some(run_id) => step_counts(&existing_run(db, run_id)?),
-        None => (0, 0),
+        None => (0, 0, 0),
     };
-    Ok(AppraisalEvent::Progress { done, total })
+    Ok(AppraisalEvent::Progress {
+        done,
+        failed,
+        total,
+    })
 }
 
 /// The summary of reviewer `reviewer`'s newest appraisal of `paper`, if they
@@ -559,7 +567,7 @@ fn read_view(
         }
         _ => Vec::new(),
     };
-    let (done_steps, total_steps) = run.as_ref().map_or((0, 0), step_counts);
+    let (done_steps, _, total_steps) = run.as_ref().map_or((0, 0, 0), step_counts);
     // Before the reveal every step reads alike: which one failed can tell a
     // judgement (an escalation is asked only on some verdicts).
     let label = |s: &StoredStep| {
@@ -631,14 +639,14 @@ fn existing_run(db: &mut dyn Db, run_id: i64) -> Result<StoredEvidenceRun, Store
     stored_run(db, run_id)?.ok_or_else(|| StoreError::NotFound(format!("evidence run {run_id}")))
 }
 
-/// `run`'s steps done and its steps planned so far.
-fn step_counts(run: &StoredEvidenceRun) -> (usize, usize) {
-    let done = run
-        .steps
-        .iter()
-        .filter(|s| s.status == StepStatus::Done)
-        .count();
-    (done, run.steps.len())
+/// `run`'s steps done, its steps failed and its steps planned so far.
+fn step_counts(run: &StoredEvidenceRun) -> (usize, usize, usize) {
+    let count = |status| run.steps.iter().filter(|s| s.status == status).count();
+    (
+        count(StepStatus::Done),
+        count(StepStatus::Failed),
+        run.steps.len(),
+    )
 }
 
 /// Whether version `v` is open to writes: neither frozen nor closed.
@@ -1172,8 +1180,8 @@ mod tests {
         assert!(JUDGED[..3].iter().any(|j| text.contains(j)));
     }
 
-    /// The paired run's progress is its steps done of those planned, and the
-    /// event carries those two numbers and nothing else; a step's label never
+    /// The paired run's progress is its steps done and failed of those
+    /// planned, and the event carries those numbers and nothing else; a step's label never
     /// reaches the tab, and condensing is dropped.
     #[test]
     fn progress_events_carry_counts_only() {
@@ -1182,29 +1190,34 @@ mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let aid = start_appraisal(&mut c, &p, me).unwrap();
         let counts = |c: &mut Connection| match progress(c, aid).unwrap() {
-            AppraisalEvent::Progress { done, total } => (done, total),
+            AppraisalEvent::Progress {
+                done,
+                failed,
+                total,
+            } => (done, failed, total),
         };
-        assert_eq!(counts(&mut c), (0, 0));
+        assert_eq!(counts(&mut c), (0, 0, 0));
         let run = create_run(&mut c, &p, cid, "m", Some(aid)).unwrap();
         // A new run plans its design step; the outcomes step follows it.
-        assert_eq!(counts(&mut c), (0, 1));
+        assert_eq!(counts(&mut c), (0, 0, 1));
         save_pending(&mut c, &p, cid, run, &[]);
-        assert_eq!(counts(&mut c), (2, 2));
+        assert_eq!(counts(&mut c), (2, 0, 2));
         confirm(&mut c, aid, &input(1)).unwrap();
         let first = pending_steps(&mut c, run).unwrap().remove(0);
         save_step(&mut c, &p, cid, &first);
-        let (done, total) = counts(&mut c);
-        assert_eq!(done, 3);
+        let (done, failed, total) = counts(&mut c);
+        assert_eq!((done, failed), (3, 0));
         assert!(total > done);
         let step = EvidenceEvent::Step {
             label: "Outcome 1 of 1: the overall judgement".into(),
             done: 0,
+            failed: 0,
             total: None,
         };
         let e = appraisal_event(&mut c, aid, &step).unwrap().unwrap();
         assert_eq!(
             serde_json::to_value(&e).unwrap(),
-            serde_json::json!({"kind": "progress", "done": done, "total": total})
+            serde_json::json!({"kind": "progress", "done": done, "failed": 0, "total": total})
         );
         assert_eq!(
             appraisal_event(&mut c, aid, &EvidenceEvent::Condensed).unwrap(),

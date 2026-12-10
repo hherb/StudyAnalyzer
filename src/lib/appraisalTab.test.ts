@@ -71,7 +71,7 @@ describe("opening", () => {
     const clocks: unknown[] = [];
     const { t, views } = tab();
     api.runAppraisal.mockImplementation(async (_id: number, _again: boolean, on: (e: AppraisalEvent) => void) => {
-      on({ kind: "progress", done: 4, total: 13 });
+      on({ kind: "progress", done: 4, failed: 0, total: 13 });
       clocks.push(t.clock.count, t.clock.startedAt === null);
       return done;
     });
@@ -80,7 +80,7 @@ describe("opening", () => {
     expect(api.runAppraisal).toHaveBeenCalledWith(1, false, expect.any(Function));
     expect(t.view).toEqual(done);
     expect(t.running).toBe(false);
-    expect(clocks).toEqual([{ done: 4, total: 13 }, false]);
+    expect(clocks).toEqual([{ done: 4, failed: 0, total: 13 }, false]);
     expect([t.clock.startedAt, t.clock.count]).toEqual([null, null]);
     expect(views.at(-1)).toEqual(done);
     // Opened once: a second open loads nothing.

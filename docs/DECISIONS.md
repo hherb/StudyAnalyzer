@@ -614,6 +614,10 @@ in flight and what is owed stays in `HANDOVER.md`.
 - **An axis click** opens the owning tab, on the run when one model's run
   is the radar's only shape; on the Evidence tab it switches to the machine
   side only for a run already recorded as shown.
+- **The Overview names the text's version** where it has nothing (#198):
+  *No transparency run on this version of the text*, *No assessment of
+  this version of the text yet*, as a run on an earlier version is listed
+  in its tab and not drawn.
 
 ## Overview: retraction status (plan `2026-12-08-overview-2-retraction.md`)
 
@@ -699,17 +703,23 @@ in flight and what is owed stays in `HANDOVER.md`.
   the running call and the latest count. Nothing about timing is stored.
   `RunStatus.svelte` draws it in the run's own tab and, for Evidence, the
   paired run and PRISMA, on the Overview, which loads again when one ends.
-- **The counts**: `EvidenceEvent::Step` carries `done` and `total`
-  (`evidence_store::step_progress`; `total` is `None` until RoB 2 is
-  planned, read *Step n* with an indeterminate bar); PRISMA's is its
+- **The counts**: `EvidenceEvent::Step` carries `done`, `failed` and
+  `total` (`evidence_store::step_progress`; `total` is `None` until RoB 2
+  is planned, read *Step n* with an indeterminate bar); PRISMA's is its
   `Part`'s `index - 1` of `of`; the paired run's is
   `AppraisalEvent::Progress`; PICO has none (one call). An event with no
   count keeps the last one.
-- **The estimate** is the time per step finished in this call times the
+- **A failed step is settled** (#192): the bar fills to done + failed, the
+  count reads *5 of 17 steps, 1 failed*, and the estimate counts it as a
+  step finished. PRISMA's and transparency's counts are positional, so a
+  failed part is among the parts before and is not named.
+- **The estimate** is the time per step settled in this call times the
   steps left, timed to when the count last moved, so it holds still while
-  a step runs: none before a step finishes in this call (a *Continue*
+  a step runs: none before a step settles in this call (a *Continue*
   starts afresh), *about n min* in whole minutes, or *under a minute*
-  (no *about*) below one. It jumps when a total grows.
+  (no *about*) below one. It jumps when a total grows. Once the running
+  step has taken longer than the whole estimate, it reads *taking longer
+  than expected* (#192).
 - **The blinded appraisal's bar** shows counts and times only, no note;
   on the Overview it is headed `MACHINE` (`appraisal.ts`).
 

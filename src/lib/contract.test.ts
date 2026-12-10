@@ -686,7 +686,7 @@ describe("the Rust↔TS contract", () => {
     );
     expect(states).toEqual(["confirming", "answering", "saved"]);
     expect(states.every((s) => (APPRAISAL_STATES as readonly string[]).includes(s))).toBe(true);
-    expect(fixture.appraisal_event_progress).toEqual({ kind: "progress", done: 6, total: 11 });
+    expect(fixture.appraisal_event_progress).toEqual({ kind: "progress", done: 6, failed: 1, total: 11 });
     for (const hidden of [fixture.appraisal_confirming, fixture.appraisal_answering]) {
       expect(hidden.machine.revealed).toBeNull();
       expect(hidden.machine.departures).toEqual([]);

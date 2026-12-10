@@ -525,19 +525,26 @@ pub fn pending_steps(db: &mut dyn Db, run_id: i64) -> Result<Vec<PendingStep>, S
         .collect())
 }
 
-/// How far run `run_id` has got: its steps done, and its steps planned once
-/// RoB 2 is planned (`None` before: only the design and outcomes steps exist
-/// then, and the outcomes decide the rest). A failed step counts in the
-/// total, not in done.
+/// How far run `run_id` has got: its steps done, its steps failed (#192: a
+/// failed step is settled, as a done one, but not counted in done), and its
+/// steps planned once RoB 2 is planned (`None` before: only the design and
+/// outcomes steps exist then, and the outcomes decide the rest).
 ///
 /// # Errors
 ///
 /// Any store failure as [`StoreError`].
-pub fn step_progress(db: &mut dyn Db, run_id: i64) -> Result<(usize, Option<usize>), StoreError> {
+pub fn step_progress(
+    db: &mut dyn Db,
+    run_id: i64,
+) -> Result<(usize, usize, Option<usize>), StoreError> {
     let all = steps(db, run_id)?;
-    let done = all.iter().filter(|s| s.status == StepStatus::Done).count();
+    let count = |status| all.iter().filter(|s| s.status == status).count();
     let planned = all.iter().any(|s| matches!(s.step, EvidenceStep::Rob2(_)));
-    Ok((done, planned.then_some(all.len())))
+    Ok((
+        count(StepStatus::Done),
+        count(StepStatus::Failed),
+        planned.then_some(all.len()),
+    ))
 }
 
 /// What a save needs of the run a pending step belongs to.
@@ -2044,20 +2051,20 @@ pub(crate) mod tests {
     }
 
     /// A run's progress counts its done steps, and knows its total only once
-    /// RoB 2 is planned; a failed step counts in the total, not in done.
+    /// RoB 2 is planned; a failed step is counted apart from the done ones.
     #[test]
     fn step_progress_counts_done_and_knows_the_plan_once_rob2_is_planned() {
         let mut c = open_memory_store().unwrap();
         let (p, cid) = paper_with_text(&mut c);
         let run_id = create_run(&mut c, &p, cid, "m", None).unwrap();
-        assert_eq!(step_progress(&mut c, run_id).unwrap(), (0, None));
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (0, 0, None));
         let first = pending_steps(&mut c, run_id).unwrap().remove(0);
         save_step(&mut c, &p, cid, &first);
-        assert_eq!(step_progress(&mut c, run_id).unwrap(), (1, None));
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (1, 0, None));
         let second = pending_steps(&mut c, run_id).unwrap().remove(0);
         save_step(&mut c, &p, cid, &second);
         let total = 2 + plan_rob2(2).len();
-        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, Some(total)));
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, 0, Some(total)));
         let d1 = pending_steps(&mut c, run_id).unwrap().remove(0);
         let failed = DomainResult::Failed {
             domain: Domain::D1,
@@ -2066,7 +2073,7 @@ pub(crate) mod tests {
             status: Some(500),
         };
         save_domain(&mut c, d1.id, &failed).unwrap();
-        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, Some(total)));
+        assert_eq!(step_progress(&mut c, run_id).unwrap(), (2, 1, Some(total)));
     }
 
     /// A trial whose paper names no primary outcome ends as such, complete.
