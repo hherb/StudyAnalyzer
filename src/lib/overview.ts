@@ -401,6 +401,20 @@ export async function fetchOverview(
   }
 }
 
+/**
+ * Numbers the calls of a task that may overlap: each call of the returned
+ * function begins one and gives back a check, true while no later call has
+ * begun. The Overview's loads use it so an older load that answers late never
+ * replaces a newer one's view (#189).
+ */
+export function latestOnly(): () => () => boolean {
+  let calls = 0;
+  return () => {
+    const mine = ++calls;
+    return () => mine === calls;
+  };
+}
+
 /** What an Overview axis, row or cell click acts through: the Interrogator's tabs (`openFromOverview`). */
 export interface OverviewTargets {
   /** Opens the PRISMA tab. */
@@ -470,7 +484,7 @@ function unansweredLine(u: Unanswered): string {
     case "no_copy":
       return `no usable Retraction Watch copy: ${u.why}`;
     case "no_identifier":
-      return "the paper has no PMID or DOI to look up in Retraction Watch";
+      return "the paper has no PMID or DOI that Retraction Watch can be searched by";
     case "unread_notice":
       return `${u.source} holds a notice of a kind this version cannot read`;
     case "no_doi":

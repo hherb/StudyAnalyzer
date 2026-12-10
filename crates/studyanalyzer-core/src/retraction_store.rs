@@ -7,6 +7,7 @@
 use bmlib::db::{execute, fetch_one, transaction, Db, Value};
 use bmlib::publications::normalize_doi;
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 use crate::config::{
     CROSSREF_CHECK_MAX_AGE_DAYS, RETRACTION_WATCH_FAILED_KEY, RETRACTION_WATCH_IN_USE_KEY,
@@ -16,6 +17,10 @@ use crate::store::{delete_setting, get_setting, set_setting, PaperId, StoreError
 
 /// Hours in a day, to compare SQLite's day counts with an hour limit.
 const HOURS_PER_DAY: f64 = 24.0;
+
+/// Seconds in an hour, to give what is left of a wait in hours as a
+/// [`Duration`].
+const SECONDS_PER_HOUR: f64 = 3600.0;
 
 /// Crossref's stored answer about a paper's DOI.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +54,16 @@ struct Failure {
     at: String,
     /// Why, in words.
     reason: String,
+}
+
+/// A failed download that still keeps the next one back ([`recent_failure`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecentFailure {
+    /// Why it failed, in words.
+    pub reason: String,
+    /// How long until the download may be tried again: what is left of
+    /// [`RETRACTION_WATCH_RETRY_HOURS`] since it failed.
+    pub retry_in: Duration,
 }
 
 /// Crossref's stored answer for `paper`, when one is stored for `doi`
@@ -220,13 +235,16 @@ pub fn set_export_in_use(db: &mut dyn Db, used: &InUse) -> Result<(), StoreError
     set_setting(db, RETRACTION_WATCH_IN_USE_KEY, &json)
 }
 
-/// Why the last download of the export failed, while that was less than
-/// [`RETRACTION_WATCH_RETRY_HOURS`] ago; `None` otherwise.
+/// Why the last download of the export failed and how long it still keeps
+/// the next one back, while that was less than
+/// [`RETRACTION_WATCH_RETRY_HOURS`] ago; `None` otherwise. A failure dated
+/// in the future (the clock was set back) is stored again as made now, so
+/// it holds the download one wait, not until the clock passes its date.
 ///
 /// # Errors
 ///
 /// A database failure, or a setting this code did not write.
-pub fn recent_failure(db: &mut dyn Db) -> Result<Option<String>, StoreError> {
+pub fn recent_failure(db: &mut dyn Db) -> Result<Option<RecentFailure>, StoreError> {
     let Some(json) = get_setting(db, RETRACTION_WATCH_FAILED_KEY)? else {
         return Ok(None);
     };
@@ -246,7 +264,18 @@ pub fn recent_failure(db: &mut dyn Db) -> Result<Option<String>, StoreError> {
             )))
         }
     };
-    Ok((age * HOURS_PER_DAY < RETRACTION_WATCH_RETRY_HOURS).then_some(failure.reason))
+    if age < 0.0 {
+        log::warn!(
+            "the last failed download is dated in the future ({}); it counts from now",
+            failure.at
+        );
+        set_failure(db, &failure.reason)?;
+    }
+    let left = RETRACTION_WATCH_RETRY_HOURS - (age * HOURS_PER_DAY).max(0.0);
+    Ok((left > 0.0).then(|| RecentFailure {
+        reason: failure.reason,
+        retry_in: Duration::from_secs_f64(left * SECONDS_PER_HOUR),
+    }))
 }
 
 /// Records a failed download of the export now, with `reason`.
@@ -383,7 +412,40 @@ mod tests {
         assert_eq!(export_in_use(&mut db).unwrap(), Some(used));
         assert_eq!(recent_failure(&mut db).unwrap(), None);
         set_failure(&mut db, "x").unwrap();
-        assert_eq!(recent_failure(&mut db).unwrap().as_deref(), Some("x"));
+        let recent = recent_failure(&mut db).unwrap().expect("it just failed");
+        let wait = Duration::from_secs_f64(RETRACTION_WATCH_RETRY_HOURS * SECONDS_PER_HOUR);
+        assert_eq!(recent.reason, "x");
+        assert!(recent.retry_in <= wait && recent.retry_in > wait - Duration::from_secs(60));
+        // Dated in the future (the clock was set back): the full wait, never
+        // more, and from now on, not until the clock passes that date.
+        let ahead = r#"{"at":"2999-01-01 00:00:00","reason":"x"}"#;
+        execute(
+            &mut db,
+            "UPDATE settings SET value = ? WHERE key = ?",
+            &[Value::from(ahead), Value::from(RETRACTION_WATCH_FAILED_KEY)],
+        )
+        .unwrap();
+        assert_eq!(recent_failure(&mut db).unwrap().unwrap().retry_in, wait);
+        let stored = get_setting(&mut db, RETRACTION_WATCH_FAILED_KEY).unwrap();
+        assert!(
+            !stored.unwrap().contains("2999"),
+            "it is stored as made now"
+        );
+        // Part of the wait gone: what is left of it; all of it gone: nothing.
+        let aged = |db: &mut Connection, hours: &str| {
+            execute(
+                db,
+                "UPDATE settings SET value = json_object('at', datetime('now', ?), 'reason', 'x')
+                 WHERE key = ?",
+                &[Value::from(hours), Value::from(RETRACTION_WATCH_FAILED_KEY)],
+            )
+            .unwrap();
+            recent_failure(db).unwrap().map(|f| f.retry_in)
+        };
+        let hour = Duration::from_secs(3600);
+        let left = aged(&mut db, "-23 hours").expect("an hour is left");
+        assert!(left <= hour && left > hour - Duration::from_secs(60));
+        assert_eq!(aged(&mut db, "-25 hours"), None);
         let old = r#"{"at":"2000-01-01 00:00:00","reason":"x"}"#;
         execute(
             &mut db,

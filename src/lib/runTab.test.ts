@@ -60,6 +60,58 @@ describe("opening the tab", () => {
     expect(t.working).toBe(false);
   });
 
+  test("a first load that fails releases a waiting caller, and the tab opens again", async () => {
+    let fail: (e: CommandError) => void = () => {};
+    const loadView = vi
+      .fn<() => Promise<View>>()
+      .mockImplementationOnce(() => new Promise<View>((_, reject) => (fail = reject)))
+      .mockResolvedValue({ current: null });
+    const { t, reported } = tab({ loadView });
+    const both = [t.open(async () => {}, () => false, false), t.open(async () => {}, () => false, false)];
+    await settle();
+    fail(failure("storage"));
+    await Promise.all(both);
+    expect(reported).toEqual(["t"]);
+    expect([t.view, t.working]).toEqual([null, false]);
+    await t.open(async () => {}, () => false, false);
+    expect(loadView).toHaveBeenCalledTimes(2);
+    expect(t.view).not.toBeNull();
+  });
+
+  test("a load whose report throws still lets the tab open again", async () => {
+    const loadView = vi
+      .fn<() => Promise<View>>()
+      .mockRejectedValueOnce(failure("storage"))
+      .mockResolvedValue({ current: null });
+    const report = vi.fn(() => {
+      throw new Error("the report failed");
+    });
+    const { t } = tab({ loadView, report });
+    await expect(t.open(async () => {}, () => false, false)).rejects.toThrow("the report failed");
+    await t.open(async () => {}, () => false, false);
+    expect(t.view).not.toBeNull();
+  });
+
+  test("an open while the first still loads waits for it, so a run opened after stays shown (#197)", async () => {
+    const newest = { id: 2, canonical_id: 2 };
+    let loaded: (v: View) => void = () => {};
+    const loadView = vi.fn(() => new Promise<View>((r) => (loaded = r)));
+    const { t } = tab({ loadView });
+    const first = t.open(async () => {}, () => false, false);
+    // The Overview's click: the tab's open, then the run clicked.
+    const clicked = t.open(async () => {}, () => false, false).then(() => t.openRun(1));
+    await settle();
+    expect(t.shown).toBeNull();
+    loaded({ current: newest });
+    await Promise.all([first, clicked]);
+    expect(loadView).toHaveBeenCalledTimes(1);
+    expect(t.view?.current).toBe(newest);
+    expect(t.shown?.id).toBe(1);
+    // Once it ended, an open with the view loaded does nothing again.
+    await t.open(async () => {}, () => true, false);
+    expect(loadView).toHaveBeenCalledTimes(1);
+  });
+
   test("a run on an older text shows with that text; the latest needs none", async () => {
     const older = { title: "older" } as PaperView;
     const { t } = tab({ paperAt: async () => older });

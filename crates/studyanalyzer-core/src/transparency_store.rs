@@ -366,7 +366,8 @@ pub fn reset_failed(db: &mut dyn Db, run_id: i64) -> Result<usize, StoreError> {
 /// Stored run `run_id` with its steps and text, or `None` if there is no
 /// such run. A row this code never writes (an unknown word, a done step
 /// without a reply or with one bmlib cannot read, a failed step without its
-/// error) is [`StoreError::Corrupt`], naming it.
+/// error) is [`StoreError::Corrupt`], naming it; so are steps that do not
+/// make a run (`check_shape`).
 pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredTransparencyRun>, StoreError> {
     let Some(r) = fetch_one(
         db,
@@ -393,6 +394,7 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredTransparencyRun>
         &[Value::from(run_id)],
     )?;
     let steps = rows.iter().map(step_from).collect::<Result<Vec<_>, _>>()?;
+    check_shape(run_id, &steps)?;
     Ok(Some(StoredTransparencyRun {
         id: run_id,
         canonical_id,
@@ -402,6 +404,50 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredTransparencyRun>
         created_at: r.get_str("created_at")?.to_string(),
         steps,
     }))
+}
+
+/// Refuses steps this code never stores for one run, as
+/// [`StoreError::Corrupt`] naming `run_id` (#195, #198): none at all (it
+/// would read as complete), a first step that is not the question, the
+/// question asked twice, a re-check beside a question not done, and a done
+/// step whose reply lacks a statement it asked (all five for the question,
+/// its own for a re-check; the view would else show the question's answer
+/// for a re-check, and none for the question).
+fn check_shape(run_id: i64, steps: &[StoredStep]) -> Result<(), StoreError> {
+    let bad = |why: String| StoreError::Corrupt(format!("transparency run {run_id}: {why}"));
+    let Some((question, rechecks)) = steps.split_first() else {
+        return Err(bad("it has no steps".into()));
+    };
+    if question.kind != StepKind::Assess {
+        return Err(bad(format!(
+            "its first step {} is not the question",
+            question.id
+        )));
+    }
+    if let Some(s) = rechecks.iter().find(|s| s.kind == StepKind::Assess) {
+        return Err(bad(format!("step {} asks the question again", s.id)));
+    }
+    if !rechecks.is_empty() && question.status != StepStatus::Done {
+        return Err(bad("it has re-checks, but its question is not done".into()));
+    }
+    for step in steps {
+        let Some(reply) = &step.reply else { continue };
+        // shortcut: today's statements, whatever the run's prompt_version; judge a run
+        // by its own version's list once a prompt version adds a statement.
+        let asked = match &step.statement {
+            Some(s) => std::slice::from_ref(s),
+            None => &Statement::ALL[..],
+        };
+        let answered = |s: &Statement| reply.statements.iter().any(|a| a.statement == *s);
+        if let Some(s) = asked.iter().find(|s| !answered(s)) {
+            return Err(bad(format!(
+                "step {} is done without an answer on {}",
+                step.id,
+                s.as_str()
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// One step row read back.
@@ -592,14 +638,19 @@ pub(crate) mod tests {
         }
     }
 
-    /// A reply judging all five statements `not_reported`, condensed.
-    fn condensed_nothing() -> TransparencyReply {
-        let mut r = reply(
+    /// A reply judging all five statements `judgement`, sent whole.
+    fn whole(judgement: Judgement) -> TransparencyReply {
+        reply(
             Statement::ALL
                 .iter()
-                .map(|s| judged(*s, Judgement::NotReported, vec![]))
+                .map(|s| judged(*s, judgement, vec![]))
                 .collect(),
-        );
+        )
+    }
+
+    /// A reply judging all five statements `not_reported`, condensed.
+    fn condensed_nothing() -> TransparencyReply {
+        let mut r = whole(Judgement::NotReported);
         r.condensed_from_chars = Some(9000);
         r
     }
@@ -652,11 +703,8 @@ pub(crate) mod tests {
         let mut c = open_memory_store().unwrap();
         let (p, cid, id) = new_run(&mut c);
         let step = only_pending(&mut c, id);
-        let mut r = reply(vec![judged(
-            Statement::Funding,
-            Judgement::Reported,
-            vec![cite(&mut c, &p, cid, "Para two.")],
-        )]);
+        let mut r = whole(Judgement::Reported);
+        r.statements[0].quoted.citations = vec![cite(&mut c, &p, cid, "Para two.")];
         r.funders = vec![Funder {
             name: "Pfizer".into(),
             industry: true,
@@ -750,12 +798,111 @@ pub(crate) mod tests {
                 message: "down".into()
             })
         );
-        save_step(&mut c, step.id, &reply(vec![])).unwrap();
+        save_step(&mut c, step.id, &whole(Judgement::Reported)).unwrap();
         let stored = run(&mut c, id).unwrap().unwrap();
         assert_eq!(
             (stored.steps[0].status, &stored.steps[0].error),
             (StepStatus::Done, &None)
         );
+    }
+
+    /// Why run `id` cannot be read.
+    fn corrupt(c: &mut Connection, id: i64) -> String {
+        match run(c, id) {
+            Err(StoreError::Corrupt(why)) => why,
+            other => panic!("expected a corrupt run, got {other:?}"),
+        }
+    }
+
+    /// Steps that do not make a run are Corrupt, never a run to show or to
+    /// score (#195, #198): a done step without an answer it asked, the
+    /// question asked twice, a re-check beside a question not done, a
+    /// re-check first, and no steps at all (which would read as complete).
+    #[test]
+    fn steps_that_make_no_run_are_corrupt() {
+        let mut c = open_memory_store().unwrap();
+        let (_, _, id) = new_run(&mut c);
+        let step = only_pending(&mut c, id);
+        let add = |c: &mut Connection, kind: &str, statement: Option<&str>| {
+            execute(
+                c,
+                "INSERT INTO transparency_steps (run_id, kind, statement, status)
+                 VALUES (?, ?, ?, 'pending')",
+                &[
+                    Value::from(id),
+                    Value::from(kind),
+                    statement.map_or(Value::Null, Value::from),
+                ],
+            )
+            .unwrap();
+        };
+        add(&mut c, "recheck", Some("funding"));
+        assert!(corrupt(&mut c, id).ends_with("it has re-checks, but its question is not done"));
+        let mut partial = whole(Judgement::Reported);
+        partial.statements.pop();
+        save_step(&mut c, step.id, &partial).unwrap();
+        let last = Statement::ALL[Statement::ALL.len() - 1].as_str();
+        assert!(corrupt(&mut c, id).ends_with(&format!("is done without an answer on {last}")));
+        execute(
+            &mut c,
+            "DELETE FROM transparency_steps WHERE id > ?",
+            &[Value::from(step.id)],
+        )
+        .unwrap();
+        execute(
+            &mut c,
+            "UPDATE transparency_steps SET reply_json = ?",
+            &[Value::from(
+                whole(Judgement::Reported).to_json().to_string(),
+            )],
+        )
+        .unwrap();
+        assert_eq!(
+            run(&mut c, id).unwrap().unwrap().status(),
+            RunStatus::Complete
+        );
+        add(&mut c, "assess", None);
+        assert!(corrupt(&mut c, id).ends_with("asks the question again"));
+        execute(
+            &mut c,
+            "DELETE FROM transparency_steps WHERE id = ?",
+            &[Value::from(step.id)],
+        )
+        .unwrap();
+        execute(
+            &mut c,
+            "UPDATE transparency_steps SET kind = 'recheck', statement = 'funding'",
+            &[],
+        )
+        .unwrap();
+        assert!(corrupt(&mut c, id).ends_with("is not the question"));
+        execute(&mut c, "DELETE FROM transparency_steps", &[]).unwrap();
+        assert_eq!(
+            corrupt(&mut c, id),
+            format!("transparency run {id}: it has no steps")
+        );
+    }
+
+    /// A done re-check must answer the statement it asked: one that judges
+    /// only another is Corrupt, or the view would show the question's
+    /// condensed answer in its place (#198). Its own statement is enough.
+    #[test]
+    fn a_recheck_without_its_own_statement_is_corrupt() {
+        let mut c = open_memory_store().unwrap();
+        let (_, _, id) = new_run(&mut c);
+        let step = only_pending(&mut c, id);
+        save_step(&mut c, step.id, &condensed_nothing()).unwrap();
+        let pending = pending_steps(&mut c, id).unwrap();
+        let (first, second) = (&pending[0], &pending[1]);
+        let own = judged(first.statement.unwrap(), Judgement::Reported, vec![]);
+        save_step(&mut c, first.id, &reply(vec![own.clone()])).unwrap();
+        assert!(run(&mut c, id).is_ok(), "its own statement is all it asked");
+        save_step(&mut c, second.id, &reply(vec![own])).unwrap();
+        let asked = second.statement.unwrap().as_str();
+        assert!(corrupt(&mut c, id).ends_with(&format!(
+            "step {} is done without an answer on {asked}",
+            second.id
+        )));
     }
 
     /// A reply bmlib cannot read is Corrupt, never an empty step.

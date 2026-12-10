@@ -98,6 +98,9 @@ pub struct Refreshed {
     /// Why the download failed or was refused, or the earlier failure that
     /// keeps it from being tried again yet; already logged and stored.
     pub error: Option<String>,
+    /// How long the earlier failure in `error` still keeps the download
+    /// back, when it was not tried for that.
+    pub retry_in: Option<Duration>,
     /// Lesser things the user is told: a copy skipped, a removal that
     /// failed, notice kinds bmlib does not know. Already logged.
     pub problems: Vec<String>,
@@ -301,11 +304,13 @@ pub fn refresh(
         out.no_email = true;
         return Ok(out);
     };
-    if let Some(why) = recent_failure(db)? {
+    if let Some(failure) = recent_failure(db)? {
         log::info!(
-            "the Retraction Watch export failed less than a day ago ({why}); not tried again yet"
+            "the Retraction Watch export failed less than a day ago ({}); not tried again yet",
+            failure.reason
         );
-        out.error = Some(why);
+        out.error = Some(failure.reason);
+        out.retry_in = Some(failure.retry_in);
         return Ok(out);
     }
     let counted = in_use.or_else(|| {
@@ -852,6 +857,10 @@ mod tests {
         let (r, seen) = run(&mut db, &p, &Never, Some("a@b.org"));
         assert_eq!(r.error.as_deref(), Some("x"));
         assert!(r.loaded.is_none() && seen.is_empty());
+        assert!(
+            r.retry_in.is_some_and(|left| left > Duration::ZERO),
+            "the wait left is the failure's own"
+        );
     }
 
     /// A download that cannot be saved is still used this launch, and the

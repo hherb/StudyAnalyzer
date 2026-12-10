@@ -78,6 +78,8 @@ export class RunTab<
   private showCount = 0;
   /** Counts resets, so a view read for the previous reviewer never lands after one. */
   private resetCount = 0;
+  /** The first open's load while it goes, so a second caller waits for it and never races it (#197). */
+  private opening: Promise<void> | null = null;
 
   /** The commands and host hooks this state works with. */
   private readonly opts: RunTabOptions<V, R, A, E>;
@@ -153,12 +155,16 @@ export class RunTab<
    * Opens the tab: the first time, loads the view while `prepare` reads what
    * the auto-run decision needs (the model setting), then runs once with
    * `autoArgs` if `wantsAuto` says so (it is told whether a run was attempted).
+   * A call while that first load still goes resolves when the load ends, so a
+   * run asked to show after it (`openRun`) is never replaced by the view's
+   * own (#197).
    */
   async open(prepare: () => Promise<void>, wantsAuto: (view: V, attempted: boolean) => boolean, autoArgs: A) {
+    if (this.opening !== null) return this.opening;
     if (this.view !== null || this.working) return;
     let auto = false;
     const resets = this.resetCount;
-    await this.load(this.opts.names.view, async () => {
+    this.opening = this.load(this.opts.names.view, async () => {
       const [loaded] = await Promise.all([this.opts.loadView(), prepare()]);
       if (resets !== this.resetCount) return;
       // Kept only once its run shows, so a failed load can be retried by opening the tab again.
@@ -166,7 +172,13 @@ export class RunTab<
       if (resets !== this.resetCount) return;
       this.view = loaded;
       auto = wantsAuto(loaded, this.attempted);
-    });
+    })
+      .then(() => {})
+      // Cleared however the load ended, or one that rejected would be every later open's answer.
+      .finally(() => {
+        this.opening = null;
+      });
+    await this.opening;
     if (auto) await this.run(autoArgs, true);
   }
 
