@@ -9,6 +9,9 @@ import type {
   EvidenceRunView,
   OverviewNote,
   OverviewRadar,
+  OverviewShape,
+  OverviewTarget,
+  OverviewTransparency,
   OverviewView,
   RadarOutcome,
   RadarTab,
@@ -19,6 +22,7 @@ import type {
 } from "./api";
 import { DOMAIN_LABELS, JUDGEMENT_LABELS, LEVEL_LABELS, designLine, labelOf } from "./evidence";
 import { NOT_ASSESSED_LABEL, SECTION_HEADINGS } from "./prisma";
+import { tiesLine } from "./transparency";
 
 /** A point in the radar's drawing, the centre at (0, 0) and y pointing down as in SVG. */
 export type Point = { x: number; y: number };
@@ -44,13 +48,30 @@ export const MODEL_PALETTE: readonly string[] = [
   "var(--model-7, #008a17)",
 ];
 
-/** The words of the trial axes that are not RoB 2 domains. */
+/**
+ * The words of the axes that are neither RoB 2 domains nor PRISMA sections:
+ * the trial's own and the two paper-level ones.
+ */
 const AXIS_LABELS: Record<string, string> = {
   overall: "Risk of bias",
   precision: "Precision",
   certainty: "Certainty",
   retraction: "Retraction",
+  transparency: "Transparency",
 };
+
+/** The transparency axis's key: paper-level, each shape's value its model's own run's (design 2026-12-09, §6). */
+export const TRANSPARENCY_KEY = "transparency";
+/** What a transparency run not complete reads in place of a value (design 2026-12-09, §6). */
+const TRANSPARENCY_NOT_COMPLETE = "Run not complete";
+/** The same when a step of it failed: the run's own tab names the step and the error. */
+const TRANSPARENCY_FAILED = "Run not complete: a step failed";
+/** What the cell of a model with no transparency run on the paper's latest text reads. */
+const TRANSPARENCY_NO_RUN = "No transparency run";
+/** What the cell of a model whose newest transparency run cannot be read reads; its note says why. */
+const TRANSPARENCY_UNREADABLE = "Run cannot be read";
+/** What a transparency value made with an earlier prompt says after its words. */
+const EARLIER_PROMPT = "made with an earlier prompt";
 
 /** The retraction axis's key: paper-level, with no tab behind it (design 2026-12-08, §5.5). */
 const RETRACTION_KEY = "retraction";
@@ -159,7 +180,7 @@ export function valueLabel(axis: AxisSpec, value: AxisValue): string {
   return labelOf(JUDGEMENT_LABELS, value.value);
 }
 
-/** An axis's name: a RoB 2 domain's short label, a trial axis's word, or a PRISMA section's heading. */
+/** An axis's name: a RoB 2 domain's short label, a trial or paper-level axis's word, or a PRISMA section's heading. */
 export function axisLabel(key: string): string {
   return DOMAIN_LABELS[key] ?? AXIS_LABELS[key] ?? SECTION_HEADINGS[key] ?? key;
 }
@@ -197,6 +218,8 @@ export function noteLine(note: OverviewNote): string {
       return `${note.model}'s ${tabName(note.tab)} run cannot be read: ${note.error}`;
     case "reference_unreadable":
       return `Your appraisal cannot be read, so it is not drawn: ${note.error}`;
+    case "transparency_unreadable":
+      return `${note.model}'s Transparency run cannot be read: ${note.error}`;
   }
 }
 
@@ -264,11 +287,101 @@ export function opensMachineSide(run: EvidenceRunView | null): boolean {
 
 /**
  * Whether the Overview has nothing to show, so it says *No assessment of this
- * paper yet*: no radar, no note, no hidden model and nothing withheld. A blind
- * reviewer whose runs are hidden or withheld is never told there is none.
+ * paper yet*: no radar, no note, no hidden model, no transparency run and
+ * nothing withheld. A blind reviewer whose runs are hidden or withheld is never
+ * told there is none.
  */
 export function nothingToShow(view: OverviewView): boolean {
-  return view.radars.length === 0 && view.notes.length === 0 && view.hidden.length === 0 && !view.withheld;
+  return (
+    view.radars.length === 0 &&
+    view.notes.length === 0 &&
+    view.hidden.length === 0 &&
+    view.transparency.length === 0 &&
+    !view.withheld
+  );
+}
+
+/** The share axis the transparency values are worded on. */
+const TRANSPARENCY_AXIS: AxisSpec = { key: TRANSPARENCY_KEY, scale: { kind: "share" } };
+
+/**
+ * A model's transparency run in words, joined by " · " (design 2026-12-09,
+ * §6): its disclosure completeness as a percentage, how many of its claims
+ * count as not reported only because their quote was not found in the paper
+ * (so a low percentage is not read as poor disclosure), the industry ties it
+ * found or that none were declared (the tab's own `tiesLine`), and that an
+ * earlier prompt made it. A run not complete has no value and says so, and
+ * that a step failed when one did; a stored judgement the scale does not know
+ * reads *Unreadable: ‹value›*.
+ */
+export function transparencyWords(t: OverviewTransparency): string {
+  const parts: string[] = [];
+  if (t.value.kind === "not_assessed" && t.run.status !== "complete") {
+    parts.push(t.run.failed_steps.length ? TRANSPARENCY_FAILED : TRANSPARENCY_NOT_COMPLETE);
+  } else {
+    parts.push(valueLabel(TRANSPARENCY_AXIS, t.value));
+    if (t.value.kind === "share") {
+      const unbacked = t.run.statements.filter((s) => s.unbacked).length;
+      if (unbacked) parts.push(`${unbacked} of its claims could not be checked against the paper`);
+      const ties = tiesLine(t.run);
+      if (ties) parts.push(ties);
+    }
+  }
+  if (t.run.earlier_rules) parts.push(EARLIER_PROMPT);
+  return parts.join(" · ");
+}
+
+/** The transparency run `shape` takes its value from: its model's entry, or null (the reference, or a model with none). */
+export function transparencyEntry(view: OverviewView, shape: OverviewShape): OverviewTransparency | null {
+  const source = shape.source;
+  if (source.kind !== "run") return null;
+  return view.transparency.find((t) => t.run.model === source.model) ?? null;
+}
+
+/**
+ * `shape`'s cell in the table's transparency row: its run in words
+ * (`transparencyWords`), or the gap's reason: the reference is not assessed
+ * (the reader appraises no transparency), a model's newest run cannot be read
+ * (its note says why), or the model has no transparency run on this text.
+ */
+export function transparencyCell(view: OverviewView, shape: OverviewShape): string {
+  const source = shape.source;
+  if (source.kind !== "run") return NOT_ASSESSED_LABEL;
+  const entry = transparencyEntry(view, shape);
+  if (entry) return transparencyWords(entry);
+  const unreadable = view.notes.some((n) => n.kind === "transparency_unreadable" && n.model === source.model);
+  return unreadable ? TRANSPARENCY_UNREADABLE : TRANSPARENCY_NO_RUN;
+}
+
+/**
+ * The transparency runs `radar` draws no shape for, each as a line
+ * (*Transparency, ‹model›: 80 % · …*): transparency never makes a shape, so a
+ * model hidden while the reviewer appraises, one with no run of the radar's
+ * tab, or one whose outcomes did not match this radar's is listed under it.
+ * With `radar` null (the paper has no radar), every run.
+ */
+export function undrawnTransparency(view: OverviewView, radar: OverviewRadar | null): string[] {
+  const drawn = new Set((radar?.shapes ?? []).flatMap((s) => (s.source.kind === "run" ? [s.source.model] : [])));
+  return view.transparency
+    .filter((t) => !drawn.has(t.run.model))
+    .map((t) => `${AXIS_LABELS[TRANSPARENCY_KEY]}, ${t.run.model}: ${transparencyWords(t)}`);
+}
+
+/**
+ * What a click on axis `key` of `radar` opens, or null for the paper-level
+ * retraction axis, which opens nothing. The transparency axis opens the
+ * Transparency tab, on the run when exactly one of the radar's models has one;
+ * every other axis the radar's own tab, on its only run (`runToOpen`).
+ */
+export function axisTarget(
+  view: OverviewView,
+  radar: OverviewRadar,
+  key: string,
+): { tab: OverviewTarget; runId: number | null } | null {
+  if (!opensTab(key)) return null;
+  if (key !== TRANSPARENCY_KEY) return { tab: radar.tab.kind, runId: runToOpen(radar) };
+  const runs = radar.shapes.flatMap((s) => transparencyEntry(view, s)?.run.id ?? []);
+  return { tab: "transparency", runId: runs.length === 1 ? runs[0] : null };
 }
 
 /**
@@ -288,12 +401,16 @@ export async function fetchOverview(
   }
 }
 
-/** What an Overview axis or row click acts through: the Interrogator's tabs (`openFromOverview`). */
+/** What an Overview axis, row or cell click acts through: the Interrogator's tabs (`openFromOverview`). */
 export interface OverviewTargets {
   /** Opens the PRISMA tab. */
   openPrisma: () => Promise<void>;
   /** Shows a PRISMA run from the tab's history. */
   openPrismaRun: (runId: number) => Promise<unknown>;
+  /** Opens the Transparency tab. */
+  openTransparency: () => Promise<void>;
+  /** Shows a transparency run from the tab's history. */
+  openTransparencyRun: (runId: number) => Promise<unknown>;
   /** Opens the Evidence tab, reading who is appraising first. */
   openEvidence: () => Promise<void>;
   /** Whether the reviewer prompt still shows, so no run may be opened. */
@@ -307,14 +424,14 @@ export interface OverviewTargets {
 }
 
 /**
- * An Overview axis or row was clicked: opens the radar's tab and, when it
- * names one, that run, as the tab's own history list does. An Evidence run
+ * An Overview axis, row or cell was clicked: opens the target tab and, when
+ * it names one, that run, as the tab's own history list does. An Evidence run
  * already recorded shown to the reviewer also turns the tab to the machine's
  * side (`opensMachineSide`); one never shown, one that failed to open, or
  * any while the reviewer prompt shows, leaves a blind reviewer the choice.
  */
 export async function openFromOverview(
-  target: RadarTab["kind"],
+  target: OverviewTarget,
   runId: number | null,
   t: OverviewTargets,
 ): Promise<void> {
@@ -323,12 +440,19 @@ export async function openFromOverview(
     if (runId !== null) await t.openPrismaRun(runId);
     return;
   }
+  if (target === "transparency") {
+    await t.openTransparency();
+    if (runId !== null) await t.openTransparencyRun(runId);
+    return;
+  }
+  // A target added to `OverviewTarget` fails to compile here until it has its own branch.
+  target satisfies "evidence";
   await t.openEvidence();
   if (runId === null || t.reviewerPending()) return;
   if ((await t.openEvidenceRun(runId)) && opensMachineSide(t.shownEvidenceRun())) t.toMachineSide();
 }
 
-/** Whether a click on axis `key` opens a tab: every axis but the paper-level retraction one (§5.5). */
+/** Whether a click on axis `key` opens a tab (`axisTarget` says which): every axis but the paper-level retraction one (§5.5). */
 export function opensTab(key: string): boolean {
   return key !== RETRACTION_KEY;
 }

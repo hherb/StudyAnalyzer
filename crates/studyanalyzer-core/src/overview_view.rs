@@ -4,6 +4,10 @@
 //! weight run whatever the setting, and before any verdict of the paper was
 //! shown a blind reviewer is sent only the models of the judged runs (§4.4).
 //! Every run drawn with a RoB 2 result is recorded as shown (§5).
+//!
+//! Each model's newest transparency run on the latest text gives its shapes
+//! their value on the transparency axis (design 2026-12-09, §6). It makes no
+//! shape, is never hidden, and showing it records nothing.
 
 use std::collections::HashSet;
 
@@ -16,15 +20,16 @@ use crate::evidence_store::{
     any_shown, judged_models, mark_shown, runs, show_paper, withholds, RunKind, RunStatus,
 };
 use crate::evidence_view::{read_run_view, EvidenceRunView, OutcomeView};
-use crate::overview::retraction_axis;
 use crate::overview::{
-    appraisal_values, outcome_key, prisma_axes, prisma_values, run_values, trial_axes, OutcomeKey,
-    OverviewRadar, OverviewShape, RadarOutcome, RadarTab, ShapeSource,
+    appraisal_values, outcome_key, prisma_axes, prisma_values, retraction_axis, run_values,
+    transparency_axis, transparency_value, trial_axes, AxisValue, OutcomeKey, OverviewRadar,
+    OverviewShape, RadarOutcome, RadarTab, ShapeSource,
 };
 use crate::prisma_view::prisma_run_view;
 use crate::retraction::RetractionView;
 use crate::reviewers::ReviewerId;
 use crate::store::{latest_canonical_id, PaperId, StoreError};
+use crate::transparency_view::{transparency_run_view, TransparencyRunView};
 
 /// Something said under the radars about a model's run that draws no shape,
 /// or not all of one.
@@ -81,6 +86,41 @@ pub enum OverviewNote {
         /// Why it cannot be read.
         error: String,
     },
+    /// The model's newest transparency run cannot be read (damaged data, or
+    /// a reply this bmlib cannot read); it stays stored, has no value on the
+    /// transparency axis, and its older runs are not read instead.
+    TransparencyUnreadable {
+        /// The `provider:model` that ran it.
+        model: String,
+        /// Why it cannot be read.
+        error: String,
+    },
+}
+
+/// One model's newest transparency run on the paper's latest text (design
+/// 2026-12-09, §6): what its shapes take on the transparency axis, and the
+/// run as the Transparency tab shows it, for the table's words (the
+/// industry ties) and the click that opens it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OverviewTransparency {
+    /// The run's disclosure completeness ([`transparency_value`]): a gap
+    /// while the run is not complete, or when it is complete with a
+    /// statement unanswered or none applicable; unreadable when it holds a
+    /// judgement the share does not know.
+    value: AxisValue,
+    /// The run.
+    run: TransparencyRunView,
+}
+
+impl OverviewTransparency {
+    /// `run` with its value on the transparency axis: the one way an entry
+    /// is made, so the value and the run cannot disagree.
+    pub fn of(run: TransparencyRunView) -> Self {
+        Self {
+            value: transparency_value(&run),
+            run,
+        }
+    }
 }
 
 /// Everything the Overview tab opens with.
@@ -104,6 +144,10 @@ pub struct OverviewView {
     /// The paper's retraction status, the last axis of every radar (design
     /// 2026-12-08, §5.5), shown even when there is no radar.
     pub retraction: RetractionView,
+    /// Each model's newest transparency run on the latest text, sorted by
+    /// model: the value its shapes take on the transparency axis, listed
+    /// even for a model with no shape and when there is no radar.
+    pub transparency: Vec<OverviewTransparency>,
 }
 
 /// The Overview of `paper` as reviewer `reviewer` sees it, read in one
@@ -116,16 +160,19 @@ pub struct OverviewView {
 /// alone (`hidden`), and those models draw no older run. When this open's
 /// marks are the paper's first, the list is read again and drawn whole. The
 /// reference is the reviewer's newest appraisal, when saved and not set
-/// aside, in its latest version. Every radar ends with the paper's
-/// retraction axis, on which every shape takes `retraction`'s value.
+/// aside, in its latest version. Every radar ends with the two paper-level
+/// axes: transparency, on which a run's shape takes the value of its model's
+/// newest transparency run on the latest text (a gap with none, and for the
+/// reference), then retraction, on which every shape takes `retraction`'s
+/// value.
 ///
 /// # Errors
 ///
 /// [`StoreError::NotFound`] when the paper has no canonical text; any other
 /// store failure as [`StoreError`]. A damaged run is a note
-/// ([`OverviewNote::Unreadable`]), and so is a damaged newest appraisal or
-/// stored ladder ([`OverviewNote::ReferenceUnreadable`]), drawn with no
-/// reference.
+/// ([`OverviewNote::Unreadable`], [`OverviewNote::TransparencyUnreadable`]),
+/// and so is a damaged newest appraisal or stored ladder
+/// ([`OverviewNote::ReferenceUnreadable`]), drawn with no reference.
 pub fn overview_view(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -135,12 +182,64 @@ pub fn overview_view(
 ) -> Result<OverviewView, StoreError> {
     let mut view = transaction_with(db, |tx| read_view(tx, paper, reviewer, reveal, retraction))?;
     for radar in &mut view.radars {
+        radar.axes.push(transparency_axis());
         radar.axes.push(retraction_axis());
         for shape in &mut radar.shapes {
+            let disclosed = transparency_of(&view.transparency, &shape.source);
+            shape.values.push(disclosed);
             shape.values.push(view.retraction.value.clone());
         }
     }
     Ok(view)
+}
+
+/// What the shape from `source` takes on the transparency axis: its model's
+/// entry's value. A model with no entry, and the reference (the reader
+/// appraises no transparency), have a gap.
+fn transparency_of(entries: &[OverviewTransparency], source: &ShapeSource) -> AxisValue {
+    let ShapeSource::Run { model, .. } = source else {
+        return AxisValue::NotAssessed;
+    };
+    entries
+        .iter()
+        .find(|t| &t.run.model == model)
+        .map_or(AxisValue::NotAssessed, |t| t.value.clone())
+}
+
+/// Each model's newest transparency run on canonical text `canonical_id`,
+/// read and valued, sorted by model. Never an older run of the model: a
+/// newest run not complete has a gap as its value, and one that cannot be
+/// read is logged and noted, with no entry.
+fn transparency_entries(
+    db: &mut dyn Db,
+    paper: &PaperId,
+    canonical_id: i64,
+    notes: &mut Vec<OverviewNote>,
+) -> Result<Vec<OverviewTransparency>, StoreError> {
+    let mut models = HashSet::new();
+    let mut entries = Vec::new();
+    for r in crate::transparency_store::runs(db, paper)? {
+        if r.canonical_id != canonical_id || !models.insert(r.model.clone()) {
+            continue;
+        }
+        match transparency_run_view(db, r.id) {
+            Ok(run) => entries.push(OverviewTransparency::of(run)),
+            Err(e) => {
+                let error = damage(e)?;
+                log::error!(
+                    "paper {}: transparency run {} cannot be read: {error}",
+                    paper.as_str(),
+                    r.id
+                );
+                notes.push(OverviewNote::TransparencyUnreadable {
+                    model: r.model,
+                    error,
+                });
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.run.model.cmp(&b.run.model));
+    Ok(entries)
 }
 
 /// [`overview_view`]'s reads and marks, on a transaction it opened.
@@ -206,6 +305,8 @@ fn read_view(
     };
     let mut radars = trial_radars(reference.as_ref(), &drawn, &mut notes);
     radars.extend(prisma_radar(db, paper, canonical_id, &mut notes)?);
+    // Never blinded: read whatever is hidden or withheld above.
+    let transparency = transparency_entries(db, paper, canonical_id, &mut notes)?;
     Ok(OverviewView {
         canonical_id,
         blind,
@@ -214,6 +315,7 @@ fn read_view(
         radars,
         notes,
         retraction,
+        transparency,
     })
 }
 
@@ -503,15 +605,16 @@ mod tests {
         create_run, pending_steps, save_design, save_outcomes, EvidenceStep,
     };
     use crate::evidence_view::tests::add_text;
-    use crate::overview::AxisValue;
     use crate::pico_store::tests::{count, paper_with_text};
     use crate::prisma_store::{create_run as prisma_create_run, pending_parts, save_part};
     use crate::prisma_store::{save_not_suitable, PrismaCheck};
     use crate::reviewers::tests::me;
     use crate::reviewers::{add_reviewer, set_blinding};
     use crate::store::open_memory_store;
+    use crate::transparency_store::tests::{judged as stated, reply as statements};
     use bmlib::db::{execute, Value};
     use bmlib::quality::prisma2020_models::{Judgement as Reporting, Suitability};
+    use bmlib::quality::transparency_models::Statement;
     use bmlib::quality::{
         Domain, ItemAssessment, Judgement, PartAssessment, PartPlan, StudyDesign,
     };
@@ -592,6 +695,167 @@ mod tests {
         }
     }
 
+    /// Funding and author contributions reported, conflicts partly, data
+    /// not, registration not applicable: a share of 2.5 / 4.
+    const DISCLOSED: [Reporting; 5] = [
+        Reporting::Reported,
+        Reporting::PartlyReported,
+        Reporting::NotReported,
+        Reporting::Reported,
+        Reporting::NotApplicable,
+    ];
+    /// [`DISCLOSED`]'s value on the transparency axis.
+    const DISCLOSED_SHARE: AxisValue = AxisValue::Share { share: 0.625 };
+
+    /// A transparency run of `model` on text `cid` of `p`: its question
+    /// answered `judgements` (so complete), or left pending with `None`.
+    fn disclosure(
+        c: &mut Connection,
+        p: &PaperId,
+        cid: i64,
+        model: &str,
+        judgements: Option<[Reporting; 5]>,
+    ) -> i64 {
+        let run = crate::transparency_store::create_run(c, p, cid, model).unwrap();
+        if let Some(judgements) = judgements {
+            let step = crate::transparency_store::pending_steps(c, run).unwrap()[0].id;
+            let answered = Statement::ALL
+                .iter()
+                .zip(judgements)
+                .map(|(s, j)| stated(*s, j, vec![]))
+                .collect();
+            crate::transparency_store::save_step(c, step, &statements(answered)).unwrap();
+        }
+        run
+    }
+
+    /// A complete transparency run of `model` on text `cid` of `p` whose
+    /// stored reply was then damaged, so it cannot be read.
+    fn damaged_disclosure(c: &mut Connection, p: &PaperId, cid: i64, model: &str) -> i64 {
+        let run = disclosure(c, p, cid, model, Some(DISCLOSED));
+        execute(
+            c,
+            "UPDATE transparency_steps SET reply_json = '{' WHERE run_id = ?",
+            &[Value::from(run)],
+        )
+        .unwrap();
+        run
+    }
+
+    /// `model`'s value on the transparency axis of `radar`.
+    fn disclosed(radar: &OverviewRadar, model: &str) -> AxisValue {
+        let axis = radar
+            .axes
+            .iter()
+            .position(|a| a.key == "transparency")
+            .unwrap();
+        let shape = radar
+            .shapes
+            .iter()
+            .find(|s| matches!(&s.source, ShapeSource::Run { model: m, .. } if m == model))
+            .unwrap();
+        shape.values[axis].clone()
+    }
+
+    /// The transparency axis stands beside retraction on a radar, and each
+    /// model's shape takes its own run's share; a model with no transparency
+    /// run, and the reference, have a gap (design 2026-12-09, §6). Showing
+    /// the transparency run records no mark beside the Evidence runs'.
+    #[test]
+    fn transparency_adds_a_value_to_drawn_shapes() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        set_blinding(&mut c, who, false).unwrap();
+        let (p, cid) = paper_with_text(&mut c);
+        let first = judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let second = judged(&mut c, &p, cid, "m2", &["Mortality"]);
+        let run = disclosure(&mut c, &p, cid, "m1", Some(DISCLOSED));
+        let v = overview(&mut c, &p, who, false);
+        // Only the two Evidence runs are recorded as shown: transparency marks nothing.
+        assert_eq!(marked(&mut c, who), [first, second]);
+        let radar = &v.radars[0];
+        let keys: Vec<_> = radar.axes.iter().map(|a| a.key.as_str()).collect();
+        assert_eq!(keys[keys.len() - 2..], ["transparency", "retraction"]);
+        assert_eq!(disclosed(radar, "m1"), DISCLOSED_SHARE);
+        assert_eq!(disclosed(radar, "m2"), AxisValue::NotAssessed);
+        assert_eq!(v.transparency.len(), 1);
+        assert_eq!(v.transparency[0].run.id, run);
+        assert_eq!(v.transparency[0].value, DISCLOSED_SHARE);
+        assert_eq!(
+            transparency_of(&v.transparency, &ShapeSource::Reference),
+            AxisValue::NotAssessed
+        );
+        assert!(v.notes.is_empty(), "{:?}", v.notes);
+    }
+
+    /// Only a model's newest run on the latest text is read: when it is not
+    /// complete the axis has a gap, whatever an older run or a run on an
+    /// older text found. A model whose only run is on the older text has no
+    /// entry.
+    #[test]
+    fn the_newest_transparency_run_alone_counts() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, old) = paper_with_text(&mut c);
+        disclosure(&mut c, &p, old, "m1", Some(DISCLOSED));
+        disclosure(&mut c, &p, old, "m2", Some(DISCLOSED));
+        let new = add_text(&mut c, &p, "# T\n\nPara one.\n\nPara two.\n\nPara three.\n");
+        disclosure(&mut c, &p, new, "m1", Some(DISCLOSED));
+        let newest = disclosure(&mut c, &p, new, "m1", None);
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.transparency.len(), 1, "{:?}", v.transparency);
+        assert_eq!(v.transparency[0].run.id, newest);
+        assert_eq!(v.transparency[0].value, AxisValue::NotAssessed);
+    }
+
+    /// Transparency never makes a shape: a model hidden from a blind
+    /// reviewer stays hidden, and a paper with a transparency run alone has
+    /// no radar. The run is listed either way (it is never blinded), sorted
+    /// by model.
+    #[test]
+    fn transparency_never_makes_a_shape() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        // Created m1 first: the store lists newest first, so only the sort gives m1, m2.
+        disclosure(&mut c, &p, cid, "m1", Some(DISCLOSED));
+        disclosure(&mut c, &p, cid, "m2", Some(DISCLOSED));
+        let models = |v: &OverviewView| -> Vec<String> {
+            v.transparency.iter().map(|t| t.run.model.clone()).collect()
+        };
+        let v = overview(&mut c, &p, who, false);
+        assert!(v.radars.is_empty(), "{:?}", v.radars);
+        assert_eq!(models(&v), ["m1", "m2"]);
+        judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.hidden, ["m1"]);
+        assert!(v.radars.iter().all(|r| r.shapes.is_empty()), "{v:?}");
+        assert_eq!(models(&v), ["m1", "m2"]);
+        assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
+    }
+
+    /// A newest transparency run that cannot be read is a note, with no
+    /// entry and no value: the model's older run does not stand in for it,
+    /// and another model's run still shows.
+    #[test]
+    fn an_unreadable_transparency_run_is_a_note() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        let (p, cid) = paper_with_text(&mut c);
+        disclosure(&mut c, &p, cid, "m1", Some(DISCLOSED));
+        disclosure(&mut c, &p, cid, "m2", Some(DISCLOSED));
+        damaged_disclosure(&mut c, &p, cid, "m2");
+        let v = overview(&mut c, &p, who, false);
+        assert_eq!(v.transparency.len(), 1);
+        assert_eq!(v.transparency[0].run.model, "m1");
+        assert!(
+            matches!(&v.notes[..], [OverviewNote::TransparencyUnreadable { model, error }]
+                if model == "m2" && !error.is_empty()),
+            "{:?}",
+            v.notes
+        );
+    }
+
     /// The `(run id, model)` of every run shape on the Evidence radars.
     fn run_shapes(v: &OverviewView) -> Vec<(i64, String)> {
         v.radars
@@ -670,16 +934,19 @@ mod tests {
 
     /// An open blind appraisal withholds every Evidence run, on a reveal and
     /// with blinding off: nothing drawn, hidden or marked, and it stays blind.
+    /// A transparency run is listed all the same: it is never blinded.
     #[test]
     fn an_open_appraisal_withholds_even_on_reveal() {
         let mut c = open_memory_store().unwrap();
         let who = me(&mut c);
         let (p, cid) = paper_with_text(&mut c);
         judged(&mut c, &p, cid, "m1", &["Mortality"]);
+        disclosure(&mut c, &p, cid, "m1", Some(DISCLOSED));
         start_appraisal(&mut c, &p, who).unwrap();
         set_blinding(&mut c, who, false).unwrap();
         let v = overview(&mut c, &p, who, true);
         assert!(v.withheld);
+        assert_eq!(v.transparency.len(), 1);
         assert!(run_shapes(&v).is_empty() && v.hidden.is_empty());
         assert!(v.radars.is_empty(), "{:?}", v.radars);
         assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
@@ -937,6 +1204,8 @@ mod tests {
 
     /// A revealed paired run never marked is drawn and marked, which shows
     /// the paper's verdict: the same open then draws the other model too.
+    /// The note of a transparency run that cannot be read outlives that
+    /// second drawing, which clears the first one's notes.
     #[test]
     fn marking_on_this_open_draws_the_rest_too() {
         let mut c = open_memory_store().unwrap();
@@ -947,8 +1216,14 @@ mod tests {
         answer_low(&mut c, aid, 2);
         save(&mut c, aid).unwrap();
         let other = judged(&mut c, &p, cid, "m2", &["Confirmed 0"]);
+        damaged_disclosure(&mut c, &p, cid, "m2");
         assert_eq!(count(&mut c, "evidence_shown_marks"), 0);
         let v = overview(&mut c, &p, who, false);
+        assert!(
+            matches!(&v.notes[..], [OverviewNote::TransparencyUnreadable { model, .. }] if model == "m2"),
+            "{:?}",
+            v.notes
+        );
         let mut drawn: Vec<i64> = run_shapes(&v).into_iter().map(|(id, _)| id).collect();
         drawn.sort();
         drawn.dedup();

@@ -5,6 +5,7 @@ import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
 import { EXPERTISE_LEVELS, exportNotice } from "./reviewers";
+import { opensTab, TRANSPARENCY_KEY } from "./overview";
 import {
   APPRAISAL_STATES,
   ERROR_KINDS,
@@ -109,6 +110,7 @@ import {
   type OverviewNote,
   type OverviewRadar,
   type OverviewShape,
+  type OverviewTransparency,
   type RadarOutcome,
   type OverviewView,
   type RetractionEvidence,
@@ -280,6 +282,8 @@ const keysMatch: [
   SameKeys<(typeof fixture.overview_view.radars)[number]["shapes"][number], OverviewShape>,
   SameKeys<NonNullable<(typeof fixture.overview_view.radars)[number]["outcome"]>, RadarOutcome>,
   SameKeys<typeof fixture.overview_view.retraction, RetractionView>,
+  SameKeys<(typeof fixture.overview_view.transparency)[number], OverviewTransparency>,
+  SameKeys<(typeof fixture.overview_view.transparency)[number]["run"], TransparencyRunView>,
   SameKeys<typeof fixture.retraction_watch_status, RetractionWatchStatus>,
   SameKeys<NonNullable<typeof fixture.overview_view.retraction.state.deciding>, RetractionEvidence>,
   SameKeys<typeof fixture.library_status, LibraryStatus>,
@@ -308,6 +312,7 @@ const keysMatch: [
   true, true, true, true, true,
   true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true,
+  true, true,
 ];
 // Also `check:web` only: a field whose type changed fails to compile. The tag
 // values the JSON widens to `string` are pinned at run time below.
@@ -635,6 +640,7 @@ describe("the Rust↔TS contract", () => {
         "nothing_assessed",
         "other_outcomes",
         "reference_unreadable",
+        "transparency_unreadable",
         "unreadable",
       ],
     );
@@ -644,6 +650,16 @@ describe("the Rust↔TS contract", () => {
     expect(kinds(view.radars.flatMap((r) => r.shapes.flatMap((s) => s.values)))).toEqual(
       ["category", "not_assessed", "share", "unreadable"],
     );
+  });
+
+  test("the paper-level axes are Rust's: transparency (a share), then retraction", () => {
+    // The fixture's radars leave these two out, and the frontend's wording and clicks hang on their keys.
+    const [transparency, retraction] = fixture.overview_paper_axes;
+    expect(transparency).toEqual({ key: TRANSPARENCY_KEY, scale: { kind: "share" } });
+    // The frontend's retraction key is private: it is the one axis that opens no tab.
+    expect(retraction.scale.kind).toBe("categories");
+    expect(opensTab(retraction.key)).toBe(false);
+    expect(fixture.overview_paper_axes).toHaveLength(2);
   });
 
   test("the retraction view carries every state and every unanswered lookup", () => {

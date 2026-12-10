@@ -36,10 +36,10 @@ use studyanalyzer_core::library_setting::{Changed, LibraryStatus, PaperProblem, 
 use studyanalyzer_core::llm_settings::{KeySource, LlmSettings, ProviderInfo};
 use studyanalyzer_core::open::OpenOutcome;
 use studyanalyzer_core::overview::{
-    category_position, prisma_axes, trial_axes, AxisValue, OverviewRadar, OverviewShape,
-    RadarOutcome, RadarTab, ShapeSource,
+    category_position, prisma_axes, retraction_axis, transparency_axis, trial_axes, AxisValue,
+    OverviewRadar, OverviewShape, RadarOutcome, RadarTab, ShapeSource,
 };
-use studyanalyzer_core::overview_view::{OverviewNote, OverviewView};
+use studyanalyzer_core::overview_view::{OverviewNote, OverviewTransparency, OverviewView};
 use studyanalyzer_core::pico::PicoEvent;
 use studyanalyzer_core::pico_store::{save_run, NewPicoRun, PicoCheck, PicoOutcome};
 use studyanalyzer_core::prisma::PrismaEvent;
@@ -1414,7 +1414,9 @@ fn contract() -> Value {
         "evidence_run_assessed": evidence_run_assessed,
         "evidence_run_not_covered": evidence_run_not_covered,
         "evidence_run_no_primary_outcome": evidence_run_no_primary_outcome,
-        "overview_view": overview_fixture(),
+        "overview_view": overview_fixture(transparency_run_rechecked.clone()),
+        // The fixture's radars leave these out, so the frontend's keys are pinned here.
+        "overview_paper_axes": [transparency_axis(), retraction_axis()],
         "retraction_states": retraction_states(),
         "reviewers_view": reviewers_fixture(),
         "expertise_levels": EXPERTISE_LEVELS,
@@ -1576,8 +1578,10 @@ fn contract() -> Value {
 /// An Overview holding every variant of every Overview enum, assembled by
 /// hand from the public types and the real axes: one coherent paper cannot
 /// show a trial and a review, a drawn reference beside `ReferenceUnreadable`,
-/// and a `NotSuitable` run at once.
-fn overview_fixture() -> OverviewView {
+/// and a `NotSuitable` run at once. `transparency_run` is the one model's
+/// transparency run listed; the radars' axes and values stay the hand-made
+/// ones, without the two paper-level axes the core adds.
+fn overview_fixture(transparency_run: TransparencyRunView) -> OverviewView {
     let outcome = RadarOutcome {
         name: "pain".into(),
         timepoint: Some("12 weeks".into()),
@@ -1661,8 +1665,13 @@ fn overview_fixture() -> OverviewView {
             OverviewNote::ReferenceUnreadable {
                 error: "bad row".into(),
             },
+            OverviewNote::TransparencyUnreadable {
+                model: model("m"),
+                error: "bad row".into(),
+            },
         ],
         retraction: retraction_fixture(),
+        transparency: vec![OverviewTransparency::of(transparency_run)],
     }
 }
 

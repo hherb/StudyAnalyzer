@@ -545,8 +545,9 @@ pub const PRECISION_REASONS: [&str; 3] = ["crosses_no_effect", "small_trial", "n
 /// loss is drawn at the worst position and keeps its own value.
 pub const PRECISION_WORST_LOSS: u8 = 2;
 
-/// The credit a `partly_reported` PRISMA item earns in a section's share
-/// (Overview design §4.2); `reported` earns 1 and `not_reported` 0.
+/// The credit a `partly_reported` judgement earns in an Overview share: a
+/// PRISMA section's (Overview design §4.2) and the transparency axis's
+/// (transparency design §6); `reported` earns 1 and `not_reported` 0.
 pub const PARTLY_REPORTED_CREDIT: f64 = 0.5;
 
 #[cfg(test)]
