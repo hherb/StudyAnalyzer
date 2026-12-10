@@ -292,8 +292,8 @@ export function opensMachineSide(run: EvidenceRunView | null): boolean {
 /**
  * Whether the Overview has nothing to show, so it says *No assessment of this
  * version of the text yet*: no radar, no note, no hidden model, no
- * transparency run and nothing withheld. A blind reviewer whose runs are hidden or withheld is never
- * told there is none.
+ * transparency run and nothing withheld. A blind reviewer whose runs are
+ * hidden or withheld is never told there is none.
  */
 export function nothingToShow(view: OverviewView): boolean {
   return (

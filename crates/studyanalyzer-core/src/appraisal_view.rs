@@ -398,7 +398,8 @@ pub fn appraisal_event(
 }
 
 /// The progress of appraisal `appraisal_id`'s latest paired run: its steps
-/// done of its steps planned so far (0 of 0 before one is made).
+/// done, its steps failed and its steps planned so far (0, 0 and 0 before
+/// one is made).
 ///
 /// # Errors
 ///
@@ -1181,8 +1182,8 @@ mod tests {
     }
 
     /// The paired run's progress is its steps done and failed of those
-    /// planned, and the event carries those numbers and nothing else; a step's label never
-    /// reaches the tab, and condensing is dropped.
+    /// planned, and the event carries those numbers and nothing else; a
+    /// step's label never reaches the tab, and condensing is dropped.
     #[test]
     fn progress_events_carry_counts_only() {
         let mut c = open_memory_store().unwrap();
@@ -1219,6 +1220,25 @@ mod tests {
             serde_json::to_value(&e).unwrap(),
             serde_json::json!({"kind": "progress", "done": done, "failed": 0, "total": total})
         );
+        // A failed step is counted apart; the view's done steps leave it out.
+        let next = pending_steps(&mut c, run).unwrap().remove(0);
+        let EvidenceStep::Rob2(Rob2Step::Domain { domain, .. }) = next.step else {
+            panic!("expected a domain step, got {:?}", next.step);
+        };
+        let failure = bmlib::quality::DomainResult::Failed {
+            domain,
+            reason: "the server is busy".into(),
+            retryable: true,
+            status: Some(500),
+        };
+        crate::evidence_store::save_domain(&mut c, next.id, &failure).unwrap();
+        assert_eq!(counts(&mut c), (3, 1, total));
+        let e = appraisal_event(&mut c, aid, &step).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&e).unwrap(),
+            serde_json::json!({"kind": "progress", "done": 3, "failed": 1, "total": total})
+        );
+        assert_eq!(view(&mut c, aid).machine.done_steps, 3);
         assert_eq!(
             appraisal_event(&mut c, aid, &EvidenceEvent::Condensed).unwrap(),
             None

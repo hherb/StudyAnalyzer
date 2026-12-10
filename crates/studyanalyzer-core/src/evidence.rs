@@ -2051,6 +2051,7 @@ mod tests {
             })
             .collect();
         let d3 = 2 + 2; // design, outcomes, then D1 and D2 of outcome 1
+        assert!(failed.len() > d3 + 1, "steps after D3 are announced");
         assert!(failed[..=d3].iter().all(|&f| f == 0));
         assert!(failed[d3 + 1..].iter().all(|&f| f == 1));
         assert_eq!(

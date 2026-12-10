@@ -1,7 +1,7 @@
 // A running run's status (design 2026-12-08, run progress): how many steps it
-// has done of those planned, when it started, and about how long is left. The
-// timing is the frontend's: each tab controller keeps a `RunClock`, and
-// `RunStatus.svelte` draws it with the words made here.
+// has done (and failed) of those planned, when it started, and about how long
+// is left. The timing is the frontend's: each tab controller keeps a
+// `RunClock`, and `RunStatus.svelte` draws it with the words made here.
 import type { AppraisalEvent, EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";

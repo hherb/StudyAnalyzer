@@ -64,7 +64,7 @@ describe("the words", () => {
     expect(fraction({ done: 18, total: 17 })).toEqual({ value: 17, max: 17 });
     expect(fraction({ done: 1, total: null })).toBeNull();
     expect(fraction(null)).toBeNull();
-    // A failed step is settled: the bar can still reach full (#192).
+    // A failed step is settled: it fills the bar as a done one does (#192).
     expect(fraction({ done: 16, failed: 1, total: 17 })).toEqual({ value: 17, max: 17 });
   });
 
@@ -160,8 +160,8 @@ describe("the run's clock", () => {
     // 2 min left, timed from START + 2 min.
     expect(clock.overrunning(START + min(4))).toBe(false);
     expect(clock.overrunning(START + min(4) + 1)).toBe(true);
-    // The next step resets it.
-    clock.see({ done: 3, total: 4 }, START + min(5));
+    // The next step resets it, a failed one too.
+    clock.see({ done: 2, failed: 1, total: 4 }, START + min(5));
     expect(clock.overrunning(START + min(5) + 1)).toBe(false);
     clock.end();
     expect(clock.overrunning(START + min(60))).toBe(false);
