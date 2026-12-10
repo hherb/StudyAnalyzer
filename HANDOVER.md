@@ -71,8 +71,9 @@ built*.
    second `open` resolving before the first's automatic run (nothing
    reaches it today); the rest of the low-rated tests; and a model-named
    ID in another case or spelling, which is **bmlib #872** (the
-   Transparency tab is its consumer; the maintainer's next pick, taken
-   up 2026-12-10). What comes after is the
+   Transparency tab is its consumer; fixed in bmlib PR #878, open: once
+   merged, re-pin and the tab lists an ID named twice once; its two
+   smaller points are bmlib #876). What comes after is the
    maintainer's pick from ROADMAP (*Later*, or the Evidence weight tab's
    step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
