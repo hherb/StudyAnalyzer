@@ -11,8 +11,9 @@ import { runningNote as transparencyNote } from "./transparency";
 /**
  * A run's steps done, of `total` planned; a null total is not known yet.
  * `failed` steps are settled, as the done ones, but not counted among them
- * (#192); left out where a count is positional (PRISMA, transparency), as a
- * failed part is then among the parts before.
+ * (#192); left out for PRISMA and transparency, where no failed part is ever
+ * counted: its failure ends the call, and a PRISMA part the store adds already
+ * failed (items left out twice) is not begun in that call (#202).
  */
 export type RunCount = { done: number; failed?: number; total: number | null };
 
@@ -27,19 +28,35 @@ export const TICK_MS = 1000;
 /** One minute in milliseconds. */
 const MINUTE_MS = 60_000;
 
+/** How many times the average step the running one may take before it reads *taking longer than expected* (#202). */
+const OVERRUN_STEPS = 5;
+
 /**
- * About how long run `count` has left, in milliseconds: the time per step
- * finished in this call (`elapsedMs`, from the call's start to when the count
- * last moved, over the steps settled since `baseSettled`, the settled steps
- * this call started from) times the steps left. A failed step counts as
- * finished: this call will not run it again. Null while that cannot be
- * known: no count, no total, or no step finished in this call yet.
+ * How long a run with no estimate may send no event before it reads *taking
+ * longer than expected* (#202): the 600 s bmlib waits for one answer, so one
+ * slow answer is not flagged early. A step that asks for several answers sends
+ * no event between them, so it can pass this while healthy.
  */
-export function remainingMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
+const SILENCE_MS = 10 * MINUTE_MS;
+
+/**
+ * The time per step finished in this call, in milliseconds: `elapsedMs`, from
+ * the call's start to when the count last moved, over the steps settled since
+ * `baseSettled`, the settled steps this call started from. A failed step
+ * counts as finished: this call will not run it again. Null while there is no
+ * estimate: no count, no total, or no step finished in this call yet.
+ */
+function perStepMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
   if (count === null || count.total === null || baseSettled === null) return null;
   const finished = settled(count) - baseSettled;
-  if (finished <= 0) return null;
-  return (elapsedMs / finished) * Math.max(0, count.total - settled(count));
+  return finished > 0 ? elapsedMs / finished : null;
+}
+
+/** About how long run `count` has left, in milliseconds: the time per step (`perStepMs`) times the steps left; null without one. */
+export function remainingMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
+  const perStep = perStepMs(count, baseSettled, elapsedMs);
+  if (perStep === null || count === null || count.total === null) return null;
+  return perStep * Math.max(0, count.total - settled(count));
 }
 
 /**
@@ -122,6 +139,8 @@ export class RunClock {
    * estimate is timed to it, not to now, so it holds still while a step runs.
    */
   private movedAt: number | null = null;
+  /** When the run was last heard of: its start, then each event, with a count or not; null while none runs. */
+  private heardAt: number | null = null;
 
   /** A run starts at `now`: the clock starts afresh. */
   begin(now: number): void {
@@ -129,10 +148,12 @@ export class RunClock {
     this.count = null;
     this.baseSettled = null;
     this.movedAt = null;
+    this.heardAt = now;
   }
 
   /** An event arrived at `now` with `count`; one with none (null) keeps the last count. */
   see(count: RunCount | null, now: number): void {
+    this.heardAt = now;
     if (count === null) return;
     if (this.baseSettled === null) this.baseSettled = settled(count);
     if (this.movedAt === null || this.count === null || settled(count) !== settled(this.count)) this.movedAt = now;
@@ -145,6 +166,7 @@ export class RunClock {
     this.count = null;
     this.baseSettled = null;
     this.movedAt = null;
+    this.heardAt = null;
   }
 
   /** About how long is left (`remainingMs`, timed to when the count last moved); null while it cannot be known or nothing runs. */
@@ -154,13 +176,16 @@ export class RunClock {
   }
 
   /**
-   * Whether the step running at `now` has run longer than the whole estimate
-   * left when it began (#192), as a step stuck in retries does; false while
-   * there is no estimate.
+   * Whether the run at `now` takes longer than expected, as one stuck in
+   * retries does (#192, #202): the running step has taken more than
+   * `OVERRUN_STEPS` times the average step or, while there is no estimate, no
+   * event has come for `SILENCE_MS`. False while nothing runs.
    */
   overrunning(now: number): boolean {
-    const remaining = this.remaining();
-    return remaining !== null && this.movedAt !== null && now - this.movedAt > remaining;
+    if (this.startedAt === null || this.heardAt === null) return false;
+    const perStep = this.movedAt === null ? null : perStepMs(this.count, this.baseSettled, this.movedAt - this.startedAt);
+    if (perStep === null || this.movedAt === null) return now - this.heardAt > SILENCE_MS;
+    return now - this.movedAt > OVERRUN_STEPS * perStep;
   }
 }
 

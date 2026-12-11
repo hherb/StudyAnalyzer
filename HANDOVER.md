@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-10 (this session: the maintainer's two wording
-calls, #192 and #198 point 3. Earlier sessions are in git history)._
+_Last updated: 2026-12-11 (this session: bmlib re-pinned to PR #878, and
+the maintainer's calls on #202. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,15 +19,13 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `03a4794d`, bmlib
-  PR #870's merge (2026-12-10): a registry ID is no longer cut out of a
-  longer number or path, and three more printed forms are read (bmlib
-  #860, #867, #869), so the Transparency tab's *found in the text* list
-  changes for earlier runs too (it is made when a run is read); a library
-  record's display text carries no control characters (bmlib PR #864).
-  The pin before (PR #863) brought `jats-2`: stored JATS texts re-derive
-  on their next open unless something points into them. What each pin
-  brought: `git log -p Cargo.toml` and this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `4de17100`, bmlib
+  PR #878's merge (2026-12-11): a registry ID the model names in two
+  spellings is one entry (bmlib #872; a run stored before keeps both, runs
+  are kept as made), and a JATS `<break/>` is white space unless a word
+  goes on across it (bmlib #868, #874), which brought `jats-3`: stored JATS
+  texts re-derive on their next open unless something points into them.
+  What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -46,39 +44,37 @@ built*.
   Transparency tab (PR #194, migration 22; bmlib #863's agent) and its
   Overview axis (PR #196; the Overview's three steps are built); the
   reviews' first follow-ups (PR #199: #197, #198 points 1–2, #189's code
-  items) and those that needed no call (PR #200: #189, #195, the pin
-  above). Their hand checks are owed (below).
-- **On this branch** (`fix/progress-and-overview-wording-192-198`, no
-  migration, no plan: the maintainer's two wording calls, made
-  2026-12-10, in DECISIONS). #192: a failed step is settled, so the bar
-  fills to done + failed, the count reads *5 of 17 steps, 1 failed*
-  (`EvidenceEvent::Step` and `AppraisalEvent::Progress` carry `failed`),
-  and the estimate counts it; a step running past the whole estimate
-  reads *taking longer than expected* (`RunClock.overrunning`). #198
-  point 3: the Overview reads *No transparency run on this version of the
-  text* and *No assessment of this version of the text yet*. Tests at
-  head: core 953 passed and 1 ignored, src-tauri 130, vitest 406.
+  items), those that needed no call (PR #200: #189, #195) and the wording
+  calls (PR #201: #192, #198). Their hand checks are owed (below).
+- **On this branch** (`chore/repin-bmlib-878`, no migration, no plan): the
+  pin above, and #202 as the maintainer called it on 2026-12-11 (in
+  DECISIONS, *Run progress*): *taking longer than expected* shows once the
+  running step has taken 5 times the average step, or, without an estimate,
+  after 10 minutes with no event. The blinded appraisal's run sends its
+  counts for condensing events too, so a long condensation is not read as
+  silence. #202's point 3 was wrong: no failed PRISMA or transparency part
+  is ever counted while its run goes. Tests at head: core 953 passed and 1
+  ignored, src-tauri 130, vitest 411.
 
 ## Next
 
 1. **The reviews' follow-ups left.** **#189** keeps one item: a 3xx from
    the export URL, unconfirmed (the retraction hand check's first download
    would show it). **#195** keeps what needs a call or has no use yet (the
-   issue's last comment lists each): a run stored by a newer build reads
-   *earlier rules* (wording); an unreadable earlier run opened from the
-   history shows the error banner, not the tab's held-apart note;
+   issue's comment on PR #200 lists each): an unreadable earlier run opened
+   from the history shows the error banner, not the tab's held-apart note;
    `check_shape` goes by today's statements (due when a prompt version adds
    one); a second `open` resolving before the first's automatic run
-   (nothing reaches it today); the rest of the low-rated tests; and a
-   model-named ID in another case or spelling, which is **bmlib #872** (the
-   Transparency tab is its consumer; fixed in bmlib PR #878, open: once
-   merged, re-pin and the tab lists an ID named twice once; its two smaller
-   points are bmlib #876). **#202** holds #192's follow-ups from PR #201's
-   review, each needing a call: the overrun rule shows a stall late early
-   in a run and not at all without an estimate, and PRISMA's and
-   transparency's bars show no failure while they run. What comes after is
-   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
-   tab's step 5).
+   (nothing reaches it today); and the rest of the low-rated tests. That a
+   newer build's run reads *earlier prompt* stays (the maintainer's call,
+   2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
+   count that cannot be read is only logged, and a failed count is left out
+   while the total is unknown (cannot happen today). **#204** (PR #203's
+   review) needs a call: the average step, so both the estimate and the
+   limit, misleads after a step that settles at once and when PRISMA's
+   suitability check took long. **bmlib #876** (the Transparency tab is its
+   consumer) needs a call in bmlib. What comes after is the maintainer's
+   pick from ROADMAP (*Later*, or the Evidence weight tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -104,12 +100,15 @@ built*.
 
 ## Owed by the maintainer
 
-- **Hand check of #192** (`pnpm tauri dev`): make one Evidence domain
+- **Hand check of #192 and #202** (`pnpm tauri dev`): make one Evidence domain
   fail mid-run (a model that answers it unreadably, or the network cut
   for that step only): [ ] the bar reads *n of m steps, 1 failed* and
   its fill counts the failed step; [ ] a step held in retries reads *taking
-  longer than expected* once it outruns the estimate, and the next step
-  brings back *about … left*.
+  longer than expected* once it has taken 5 times the average step, and the
+  next step brings back *about … left*; [ ] a run's first step held for
+  10 minutes reads it too (#202); [ ] a blinded appraisal whose first step
+  condenses a long paper for more than 10 minutes does not, while its
+  batches come in.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model

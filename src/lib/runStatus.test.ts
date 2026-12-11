@@ -1,4 +1,6 @@
+import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
+import RunStatus from "../components/RunStatus.svelte";
 import type { EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
@@ -151,20 +153,62 @@ describe("the run's clock", () => {
     expect(clock.remaining()).toBe(min(18));
   });
 
-  test("a step running past the whole estimate is overrunning; none before an estimate (#192)", () => {
+  test("a step past five times the average step is overrunning, however much is left (#202)", () => {
     const clock = new RunClock();
     clock.begin(START);
-    clock.see({ done: 0, total: 4 }, START);
-    expect(clock.overrunning(START + min(60))).toBe(false);
-    clock.see({ done: 2, total: 4 }, START + min(2));
-    // 2 min left, timed from START + 2 min.
-    expect(clock.overrunning(START + min(4))).toBe(false);
-    expect(clock.overrunning(START + min(4) + 1)).toBe(true);
+    clock.see({ done: 0, total: 17 }, START);
+    clock.see({ done: 2, total: 17 }, START + min(2));
+    // 1 min a step, so 5 min from START + 2 min; the whole estimate is 15 min.
+    expect(clock.overrunning(START + min(7))).toBe(false);
+    expect(clock.overrunning(START + min(7) + 1)).toBe(true);
+    // A condensation's events do not hold it back: the step is still the same.
+    clock.see(null, START + min(7));
+    expect(clock.overrunning(START + min(7) + 1)).toBe(true);
     // The next step resets it, a failed one too.
-    clock.see({ done: 2, failed: 1, total: 4 }, START + min(5));
-    expect(clock.overrunning(START + min(5) + 1)).toBe(false);
+    clock.see({ done: 2, failed: 1, total: 17 }, START + min(8));
+    expect(clock.overrunning(START + min(8) + 1)).toBe(false);
     clock.end();
     expect(clock.overrunning(START + min(60))).toBe(false);
+  });
+
+  test("without an estimate, ten minutes with no event of any kind is overrunning (#202)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    // No event yet, as a PICO run that condenses nothing.
+    expect(clock.overrunning(START + min(10))).toBe(false);
+    expect(clock.overrunning(START + min(10) + 1)).toBe(true);
+    // Any event is a sign of life, one with no count too.
+    clock.see(null, START + min(9));
+    expect(clock.overrunning(START + min(19))).toBe(false);
+    expect(clock.overrunning(START + min(19) + 1)).toBe(true);
+    // A step done while the total is unknown gives no estimate.
+    clock.see({ done: 0, total: null }, START + min(11));
+    clock.see({ done: 1, total: null }, START + min(12));
+    expect(clock.overrunning(START + min(22))).toBe(false);
+    expect(clock.overrunning(START + min(22) + 1)).toBe(true);
+    // The next run starts afresh.
+    clock.end();
+    clock.begin(START + min(60));
+    expect(clock.overrunning(START + min(70))).toBe(false);
+  });
+
+  test("a Continue whose first step hangs is flagged by silence, then timed by this call's steps only (#202)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 7, total: 17 }, START);
+    clock.see(null, START + min(9));
+    expect(clock.overrunning(START + min(19))).toBe(false);
+    expect(clock.overrunning(START + min(19) + 1)).toBe(true);
+    // One step of this call took 20 min, so 5 x 20 min from there, not 5 x 20 min over all 8.
+    clock.see({ done: 8, total: 17 }, START + min(20));
+    expect(clock.overrunning(START + min(120))).toBe(false);
+    expect(clock.overrunning(START + min(120) + 1)).toBe(true);
+  });
+
+  test("the bar says a silent run takes longer than expected, with no estimate (#202)", () => {
+    const clock = new RunClock();
+    clock.begin(Date.now() - min(11));
+    expect(render(RunStatus, { props: { clock } }).body).toContain("taking longer than expected");
   });
 });
 
