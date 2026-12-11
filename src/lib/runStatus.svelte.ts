@@ -32,6 +32,15 @@ const MINUTE_MS = 60_000;
 const OVERRUN_STEPS = 5;
 
 /**
+ * The least time the running step may take before it reads *taking longer
+ * than expected* by `OVERRUN_STEPS` (#204): a step that settles at once (an
+ * RoB 2 escalation not needed) would otherwise make the next step read as
+ * overrunning from its start. A normal step longer than this, after one that
+ * settled at once, still reads so until it settles.
+ */
+const MIN_OVERRUN_MS = 2 * MINUTE_MS;
+
+/**
  * How long a run with no estimate may send no event before it reads *taking
  * longer than expected* (#202): the 600 s bmlib waits for one answer, so one
  * slow answer is not flagged early. A step that asks for several answers sends
@@ -41,10 +50,10 @@ const SILENCE_MS = 10 * MINUTE_MS;
 
 /**
  * The time per step finished in this call, in milliseconds: `elapsedMs`, from
- * the call's start to when the count last moved, over the steps settled since
- * `baseSettled`, the settled steps this call started from. A failed step
- * counts as finished: this call will not run it again. Null while there is no
- * estimate: no count, no total, or no step finished in this call yet.
+ * the call's first count to when the count last moved, over the steps settled
+ * since `baseSettled`, the settled steps this call started from. A failed
+ * step counts as finished: this call will not run it again. Null while there
+ * is no estimate: no count, no total, or no step finished in this call yet.
  */
 function perStepMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
   if (count === null || count.total === null || baseSettled === null) return null;
@@ -124,8 +133,9 @@ export function appraisalCount(e: AppraisalEvent): RunCount {
 
 /**
  * One run's clock, kept by its tab controller so it survives a tab switch:
- * when this call started and the latest count. `begin` when the run starts,
- * `see` each event's count, `end` when it ends, whatever the end.
+ * when this call started, when its first count came, and the latest count.
+ * `begin` when the run starts, `see` each event's count, `end` when it ends,
+ * whatever the end.
  */
 export class RunClock {
   /** When the running call started (ms since the epoch); null while none runs. */
@@ -134,6 +144,12 @@ export class RunClock {
   count = $state<RunCount | null>(null);
   /** The steps settled at this call's first count, so only steps finished in it are timed; null before one. */
   private baseSettled: number | null = null;
+  /**
+   * When this call's first count came; null before one. Steps are timed from
+   * it, not from the start, so work before the first step (PRISMA's
+   * suitability check, which may condense the paper) is not step time (#204).
+   */
+  private countedAt: number | null = null;
   /**
    * When the count's settled steps last moved; null before a count. The
    * estimate is timed to it, not to now, so it holds still while a step runs.
@@ -147,6 +163,7 @@ export class RunClock {
     this.startedAt = now;
     this.count = null;
     this.baseSettled = null;
+    this.countedAt = null;
     this.movedAt = null;
     this.heardAt = now;
   }
@@ -155,7 +172,10 @@ export class RunClock {
   see(count: RunCount | null, now: number): void {
     this.heardAt = now;
     if (count === null) return;
-    if (this.baseSettled === null) this.baseSettled = settled(count);
+    if (this.baseSettled === null) {
+      this.baseSettled = settled(count);
+      this.countedAt = now;
+    }
     if (this.movedAt === null || this.count === null || settled(count) !== settled(this.count)) this.movedAt = now;
     this.count = count;
   }
@@ -165,27 +185,35 @@ export class RunClock {
     this.startedAt = null;
     this.count = null;
     this.baseSettled = null;
+    this.countedAt = null;
     this.movedAt = null;
     this.heardAt = null;
   }
 
-  /** About how long is left (`remainingMs`, timed to when the count last moved); null while it cannot be known or nothing runs. */
+  /** The time per step finished in this call (`perStepMs`, from the first count to when the count last moved); null without one. */
+  private perStep(): number | null {
+    if (this.countedAt === null || this.movedAt === null) return null;
+    return perStepMs(this.count, this.baseSettled, this.movedAt - this.countedAt);
+  }
+
+  /** About how long is left (`remainingMs`, timed from the first count to when the count last moved); null while it cannot be known or nothing runs. */
   remaining(): number | null {
-    if (this.startedAt === null || this.movedAt === null) return null;
-    return remainingMs(this.count, this.baseSettled, this.movedAt - this.startedAt);
+    if (this.startedAt === null || this.countedAt === null || this.movedAt === null) return null;
+    return remainingMs(this.count, this.baseSettled, this.movedAt - this.countedAt);
   }
 
   /**
    * Whether the run at `now` takes longer than expected, as one stuck in
-   * retries does (#192, #202): the running step has taken more than
-   * `OVERRUN_STEPS` times the average step or, while there is no estimate, no
-   * event has come for `SILENCE_MS`. False while nothing runs.
+   * retries does (#192, #202): the running step has taken more than the
+   * larger of `OVERRUN_STEPS` times the average step and `MIN_OVERRUN_MS`
+   * (#204) or, while there is no estimate, no event has come for
+   * `SILENCE_MS`. False while nothing runs.
    */
   overrunning(now: number): boolean {
     if (this.startedAt === null || this.heardAt === null) return false;
-    const perStep = this.movedAt === null ? null : perStepMs(this.count, this.baseSettled, this.movedAt - this.startedAt);
+    const perStep = this.perStep();
     if (perStep === null || this.movedAt === null) return now - this.heardAt > SILENCE_MS;
-    return now - this.movedAt > OVERRUN_STEPS * perStep;
+    return now - this.movedAt > Math.max(OVERRUN_STEPS * perStep, MIN_OVERRUN_MS);
   }
 }
 
