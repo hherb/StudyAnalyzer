@@ -219,6 +219,7 @@ describe("the run's clock", () => {
     const clock = new RunClock();
     clock.begin(START);
     // PRISMA's suitability check takes 10 min before part 1 begins; part 1 takes 2 min.
+    clock.see(null, START + min(4)); // a condensation during the suitability check: an event with no count
     clock.see({ done: 0, total: 5 }, START + min(10));
     clock.see({ done: 1, total: 5 }, START + min(12));
     expect(clock.remaining()).toBe(min(8));

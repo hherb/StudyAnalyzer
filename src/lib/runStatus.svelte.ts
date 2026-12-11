@@ -34,8 +34,9 @@ const OVERRUN_STEPS = 5;
 /**
  * The least time the running step may take before it reads *taking longer
  * than expected* by `OVERRUN_STEPS` (#204): a step that settles at once (an
- * RoB 2 escalation not needed) would otherwise make the next, normal step of
- * 1 to 3 minutes read as overrunning from its start.
+ * RoB 2 escalation not needed) would otherwise make the next step read as
+ * overrunning from its start. A normal step longer than this, after one that
+ * settled at once, still reads so until it settles.
  */
 const MIN_OVERRUN_MS = 2 * MINUTE_MS;
 
@@ -49,10 +50,10 @@ const SILENCE_MS = 10 * MINUTE_MS;
 
 /**
  * The time per step finished in this call, in milliseconds: `elapsedMs`, from
- * the call's first count to when the count last moved, over the steps settled since
- * `baseSettled`, the settled steps this call started from. A failed step
- * counts as finished: this call will not run it again. Null while there is no
- * estimate: no count, no total, or no step finished in this call yet.
+ * the call's first count to when the count last moved, over the steps settled
+ * since `baseSettled`, the settled steps this call started from. A failed
+ * step counts as finished: this call will not run it again. Null while there
+ * is no estimate: no count, no total, or no step finished in this call yet.
  */
 function perStepMs(count: RunCount | null, baseSettled: number | null, elapsedMs: number): number | null {
   if (count === null || count.total === null || baseSettled === null) return null;
@@ -132,8 +133,9 @@ export function appraisalCount(e: AppraisalEvent): RunCount {
 
 /**
  * One run's clock, kept by its tab controller so it survives a tab switch:
- * when this call started and the latest count. `begin` when the run starts,
- * `see` each event's count, `end` when it ends, whatever the end.
+ * when this call started, when its first count came, and the latest count.
+ * `begin` when the run starts, `see` each event's count, `end` when it ends,
+ * whatever the end.
  */
 export class RunClock {
   /** When the running call started (ms since the epoch); null while none runs. */
@@ -202,10 +204,10 @@ export class RunClock {
 
   /**
    * Whether the run at `now` takes longer than expected, as one stuck in
-   * retries does (#192, #202): the running step has taken more than
-   * `OVERRUN_STEPS` times the average step, and never less than
-   * `MIN_OVERRUN_MS` (#204), or, while there is no estimate, no event has come
-   * for `SILENCE_MS`. False while nothing runs.
+   * retries does (#192, #202): the running step has taken more than the
+   * larger of `OVERRUN_STEPS` times the average step and `MIN_OVERRUN_MS`
+   * (#204) or, while there is no estimate, no event has come for
+   * `SILENCE_MS`. False while nothing runs.
    */
   overrunning(now: number): boolean {
     if (this.startedAt === null || this.heardAt === null) return false;

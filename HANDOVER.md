@@ -52,8 +52,9 @@ built*.
   (in DECISIONS, *Run progress*): `RunClock` times steps from the call's
   first count, not its start, so PRISMA's suitability check is not step
   time; and *taking longer than expected* never shows before 2 minutes
-  (`MIN_OVERRUN_MS`), so a step that settles at once does not flag the
-  next. Tests at head: core 953 passed and 1 ignored, src-tauri 130, vitest 413.
+  (`MIN_OVERRUN_MS`), so a step that settles at once does not flag the next
+  from its start (a next step longer than 2 minutes still reads so). Tests
+  at head: core 953 passed and 1 ignored, src-tauri 130, vitest 413.
 
 ## Next
 
@@ -68,9 +69,12 @@ built*.
    newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
    count that cannot be read is only logged, and a failed count is left out
-   while the total is unknown (cannot happen today). **bmlib #876** (the Transparency tab is its
-   consumer) needs a call in bmlib. What comes after is the maintainer's
-   pick from ROADMAP (*Later*, or the Evidence weight tab's step 5).
+   while the total is unknown (cannot happen today). **#206** (from PR
+   #205's review) needs two calls: the estimate after a step that settles
+   at once, and whether the 2-minute floor should be 3. **bmlib #876** (the
+   Transparency tab is its consumer) needs a call in bmlib. What comes after
+   is the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
+   tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -96,8 +100,8 @@ built*.
 
 ## Owed by the maintainer
 
-- **Hand check of #192 and #202** (`pnpm tauri dev`): make one Evidence domain
-  fail mid-run (a model that answers it unreadably, or the network cut
+- **Hand check of #192, #202 and #204** (`pnpm tauri dev`): make one
+  Evidence domain fail mid-run (a model that answers it unreadably, or the network cut
   for that step only): [ ] the bar reads *n of m steps, 1 failed* and
   its fill counts the failed step; [ ] a step held in retries reads *taking
   longer than expected* once it has taken 5 times the average step, and the
@@ -105,9 +109,11 @@ built*.
   10 minutes reads it too (#202); [ ] a blinded appraisal whose first step
   condenses a long paper for more than 10 minutes does not, while its
   batches come in; [ ] (#204) a PRISMA run on a long review whose
-  suitability check condenses for minutes estimates part 2 from part 1's
-  time alone; a *Continue* of an Evidence run stopped during an outcome's
-  D5 does not read *taking longer than expected* before 2 minutes.
+  suitability check condenses for minutes estimates the parts left from
+  part 1's time alone, not the check's, and a stuck part 2 is flagged after
+  5 times part 1; a *Continue* of an Evidence run stopped during an
+  outcome's D5 does not read *taking longer than expected* before 2
+  minutes.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model
