@@ -711,15 +711,22 @@ in flight and what is owed stays in `HANDOVER.md`.
   count keeps the last one.
 - **A failed step is settled** (#192): the bar fills to done + failed, the
   count reads *5 of 17 steps, 1 failed*, and the estimate counts it as a
-  step finished. PRISMA's and transparency's counts are positional, so a
-  failed part is among the parts before and is not named.
+  step finished. PRISMA's and transparency's counts carry no `failed`: a
+  failed part or step ends the call and *Continue* asks it again, and a
+  PRISMA part stored already failed (items left out twice) is never begun,
+  so none is ever counted (#202).
 - **The estimate** is the time per step settled in this call times the
   steps left, timed to when the count last moved, so it holds still while
   a step runs: none before a step settles in this call (a *Continue*
   starts afresh), *about n min* in whole minutes, or *under a minute*
-  (no *about*) below one. It jumps when a total grows. Once the running
-  step has taken longer than the whole estimate, it reads *taking longer
-  than expected* (#192).
+  (no *about*) below one. It jumps when a total grows.
+- ***Taking longer than expected*** (#192; the rule is the maintainer's of
+  2026-12-11, #202) shows in its place once the running step has taken more
+  than 5 times the average step of this call (`OVERRUN_STEPS`), however
+  many steps are left; near the end *about … left* therefore stands until
+  then. Without an estimate (the first step of a call, Evidence's before
+  RoB 2 is planned, every PICO run) it shows once no event of any kind has
+  come for 10 minutes (`SILENCE_MS`, the 600 s bmlib waits for one answer).
 - **The blinded appraisal's bar** shows counts and times only, no note;
   on the Overview it is headed `MACHINE` (`appraisal.ts`).
 
