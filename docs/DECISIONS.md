@@ -336,7 +336,7 @@ in flight and what is owed stays in `HANDOVER.md`.
   Request failure's label into `HIDDEN_STEP_LABEL`), stored RoB 2 step
   failures of a paired run (`PAIRED_STEP_FAILED`), and failed-step labels
   before the reveal. The machine's progress reaches the tab only as
-  `Progress { done, total }`.
+  `Progress { done, failed, total }`.
 - **Known limits, accepted** (the plan shows progress): the counter at a
   failed run's stop, and its pace (a not-needed escalation step finishes
   at once), can hint whether the machine asked the escalation question for
@@ -707,14 +707,15 @@ in flight and what is owed stays in `HANDOVER.md`.
   `total` (`evidence_store::step_progress`; `total` is `None` until RoB 2
   is planned, read *Step n* with an indeterminate bar); PRISMA's is its
   `Part`'s `index - 1` of `of`; the paired run's is
-  `AppraisalEvent::Progress`; PICO has none (one call). An event with no
-  count keeps the last one.
+  `AppraisalEvent::Progress`, sent for every event of the run, condensing
+  too, so its silence is measured as the others' is (#202); PICO has none
+  (one call). An event with no count keeps the last one.
 - **A failed step is settled** (#192): the bar fills to done + failed, the
   count reads *5 of 17 steps, 1 failed*, and the estimate counts it as a
   step finished. PRISMA's and transparency's counts carry no `failed`: a
   failed part or step ends the call and *Continue* asks it again, and a
-  PRISMA part stored already failed (items left out twice) is never begun,
-  so none is ever counted (#202).
+  PRISMA part stored already failed (items left out twice) is not begun in
+  that call, so none is ever counted (#202).
 - **The estimate** is the time per step settled in this call times the
   steps left, timed to when the count last moved, so it holds still while
   a step runs: none before a step settles in this call (a *Continue*
@@ -784,8 +785,8 @@ in flight and what is owed stays in `HANDOVER.md`.
   list (`reference_spans`, sections headed by `REFERENCE_HEADINGS`); empty
   until `registration` is answered. They are found when the run is read,
   not stored, so they follow the pinned bmlib's rules (since the pin of
-  2026-12-10: no ID cut out of a longer number, bmlib #860, #867, #869),
-  for earlier runs too.
+  bmlib PR #870: no ID cut out of a longer number, bmlib #860, #867,
+  #869), for earlier runs too.
 - **The tab is the fourth `RunTab`** and reuses the Evidence tab's
   `QuotesView`, `EvidenceQuotes` and `{key, index}` citations (`citeKeys`),
   and PRISMA's judgement words, chips and `FailedPartView`. Each

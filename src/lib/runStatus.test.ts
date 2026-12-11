@@ -1,4 +1,6 @@
+import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
+import RunStatus from "../components/RunStatus.svelte";
 import type { EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
 import { MACHINE } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
@@ -188,6 +190,25 @@ describe("the run's clock", () => {
     clock.end();
     clock.begin(START + min(60));
     expect(clock.overrunning(START + min(70))).toBe(false);
+  });
+
+  test("a Continue whose first step hangs is flagged by silence, then timed by this call's steps only (#202)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 7, total: 17 }, START);
+    clock.see(null, START + min(9));
+    expect(clock.overrunning(START + min(19))).toBe(false);
+    expect(clock.overrunning(START + min(19) + 1)).toBe(true);
+    // One step of this call took 20 min, so 5 x 20 min from there, not 5 x 20 min over all 8.
+    clock.see({ done: 8, total: 17 }, START + min(20));
+    expect(clock.overrunning(START + min(120))).toBe(false);
+    expect(clock.overrunning(START + min(120) + 1)).toBe(true);
+  });
+
+  test("the bar says a silent run takes longer than expected, with no estimate (#202)", () => {
+    const clock = new RunClock();
+    clock.begin(Date.now() - min(11));
+    expect(render(RunStatus, { props: { clock } }).body).toContain("taking longer than expected");
   });
 });
 

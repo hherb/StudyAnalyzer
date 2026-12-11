@@ -401,10 +401,11 @@ fn paired_model(
     }
 }
 
-/// Where a paired run's events go: each step's beginning as its counts
-/// ([`appraisal_view::appraisal_event`], read on `db`, a connection of its
-/// own), nothing else. A count that cannot be read, or a send that cannot
-/// reach the window, is logged.
+/// Where a paired run's events go: each one, whatever it says, as the run's
+/// counts ([`appraisal_view::progress`], read on `db`, a connection of its
+/// own), so no label reaches the tab, yet condensing shows that the run goes
+/// on (#202). A count that cannot be read, or a send that cannot reach the
+/// window, is logged.
 fn progress_sink(
     db: rusqlite::Connection,
     appraisal_id: i64,
@@ -412,17 +413,16 @@ fn progress_sink(
 ) -> Arc<dyn Fn(EvidenceEvent) + Send + Sync> {
     let channel = on_event.clone();
     let db = Mutex::new(db);
-    Arc::new(move |event| {
-        match appraisal_view::appraisal_event(&mut *lock(&db), appraisal_id, &event) {
-            Ok(Some(e)) => {
+    Arc::new(
+        move |_| match appraisal_view::progress(&mut *lock(&db), appraisal_id) {
+            Ok(e) => {
                 if let Err(e) = channel.send(e) {
                     log::warn!("an appraisal event could not reach the window: {e}");
                 }
             }
-            Ok(None) => {}
             Err(e) => log::warn!("appraisal {appraisal_id}: its progress could not be read: {e}"),
-        }
-    })
+        },
+    )
 }
 
 /// Runs appraisal `appraisal_id`'s paired run (`evidence::run_paired`) on
@@ -977,8 +977,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The paired run's events reach the tab as counts only: a step's label
-    /// never, condensing not at all.
+    /// The paired run's events reach the tab as counts only, never a step's
+    /// label. Condensing sends them again, so the tab knows the run goes on.
     #[test]
     fn progress_events_carry_counts_only() {
         let (s, dir) = temp_state();
@@ -1010,10 +1010,8 @@ mod tests {
             .iter()
             .map(|j| serde_json::from_str(j).unwrap())
             .collect();
-        assert_eq!(
-            sent,
-            [serde_json::json!({"kind": "progress", "done": 0, "failed": 0, "total": 1})]
-        );
+        let counts = serde_json::json!({"kind": "progress", "done": 0, "failed": 0, "total": 1});
+        assert_eq!(sent, [counts.clone(), counts]);
     }
 
     /// A paper without full text starts no appraisal; a mark arrives in

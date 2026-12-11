@@ -404,6 +404,33 @@ describe("a run", () => {
     await going;
     expect(t.clock.startedAt).toBeNull();
   });
+
+  test.each([
+    ["no countOf (PICO)", undefined],
+    ["a countOf giving null (condensing)", () => null],
+  ])("an event with no count is a sign of life to the clock: %s (#202)", async (_name, countOf) => {
+    vi.useFakeTimers();
+    try {
+      let send: (e: string) => void = () => {};
+      let finish: (v: View) => void = () => {};
+      const start = (_force: boolean, onEvent: (e: string) => void) =>
+        new Promise<View>((resolve) => {
+          send = onEvent;
+          finish = resolve;
+        });
+      const { t } = tab({ start, countOf });
+      const going = t.run(false);
+      vi.advanceTimersByTime(9 * 60_000);
+      send("condensing");
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(t.clock.overrunning(Date.now())).toBe(false);
+      expect(t.clock.overrunning(Date.now() + 1)).toBe(true);
+      finish({ current: null });
+      await going;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("a stop", () => {

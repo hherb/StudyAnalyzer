@@ -13,7 +13,7 @@ import { runningNote as transparencyNote } from "./transparency";
  * `failed` steps are settled, as the done ones, but not counted among them
  * (#192); left out for PRISMA and transparency, where no failed part is ever
  * counted: its failure ends the call, and a PRISMA part the store adds already
- * failed (items left out twice) is never begun (#202).
+ * failed (items left out twice) is not begun in that call (#202).
  */
 export type RunCount = { done: number; failed?: number; total: number | null };
 
@@ -33,8 +33,9 @@ const OVERRUN_STEPS = 5;
 
 /**
  * How long a run with no estimate may send no event before it reads *taking
- * longer than expected* (#202): the 600 s bmlib waits for one answer, so a
- * slow local model on a long paper is not flagged early.
+ * longer than expected* (#202): the 600 s bmlib waits for one answer, so one
+ * slow answer is not flagged early. A step that asks for several answers sends
+ * no event between them, so it can pass this while healthy.
  */
 const SILENCE_MS = 10 * MINUTE_MS;
 

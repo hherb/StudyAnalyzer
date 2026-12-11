@@ -69,9 +69,10 @@ our pin. The Transparency tab reads registry IDs by bmlib's rules: #860,
 #867, #869 and #872 (an ID named in two spellings) closed by bmlib PRs
 #866, #870 and #878, in our pin; open are **#876** (#872's two smaller
 points) and **#871** (an EU CT number without its last two digits). JATS
-text: #868 and #874 (a `<break/>` welded the words on either side) closed
-by bmlib PR #875, in our pin (`jats-3`); open is **#877** (paragraphs in one
-table cell joined with nothing between them).
+text: #868 (a `<break/>` welded the words on either side) and #874 (a word
+hyphenated at one would have gained a space) closed by bmlib PR #875, in our
+pin (`jats-3`); open is **#877** (paragraphs in one table cell joined with
+nothing between them).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 

@@ -31,7 +31,7 @@ use crate::appraisal_rows::{
     StoredAppraisal, StoredVersion,
 };
 use crate::appraisal_store::{rater_record, reviewer_of};
-use crate::evidence::{step_label, EvidenceEvent, HIDDEN_STEP_LABEL};
+use crate::evidence::{step_label, HIDDEN_STEP_LABEL};
 use crate::evidence_rows::{self, stored_design, stored_outcomes, wire};
 use crate::evidence_store::{
     domain_name, latest_paired_run, run as stored_run, StepStatus, StoredEvidenceRun, StoredStep,
@@ -363,8 +363,9 @@ pub struct AppraisalView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AppraisalEvent {
-    /// A step has begun: `done` of `total` planned steps are done, and
-    /// `failed` more have failed.
+    /// The run goes on (a step has begun, or its paper is being condensed):
+    /// `done` of `total` planned steps are done, and `failed` more have
+    /// failed.
     Progress {
         /// Steps done.
         done: usize,
@@ -374,27 +375,6 @@ pub enum AppraisalEvent {
         /// Steps planned so far.
         total: usize,
     },
-}
-
-/// The appraisal event for the paired run's `event`: a step beginning is
-/// [`progress`]'s count of appraisal `appraisal_id`'s latest paired run;
-/// condensing and any other event is dropped (`None`), so no label reaches
-/// the tab.
-///
-/// # Errors
-///
-/// What [`progress`] returns.
-pub fn appraisal_event(
-    db: &mut dyn Db,
-    appraisal_id: i64,
-    event: &EvidenceEvent,
-) -> Result<Option<AppraisalEvent>, StoreError> {
-    match event {
-        EvidenceEvent::Step { .. } => progress(db, appraisal_id).map(Some),
-        EvidenceEvent::Condensing { .. }
-        | EvidenceEvent::Condensed
-        | EvidenceEvent::Other { .. } => Ok(None),
-    }
 }
 
 /// The progress of appraisal `appraisal_id`'s latest paired run: its steps
@@ -1182,8 +1162,7 @@ mod tests {
     }
 
     /// The paired run's progress is its steps done and failed of those
-    /// planned, and the event carries those numbers and nothing else; a
-    /// step's label never reaches the tab, and condensing is dropped.
+    /// planned, and the event carries those numbers and nothing else.
     #[test]
     fn progress_events_carry_counts_only() {
         let mut c = open_memory_store().unwrap();
@@ -1209,13 +1188,7 @@ mod tests {
         let (done, failed, total) = counts(&mut c);
         assert_eq!((done, failed), (3, 0));
         assert!(total > done);
-        let step = EvidenceEvent::Step {
-            label: "Outcome 1 of 1: the overall judgement".into(),
-            done: 0,
-            failed: 0,
-            total: None,
-        };
-        let e = appraisal_event(&mut c, aid, &step).unwrap().unwrap();
+        let e = progress(&mut c, aid).unwrap();
         assert_eq!(
             serde_json::to_value(&e).unwrap(),
             serde_json::json!({"kind": "progress", "done": done, "failed": 0, "total": total})
@@ -1233,22 +1206,12 @@ mod tests {
         };
         crate::evidence_store::save_domain(&mut c, next.id, &failure).unwrap();
         assert_eq!(counts(&mut c), (3, 1, total));
-        let e = appraisal_event(&mut c, aid, &step).unwrap().unwrap();
+        let e = progress(&mut c, aid).unwrap();
         assert_eq!(
             serde_json::to_value(&e).unwrap(),
             serde_json::json!({"kind": "progress", "done": 3, "failed": 1, "total": total})
         );
         assert_eq!(view(&mut c, aid).machine.done_steps, 3);
-        assert_eq!(
-            appraisal_event(&mut c, aid, &EvidenceEvent::Condensed).unwrap(),
-            None
-        );
-        let condensing = EvidenceEvent::Condensing {
-            batch: 1,
-            batches: 2,
-            level: 0,
-        };
-        assert_eq!(appraisal_event(&mut c, aid, &condensing).unwrap(), None);
     }
 
     /// Compare puts each question's answers side by side and marks a
