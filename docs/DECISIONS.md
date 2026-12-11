@@ -717,15 +717,20 @@ in flight and what is owed stays in `HANDOVER.md`.
   PRISMA part stored already failed (items left out twice) is not begun in
   that call, so none is ever counted (#202).
 - **The estimate** is the time per step settled in this call times the
-  steps left, timed to when the count last moved, so it holds still while
-  a step runs: none before a step settles in this call (a *Continue*
-  starts afresh), *about n min* in whole minutes, or *under a minute*
-  (no *about*) below one. It jumps when a total grows.
+  steps left, timed from the call's first count (not its start, so work
+  before the first step, such as PRISMA's suitability check, is not step
+  time; #204, the maintainer's call of 2026-12-12) to when the count last
+  moved, so it holds still while a step runs: none before a step settles
+  in this call (a *Continue* starts afresh), *about n min* in whole
+  minutes, or *under a minute* (no *about*) below one. It jumps when a
+  total grows.
 - ***Taking longer than expected*** (#192; the rule is the maintainer's of
   2026-12-11, #202) shows in its place once the running step has taken more
-  than 5 times the average step of this call (`OVERRUN_STEPS`), however
-  many steps are left; near the end *about … left* therefore stands until
-  then. Without an estimate (the first step of a call, Evidence's before
+  than 5 times the average step of this call (`OVERRUN_STEPS`), and never
+  before 2 minutes (`MIN_OVERRUN_MS`, #204: a step that settles at once,
+  an RoB 2 escalation not needed, does not make the next read as
+  overrunning), however many steps are left; near the end *about … left*
+  therefore stands until then. Without an estimate (the first step of a call, Evidence's before
   RoB 2 is planned, every PICO run) it shows once no event of any kind has
   come for 10 minutes (`SILENCE_MS`, the 600 s bmlib waits for one answer).
 - **The blinded appraisal's bar** shows counts and times only, no note;

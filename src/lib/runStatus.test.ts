@@ -205,6 +205,27 @@ describe("the run's clock", () => {
     expect(clock.overrunning(START + min(120) + 1)).toBe(true);
   });
 
+  test("a step that settles at once does not make the next read as overrunning before two minutes (#204)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 3, total: 10 }, START);
+    // An escalation not needed: settled 50 ms later, so 5 x 50 ms would flag the next step at once.
+    clock.see({ done: 4, total: 10 }, START + 50);
+    expect(clock.overrunning(START + 50 + min(2))).toBe(false);
+    expect(clock.overrunning(START + 50 + min(2) + 1)).toBe(true);
+  });
+
+  test("steps are timed from the call's first count, not from work before it (#204)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    // PRISMA's suitability check takes 10 min before part 1 begins; part 1 takes 2 min.
+    clock.see({ done: 0, total: 5 }, START + min(10));
+    clock.see({ done: 1, total: 5 }, START + min(12));
+    expect(clock.remaining()).toBe(min(8));
+    expect(clock.overrunning(START + min(22))).toBe(false);
+    expect(clock.overrunning(START + min(22) + 1)).toBe(true);
+  });
+
   test("the bar says a silent run takes longer than expected, with no estimate (#202)", () => {
     const clock = new RunClock();
     clock.begin(Date.now() - min(11));
