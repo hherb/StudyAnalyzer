@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-12 (this session: #204 as the maintainer called it,
-and bmlib re-pinned to PR #880. Earlier sessions are in git history)._
+_Last updated: 2026-12-15 (this session: #206 as the maintainer called it,
+and bmlib #876 in bmlib. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -46,15 +46,16 @@ built*.
   reviews' first follow-ups (PR #199: #197, #198 points 1–2, #189's code
   items), those that needed no call (PR #200: #189, #195) and the wording
   calls (PR #201: #192, #198), and #202's stall rule with the re-pin to
-  bmlib #878 (PR #203). Their hand checks are owed (below).
-- **On this branch** (`fix/run-clock-204-repin-880`, no migration, no
-  plan): the pin above, and #204 as the maintainer called it on 2026-12-12
-  (in DECISIONS, *Run progress*): `RunClock` times steps from the call's
-  first count, not its start, so PRISMA's suitability check is not step
-  time; and *taking longer than expected* never shows before 2 minutes
-  (`MIN_OVERRUN_MS`), so a step that settles at once does not flag the next
-  from its start (a next step longer than 2 minutes still reads so). Tests
-  at head: core 953 passed and 1 ignored, src-tauri 130, vitest 413.
+  bmlib #878 (PR #203); #204's clock with the re-pin to bmlib #880 (PR
+  #205). Their hand checks are owed (below).
+- **On this branch** (`fix/run-estimate-206`, no migration, no plan): #206 as
+  the maintainer called it on 2026-12-15 (in DECISIONS, *Run progress*): a
+  step that settles in under a second (an RoB 2 escalation not needed) is
+  left out of the average (`MIN_TIMED_STEP_MS`), so until a real step
+  settles there is no estimate and the 10-minute silence rule holds; and
+  *taking longer than expected* never shows before 3 minutes
+  (`MIN_OVERRUN_MS`, was 2). Frontend only. Tests at head: core 953 passed
+  and 1 ignored, src-tauri 130, vitest 420.
 
 ## Next
 
@@ -69,10 +70,13 @@ built*.
    newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
    count that cannot be read is only logged, and a failed count is left out
-   while the total is unknown (cannot happen today). **#206** (from PR
-   #205's review) needs two calls: the estimate after a step that settles
-   at once, and whether the 2-minute floor should be 3. **bmlib #876** (the
-   Transparency tab is its consumer) needs a call in bmlib. What comes after
+   while the total is unknown (cannot happen today). **bmlib #876**
+   is done in bmlib PR #882, on top of bmlib #881 (merge that first):
+   `RegistryId::id_in_quotes` is false for an ID none of its located quotes
+   prints. Once it is merged, **re-pin and use it here**: `RegistryIdView`
+   gets the flag, and the Transparency tab says of such an ID that the
+   quoted sentence does not give it (today only a lost quote is marked,
+   `unbacked`). It is derived, so stored runs show it too. What comes after
    is the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
    tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
@@ -100,7 +104,7 @@ built*.
 
 ## Owed by the maintainer
 
-- **Hand check of #192, #202 and #204** (`pnpm tauri dev`): make one
+- **Hand check of #192, #202, #204 and #206** (`pnpm tauri dev`): make one
   Evidence domain fail mid-run (a model that answers it unreadably, or the network cut
   for that step only): [ ] the bar reads *n of m steps, 1 failed* and
   its fill counts the failed step; [ ] a step held in retries reads *taking
@@ -112,8 +116,13 @@ built*.
   suitability check condenses for minutes estimates the parts left from
   part 1's time alone, not the check's, and a stuck part 2 is flagged after
   5 times part 1; a *Continue* of an Evidence run stopped during an
-  outcome's D5 does not read *taking longer than expected* before 2
-  minutes.
+  outcome's D5 shows no estimate until a real step has settled, and does
+  not read *taking longer than expected* before 10 minutes with no event;
+  (#206) after an RoB 2 escalation that was not needed the bar keeps its
+  estimate (or shows none before a real step has settled), and does not
+  drop to *under a minute left* because of it; a healthy step of 2 to 3
+  minutes after a few short ones does not read *taking longer than
+  expected*.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model
