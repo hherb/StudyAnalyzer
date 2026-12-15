@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-11 (this session: bmlib re-pinned to PR #878, and
-the maintainer's calls on #202. Earlier sessions are in git history)._
+_Last updated: 2026-12-12 (this session: #204 as the maintainer called it,
+and bmlib re-pinned to PR #880. Earlier sessions are in git history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,13 +19,13 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `4de17100`, bmlib
-  PR #878's merge (2026-12-11): a registry ID the model names in two
-  spellings is one entry (bmlib #872; a run stored before keeps both, runs
-  are kept as made), and a JATS `<break/>` is white space unless a word
-  goes on across it (bmlib #868, #874), which brought `jats-3`: stored JATS
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0e208aca`, bmlib
+  PR #880's merge (2026-12-12): the paragraphs and list items of one JATS
+  table cell are parted (bmlib #877), which brought `jats-4`: stored JATS
   texts re-derive on their next open unless something points into them.
-  What each pin brought: `git log -p Cargo.toml` and this file's history.
+  The pin before (PR #878) folded a registry ID named in two spellings
+  (bmlib #872) and brought `jats-3` (bmlib #868, #874). What each pin
+  brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -45,16 +45,16 @@ built*.
   Overview axis (PR #196; the Overview's three steps are built); the
   reviews' first follow-ups (PR #199: #197, #198 points 1–2, #189's code
   items), those that needed no call (PR #200: #189, #195) and the wording
-  calls (PR #201: #192, #198). Their hand checks are owed (below).
-- **On this branch** (`chore/repin-bmlib-878`, no migration, no plan): the
-  pin above, and #202 as the maintainer called it on 2026-12-11 (in
-  DECISIONS, *Run progress*): *taking longer than expected* shows once the
-  running step has taken 5 times the average step, or, without an estimate,
-  after 10 minutes with no event. The blinded appraisal's run sends its
-  counts for condensing events too, so a long condensation is not read as
-  silence. #202's point 3 was wrong: no failed PRISMA or transparency part
-  is ever counted while its run goes. Tests at head: core 953 passed and 1
-  ignored, src-tauri 130, vitest 411.
+  calls (PR #201: #192, #198), and #202's stall rule with the re-pin to
+  bmlib #878 (PR #203). Their hand checks are owed (below).
+- **On this branch** (`fix/run-clock-204-repin-880`, no migration, no
+  plan): the pin above, and #204 as the maintainer called it on 2026-12-12
+  (in DECISIONS, *Run progress*): `RunClock` times steps from the call's
+  first count, not its start, so PRISMA's suitability check is not step
+  time; and *taking longer than expected* never shows before 2 minutes
+  (`MIN_OVERRUN_MS`), so a step that settles at once does not flag the next
+  from its start (a next step longer than 2 minutes still reads so). Tests
+  at head: core 953 passed and 1 ignored, src-tauri 130, vitest 413.
 
 ## Next
 
@@ -69,12 +69,12 @@ built*.
    newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
    count that cannot be read is only logged, and a failed count is left out
-   while the total is unknown (cannot happen today). **#204** (PR #203's
-   review) needs a call: the average step, so both the estimate and the
-   limit, misleads after a step that settles at once and when PRISMA's
-   suitability check took long. **bmlib #876** (the Transparency tab is its
-   consumer) needs a call in bmlib. What comes after is the maintainer's
-   pick from ROADMAP (*Later*, or the Evidence weight tab's step 5).
+   while the total is unknown (cannot happen today). **#206** (from PR
+   #205's review) needs two calls: the estimate after a step that settles
+   at once, and whether the 2-minute floor should be 3. **bmlib #876** (the
+   Transparency tab is its consumer) needs a call in bmlib. What comes after
+   is the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
+   tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -100,15 +100,20 @@ built*.
 
 ## Owed by the maintainer
 
-- **Hand check of #192 and #202** (`pnpm tauri dev`): make one Evidence domain
-  fail mid-run (a model that answers it unreadably, or the network cut
+- **Hand check of #192, #202 and #204** (`pnpm tauri dev`): make one
+  Evidence domain fail mid-run (a model that answers it unreadably, or the network cut
   for that step only): [ ] the bar reads *n of m steps, 1 failed* and
   its fill counts the failed step; [ ] a step held in retries reads *taking
   longer than expected* once it has taken 5 times the average step, and the
   next step brings back *about … left*; [ ] a run's first step held for
   10 minutes reads it too (#202); [ ] a blinded appraisal whose first step
   condenses a long paper for more than 10 minutes does not, while its
-  batches come in.
+  batches come in; [ ] (#204) a PRISMA run on a long review whose
+  suitability check condenses for minutes estimates the parts left from
+  part 1's time alone, not the check's, and a stuck part 2 is flagged after
+  5 times part 1; a *Continue* of an Evidence run stopped during an
+  outcome's D5 does not read *taking longer than expected* before 2
+  minutes.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model
