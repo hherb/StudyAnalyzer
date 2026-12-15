@@ -716,24 +716,27 @@ in flight and what is owed stays in `HANDOVER.md`.
   failed part or step ends the call and *Continue* asks it again, and a
   PRISMA part stored already failed (items left out twice) is not begun in
   that call, so none is ever counted (#202).
-- **The estimate** is the time per step settled in this call times the
-  steps left, timed from the call's first count (not its start, so work
-  before the first step, such as PRISMA's suitability check, is not step
-  time; #204, the maintainer's call of 2026-12-12) to when the count last
-  moved, so it holds still while a step runs: none before a step settles
-  in this call (a *Continue* starts afresh), *about n min* in whole
-  minutes, or *under a minute* (no *about*) below one. It jumps when a
-  total grows.
+- **The estimate** is the average time of the steps settled in this call
+  times the steps left. Steps are timed from the call's first count (not its
+  start, so work before the first step, such as PRISMA's suitability check,
+  is not step time; #204, the maintainer's call of 2026-12-12), each to when
+  the count moved, so the estimate holds still while a step runs: none
+  before a step settles in this call (a *Continue* starts afresh), *about n
+  min* in whole minutes, or *under a minute* (no *about*) below one. It
+  jumps when a total grows. A step that settles in under a second (an RoB 2
+  escalation not needed) asked no model and is left out of the average
+  (`MIN_TIMED_STEP_MS`; #206, the maintainer's call of 2026-12-15); it still
+  counts among the steps left, so the estimate runs slightly long.
 - ***Taking longer than expected*** (#192; the rule is the maintainer's of
   2026-12-11, #202) shows in its place once the running step has taken more
   than 5 times the average step of this call (`OVERRUN_STEPS`), however
   many steps are left; near the end *about … left* therefore stands until
-  then. It never shows before 2 minutes (`MIN_OVERRUN_MS`, #204), so a step
-  that settles at once (an RoB 2 escalation not needed) does not flag the
-  next from its start; a next step longer than 2 minutes still reads so.
-  Without an estimate (the first step of a call, Evidence's before RoB 2 is
-  planned, every PICO run) it shows once no event of any kind has come for
-  10 minutes (`SILENCE_MS`, the 600 s bmlib waits for one answer).
+  then. It never shows before 3 minutes (`MIN_OVERRUN_MS`; 2 by #204, raised
+  by the maintainer on 2026-12-15, #206), the top of a normal step's range.
+  Without an estimate (before a step of this call is timed, Evidence's
+  before RoB 2 is planned, every PICO run) it shows once no event of any
+  kind has come for 10 minutes (`SILENCE_MS`, the 600 s bmlib waits for one
+  answer).
 - **The blinded appraisal's bar** shows counts and times only, no note;
   on the Overview it is headed `MACHINE` (`appraisal.ts`).
 

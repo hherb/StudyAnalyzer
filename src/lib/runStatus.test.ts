@@ -28,23 +28,22 @@ const START = new Date(2026, 11, 8, 14, 2).getTime();
 const min = (n: number) => n * 60_000;
 
 describe("the estimate", () => {
-  test("says nothing without a count, a total, or a step finished in this call", () => {
-    expect(remainingMs(null, null, min(2))).toBeNull();
-    expect(remainingMs({ done: 1, total: null }, 0, min(2))).toBeNull();
-    expect(remainingMs({ done: 7, total: 17 }, 7, min(2))).toBeNull();
+  test("says nothing without a count, a total, or a time per step", () => {
+    expect(remainingMs(null, min(1))).toBeNull();
+    expect(remainingMs({ done: 1, total: null }, min(1))).toBeNull();
+    expect(remainingMs({ done: 7, total: 17 }, null)).toBeNull();
   });
 
-  test("is the time per step finished in this call, times the steps left", () => {
-    expect(remainingMs({ done: 3, total: 10 }, 1, min(2))).toBe(min(7));
+  test("is the time per step times the steps left, never below zero", () => {
+    expect(remainingMs({ done: 3, total: 10 }, min(1))).toBe(min(7));
     // A total that grew: the same pace over more steps left.
-    expect(remainingMs({ done: 3, total: 20 }, 1, min(2))).toBe(min(17));
-    expect(remainingMs({ done: 10, total: 10 }, 1, min(2))).toBe(0);
-    expect(remainingMs({ done: 11, total: 10 }, 1, min(2))).toBe(0);
+    expect(remainingMs({ done: 3, total: 20 }, min(1))).toBe(min(17));
+    expect(remainingMs({ done: 10, total: 10 }, min(1))).toBe(0);
+    expect(remainingMs({ done: 11, total: 10 }, min(1))).toBe(0);
   });
 
-  test("counts a failed step as finished: its time is spent and it is not run again (#192)", () => {
-    // 2 settled in 2 min, 1 done and 1 failed: 1 min each, 7 left.
-    expect(remainingMs({ done: 2, failed: 1, total: 10 }, 1, min(2))).toBe(min(7));
+  test("leaves out a failed step: its time is spent and it is not run again (#192)", () => {
+    expect(remainingMs({ done: 2, failed: 1, total: 10 }, min(1))).toBe(min(7));
   });
 });
 
@@ -205,14 +204,50 @@ describe("the run's clock", () => {
     expect(clock.overrunning(START + min(120) + 1)).toBe(true);
   });
 
-  test("a step that settles at once does not make the next read as overrunning before two minutes (#204)", () => {
+  test("a step that settles at once is not timed: no estimate from it, and the next is flagged by silence (#206)", () => {
     const clock = new RunClock();
     clock.begin(START);
     clock.see({ done: 3, total: 10 }, START);
-    // An escalation not needed: settled 50 ms later, so 5 x 50 ms would flag the next step at once.
+    // An escalation not needed: settled 50 ms later.
     clock.see({ done: 4, total: 10 }, START + 50);
-    expect(clock.overrunning(START + 50 + min(2))).toBe(false);
-    expect(clock.overrunning(START + 50 + min(2) + 1)).toBe(true);
+    expect(clock.remaining()).toBeNull();
+    expect(clock.overrunning(START + 50 + min(10))).toBe(false);
+    expect(clock.overrunning(START + 50 + min(10) + 1)).toBe(true);
+  });
+
+  test("a step that settles at once among timed ones leaves their average as it was (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 3, total: 10 }, START);
+    clock.see({ done: 4, total: 10 }, START + min(2));
+    clock.see({ done: 5, total: 10 }, START + min(2) + 50);
+    // 2 min a step, 5 left; overrunning 5 x 2 min after the last one settled.
+    expect(clock.remaining()).toBe(min(10));
+    expect(clock.overrunning(START + 50 + min(12))).toBe(false);
+    expect(clock.overrunning(START + 50 + min(12) + 1)).toBe(true);
+    clock.see({ done: 6, total: 10 }, START + 50 + min(6));
+    // 2 and 4 min: 3 min a step, 4 left.
+    expect(clock.remaining()).toBe(min(12));
+  });
+
+  test("a step of a second is timed, one just below is not (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: 4 }, START);
+    clock.see({ done: 1, total: 4 }, START + 999);
+    expect(clock.remaining()).toBeNull();
+    clock.see({ done: 2, total: 4 }, START + 1999);
+    expect(clock.remaining()).toBe(2000);
+  });
+
+  test("short steps do not make the next read as overrunning before three minutes (#204, #206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 3, total: 10 }, START);
+    // A fast model: 10 s, so 5 x 10 s would flag a normal step.
+    clock.see({ done: 4, total: 10 }, START + 10_000);
+    expect(clock.overrunning(START + 10_000 + min(3))).toBe(false);
+    expect(clock.overrunning(START + 10_000 + min(3) + 1)).toBe(true);
   });
 
   test("steps are timed from the call's first count, not from work before it (#204)", () => {
