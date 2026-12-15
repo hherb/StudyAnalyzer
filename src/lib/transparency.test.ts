@@ -8,6 +8,7 @@ import {
   continueOffered,
   currentErrorNote,
   dataLevelLabel,
+  registryIdNote,
   runCaption,
   runningNote,
   statementLabel,
@@ -77,6 +78,19 @@ describe("the industry ties", () => {
   test("says nothing until funding and conflicts are both answered", () => {
     const statements = RUN.statements.map((s, i) => (i === 1 ? { ...s, judgement: null } : s));
     expect(tiesLine(run({ statements }))).toBeNull();
+  });
+});
+
+describe("a registry ID's note", () => {
+  const id = (unbacked: boolean, id_in_quotes: boolean) => ({ ...RUN.registry_ids[0], unbacked, id_in_quotes });
+
+  test("none when a located quote gives the ID", () => {
+    expect(registryIdNote(id(false, true))).toBeNull();
+  });
+
+  test("a lost quote is named before a quote that does not give the ID", () => {
+    expect(registryIdNote(id(true, false))).toBe("its quote was not found in the paper");
+    expect(registryIdNote(id(false, false))).toBe("its quote does not give this ID");
   });
 });
 

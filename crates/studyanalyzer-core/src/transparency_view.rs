@@ -90,6 +90,10 @@ pub struct RegistryIdView {
     pub id: String,
     /// Whether no quote giving it was located.
     pub unbacked: bool,
+    /// Whether a located quote prints this ID (bmlib's
+    /// `RegistryId::id_in_quotes`): false with `unbacked`, and for an ID the
+    /// model got wrong beside a real quote. Derived when the run is read.
+    pub id_in_quotes: bool,
     /// The quotes backing it.
     pub quotes: QuotesView,
 }
@@ -382,6 +386,7 @@ fn run_view(run: &StoredTransparencyRun) -> Result<TransparencyRunView, StoreErr
                     Ok(RegistryIdView {
                         id: id.id.clone(),
                         unbacked: id.quoted.unbacked(),
+                        id_in_quotes: id.id_in_quotes(),
                         quotes: t.quotes(&id.quoted)?,
                     })
                 })
@@ -655,6 +660,44 @@ mod tests {
             (v.found_ids[0].span.start, v.found_ids[0].span.end),
             (start, start + "ISRCTN12345678".len())
         );
+    }
+
+    /// An ID is `id_in_quotes` only when a located quote prints it: not one
+    /// the model got wrong beside a real quote, nor one whose quote was lost
+    /// (bmlib #876).
+    #[test]
+    fn an_id_its_quote_does_not_print_is_told_apart() {
+        let (mut c, p, cid) = store_with(PAPER);
+        let id = create_run(&mut c, &p, cid, "m").unwrap();
+        let step = pending_steps(&mut c, id).unwrap()[0].id;
+        let reg = cite(&mut c, &p, "Registered as NCT01234567.");
+        let mut r = reply(
+            Statement::ALL
+                .iter()
+                .map(|s| judged(*s, Judgement::Reported, vec![reg.clone()]))
+                .collect(),
+        );
+        let named = |id: &str, quoted| RegistryId {
+            id: id.into(),
+            quoted,
+        };
+        let lost = Quoted {
+            quotes_not_found: vec!["q".into()],
+            ..Default::default()
+        };
+        r.registry_ids = vec![
+            named("NCT01234567", quoted(vec![reg.clone()])),
+            named("NCT01234999", quoted(vec![reg])),
+            named("ISRCTN12345678", lost),
+        ];
+        save_step(&mut c, step, &r).unwrap();
+        let v = transparency_run_view(&mut c, id).unwrap();
+        let flags: Vec<_> = v
+            .registry_ids
+            .iter()
+            .map(|r| (r.unbacked, r.id_in_quotes))
+            .collect();
+        assert_eq!(flags, vec![(false, true), (false, false), (true, false)]);
     }
 
     /// A re-check that fails is named, its statement still shown from the

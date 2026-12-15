@@ -67,15 +67,16 @@ bucket's record and JATS, closed by bmlib PR #752, in our pin). #649 and
 #652 (a *Stop* left the server reading the prompt) closed by bmlib PR #714, in
 our pin. The Transparency tab reads registry IDs by bmlib's rules: #860,
 #867, #869 and #872 (an ID named in two spellings) closed by bmlib PRs
-#866, #870 and #878, in our pin; #876 (an ID its quote does not print) is
-in bmlib PR #882, open, not in our pin; open is **#871** (an EU CT number
+#866, #870 and #878, in our pin; #876 (an ID its quote does not print)
+closed by bmlib PR #882, in our pin; open is **#871** (an EU CT number
 without its last two digits). JATS
 text: #868 (a `<break/>` welded the words on either side) and #874 (a word
 hyphenated at one would have gained a space) closed by bmlib PR #875, in our
 pin (`jats-3`); #877 (paragraphs in one table cell joined with nothing
 between them) closed by bmlib PR #880, in our pin (`jats-4`); #879 (many
-empty elements in one parent are quadratic, synthetic so far) is in bmlib PR
-#881, open.
+empty elements in one parent are quadratic, synthetic so far) closed by
+bmlib PR #881, in our pin; its like, **#883** (many `<target>` or `<sup>`
+children in one `<aff>`), is open.
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 

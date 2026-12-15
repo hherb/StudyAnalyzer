@@ -7651,6 +7651,7 @@
           "registry_ids": [
             {
               "id": "NCT01234567",
+              "id_in_quotes": false,
               "quotes": {
                 "citations": [],
                 "quotes_contradicted": [
@@ -11095,6 +11096,7 @@
     "registry_ids": [
       {
         "id": "NCT01234567",
+        "id_in_quotes": false,
         "quotes": {
           "citations": [],
           "quotes_contradicted": [
@@ -11306,6 +11308,7 @@
       "registry_ids": [
         {
           "id": "NCT01234567",
+          "id_in_quotes": false,
           "quotes": {
             "citations": [],
             "quotes_contradicted": [
