@@ -716,17 +716,18 @@ in flight and what is owed stays in `HANDOVER.md`.
   failed part or step ends the call and *Continue* asks it again, and a
   PRISMA part stored already failed (items left out twice) is not begun in
   that call, so none is ever counted (#202).
-- **The estimate** is the average time of the steps settled in this call
+- **The estimate** is the average time of the steps timed in this call
   times the steps left. Steps are timed from the call's first count (not its
   start, so work before the first step, such as PRISMA's suitability check,
   is not step time; #204, the maintainer's call of 2026-12-12), each to when
   the count moved, so the estimate holds still while a step runs: none
-  before a step settles in this call (a *Continue* starts afresh), *about n
+  before a step of this call is timed (a *Continue* starts afresh), *about n
   min* in whole minutes, or *under a minute* (no *about*) below one. It
   jumps when a total grows. A step that settles in under a second (an RoB 2
   escalation not needed) asked no model and is left out of the average
-  (`MIN_TIMED_STEP_MS`; #206, the maintainer's call of 2026-12-15); it still
-  counts among the steps left, so the estimate runs slightly long.
+  (`MIN_TIMED_STEP_MS`; #206, the maintainer's call of 2026-12-15). One not
+  yet reached still counts among the steps left, at the average time, so
+  the estimate runs slightly long.
 - ***Taking longer than expected*** (#192; the rule is the maintainer's of
   2026-12-11, #202) shows in its place once the running step has taken more
   than 5 times the average step of this call (`OVERRUN_STEPS`), however

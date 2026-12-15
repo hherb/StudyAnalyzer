@@ -42,7 +42,7 @@ describe("the estimate", () => {
     expect(remainingMs({ done: 11, total: 10 }, min(1))).toBe(0);
   });
 
-  test("leaves out a failed step: its time is spent and it is not run again (#192)", () => {
+  test("counts a failed step as settled: it is not among the steps left (#192)", () => {
     expect(remainingMs({ done: 2, failed: 1, total: 10 }, min(1))).toBe(min(7));
   });
 });
@@ -117,7 +117,7 @@ describe("the run's clock", () => {
     expect(clock.remaining()).toBe(min(9));
   });
 
-  test("an event with no count keeps the last one; the end clears it, and the next run takes a new base", () => {
+  test("an event with no count keeps the last one; the end clears it, and the next run starts afresh", () => {
     const clock = new RunClock();
     clock.begin(START);
     clock.see({ done: 2, total: 9 }, START);
@@ -158,6 +158,7 @@ describe("the run's clock", () => {
     clock.see({ done: 0, total: 17 }, START);
     clock.see({ done: 2, total: 17 }, START + min(2));
     // 1 min a step, so 5 min from START + 2 min; the whole estimate is 15 min.
+    expect(clock.remaining()).toBe(min(15));
     expect(clock.overrunning(START + min(7))).toBe(false);
     expect(clock.overrunning(START + min(7) + 1)).toBe(true);
     // A condensation's events do not hold it back: the step is still the same.
@@ -238,6 +239,63 @@ describe("the run's clock", () => {
     expect(clock.remaining()).toBeNull();
     clock.see({ done: 2, total: 4 }, START + 1999);
     expect(clock.remaining()).toBe(2000);
+  });
+
+  test("steps settled in one event are timed by the event's time, not each step's (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: 12 }, START);
+    // Three at once: under a second together, so not timed.
+    clock.see({ done: 3, total: 12 }, START + 500);
+    expect(clock.remaining()).toBeNull();
+    // Two in 1.5 s are timed, though each took under a second: 750 ms a step, 7 left.
+    clock.see({ done: 5, total: 12 }, START + 2000);
+    expect(clock.remaining()).toBe(5250);
+  });
+
+  test("a settled count that goes down is not timed; the running step is timed from there (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 3, total: 10 }, START);
+    clock.see({ done: 5, total: 10 }, START + min(2));
+    expect(clock.remaining()).toBe(min(5));
+    clock.see({ done: 4, total: 10 }, START + min(4));
+    // Still 1 min a step, 6 left; overrunning 5 min from there.
+    expect(clock.remaining()).toBe(min(6));
+    expect(clock.overrunning(START + min(9))).toBe(false);
+    expect(clock.overrunning(START + min(9) + 1)).toBe(true);
+    clock.see({ done: 5, total: 10 }, START + min(5));
+    expect(clock.remaining()).toBe(min(5));
+  });
+
+  test("steps timed while the total is unknown count once it is known (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: null }, START);
+    clock.see({ done: 1, total: null }, START + min(1));
+    expect(clock.remaining()).toBeNull();
+    clock.see({ done: 1, total: 17 }, START + min(1) + 5);
+    expect(clock.remaining()).toBe(min(16));
+    // By the estimate now (5 x 1 min from when the step settled), not by silence (10 min).
+    expect(clock.overrunning(START + min(6))).toBe(false);
+    expect(clock.overrunning(START + min(6) + 1)).toBe(true);
+  });
+
+  test("a run begun on a clock that timed another does not inherit its average (#206)", () => {
+    const clock = new RunClock();
+    clock.begin(START);
+    clock.see({ done: 0, total: 10 }, START);
+    clock.see({ done: 1, total: 10 }, START + min(4));
+    expect(clock.remaining()).toBe(min(36));
+    // Begun again with no end between: `begin` alone starts afresh.
+    clock.begin(START + min(60));
+    clock.see({ done: 1, total: 10 }, START + min(60));
+    expect(clock.remaining()).toBeNull();
+    // Flagged by silence, not by 5 x the first run's 4 min.
+    expect(clock.overrunning(START + min(70))).toBe(false);
+    expect(clock.overrunning(START + min(70) + 1)).toBe(true);
+    clock.see({ done: 2, total: 10 }, START + min(61));
+    expect(clock.remaining()).toBe(min(8));
   });
 
   test("short steps do not make the next read as overrunning before three minutes (#204, #206)", () => {

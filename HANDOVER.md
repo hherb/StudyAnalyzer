@@ -55,7 +55,7 @@ built*.
   settles there is no estimate and the 10-minute silence rule holds; and
   *taking longer than expected* never shows before 3 minutes
   (`MIN_OVERRUN_MS`, was 2). Frontend only. Tests at head: core 953 passed
-  and 1 ignored, src-tauri 130, vitest 416.
+  and 1 ignored, src-tauri 130, vitest 420.
 
 ## Next
 
@@ -116,10 +116,13 @@ built*.
   suitability check condenses for minutes estimates the parts left from
   part 1's time alone, not the check's, and a stuck part 2 is flagged after
   5 times part 1; a *Continue* of an Evidence run stopped during an
-  outcome's D5 does not read *taking longer than expected* before 3
-  minutes; (#206) after an RoB 2 escalation that was not needed the bar
-  keeps its estimate (or shows none before a real step has settled), and
-  does not drop to *under a minute left* because of it.
+  outcome's D5 shows no estimate until a real step has settled, and does
+  not read *taking longer than expected* before 10 minutes with no event;
+  (#206) after an RoB 2 escalation that was not needed the bar keeps its
+  estimate (or shows none before a real step has settled), and does not
+  drop to *under a minute left* because of it; a healthy step of 2 to 3
+  minutes after a few short ones does not read *taking longer than
+  expected*.
 - **Hand check of #197** (`pnpm tauri dev`, a paper with two models'
   transparency runs): open the Transparency tab, switch to the Overview
   while it still loads, click the Transparency row's cell of the model

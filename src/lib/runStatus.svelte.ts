@@ -41,7 +41,8 @@ const MIN_OVERRUN_MS = 3 * MINUTE_MS;
 /**
  * A step settled sooner than this asked no model (an RoB 2 escalation not
  * needed), so it says nothing of how long the others take and is left out of
- * the average (#206).
+ * the average (#206). Measured between the events that move the count: steps
+ * settled together in one event are timed, or left out, together.
  */
 const MIN_TIMED_STEP_MS = 1000;
 
@@ -134,12 +135,13 @@ export class RunClock {
   /** The latest count; null before one arrives. */
   count = $state<RunCount | null>(null);
   /**
-   * The steps timed in this call, and the time they took together. Timed from
-   * the call's first count, so neither steps of an earlier call nor work
-   * before the first step (PRISMA's suitability check, which may condense the
-   * paper) is step time (#204); a step settled at once is left out (#206).
+   * How many steps of this call are timed. Timed from the call's first
+   * count, so neither steps of an earlier call nor work before the first step
+   * (PRISMA's suitability check, which may condense the paper) is step time
+   * (#204); a step settled in under `MIN_TIMED_STEP_MS` is left out (#206).
    */
   private timedSteps = 0;
+  /** The time the `timedSteps` took together, in milliseconds. */
   private timedMs = 0;
   /**
    * When the count's settled steps last moved; null before a count. The
@@ -159,7 +161,13 @@ export class RunClock {
     this.heardAt = now;
   }
 
-  /** An event arrived at `now` with `count`; one with none (null) keeps the last count. */
+  /**
+   * An event arrived at `now` with `count`; one with none (null) keeps the
+   * last count. When the settled steps have moved, the time since they last
+   * moved is added as those steps' time, unless it is under
+   * `MIN_TIMED_STEP_MS` (#206) or the count went down; either way the running
+   * step is timed from `now`.
+   */
   see(count: RunCount | null, now: number): void {
     this.heardAt = now;
     if (count === null) return;
