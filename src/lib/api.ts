@@ -570,6 +570,8 @@ export interface RegistryIdView {
   id: string;
   /** Whether no quote giving it was located. */
   unbacked: boolean;
+  /** Whether a located quote prints this ID; false with `unbacked`, and for an ID the model got wrong beside a real quote. */
+  id_in_quotes: boolean;
   /** The quotes backing it. */
   quotes: QuotesView;
 }

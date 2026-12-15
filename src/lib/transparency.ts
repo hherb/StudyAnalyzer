@@ -3,6 +3,7 @@
 // PRISMA's (`runTab.svelte.ts`); auto-run and the first run are PICO's.
 import type {
   PrismaCitationView,
+  RegistryIdView,
   StatementView,
   TRANSPARENCY_STATEMENTS,
   TransparencyEvent,
@@ -94,6 +95,16 @@ export function transparencyMarks(
 
 /** The note on a claim shown as not reported for want of a located quote. */
 const UNBACKED_NOTE = "Not reported: the model's claim could not be checked against the paper";
+
+/**
+ * The note beside a registry ID the model named that the paper does not back:
+ * its quote was lost, or its located quote does not print the ID (bmlib #876).
+ * Null when a located quote gives it.
+ */
+export function registryIdNote(r: RegistryIdView): string | null {
+  if (r.unbacked) return "its quote was not found in the paper";
+  return r.id_in_quotes ? null : "its quote does not give this ID";
+}
 
 /** The note on a statement whose re-check was added and has not finished: the answer shown may still change. */
 const RECHECK_OWED_NOTE = "Not final: its check on its own has not run";

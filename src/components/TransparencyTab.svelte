@@ -44,6 +44,7 @@
     dataLevelLabel,
     foundCitations,
     judgementLabel,
+    registryIdNote,
     runCaption,
     runningNote,
     statementLabel,
@@ -202,10 +203,11 @@
           {:else if s.statement === "registration" && (run.registry_ids.length || run.refused_ids.length || run.found_ids.length)}
             <h4>Registry IDs</h4>
             {#each run.registry_ids as r, i (i)}
+              {@const idNote = registryIdNote(r)}
               <div class="fact">
                 <p>
                   {r.id}
-                  {#if r.unbacked}<span class="note"> (its quote was not found in the paper)</span>{/if}
+                  {#if idNote}<span class="note"> ({idNote})</span>{/if}
                 </p>
                 <EvidenceQuotes
                   citations={r.quotes.citations}

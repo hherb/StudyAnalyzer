@@ -790,13 +790,17 @@ in flight and what is owed stays in `HANDOVER.md`.
   says why, starts no run of its own and still offers one. The stored
   format is bmlib's, so a later bmlib may refuse an old reply.
 - **Unbacked facts** (no located quote) are flagged and never counted in
-  `industry_ties`. **IDs found in the text** are bmlib's
-  `registry_ids_found`, skipping the IDs the model named and the reference
-  list (`reference_spans`, sections headed by `REFERENCE_HEADINGS`); empty
-  until `registration` is answered. They are found when the run is read,
-  not stored, so they follow the pinned bmlib's rules (since the pin of
-  bmlib PR #870: no ID cut out of a longer number, bmlib #860, #867,
-  #869), for earlier runs too.
+  `industry_ties`. **A registry ID its located quote does not print** is
+  kept and said so (`RegistryIdView.id_in_quotes`, bmlib's
+  `RegistryId::id_in_quotes`, bmlib #876; the tab's `registryIdNote`). The
+  flag is derived when the run is read, never stored, so earlier runs show
+  it too; it changes no judgement and no Overview value. **IDs found in the
+  text** are bmlib's `registry_ids_found`, skipping the IDs the model named
+  and the reference list (`reference_spans`, sections headed by
+  `REFERENCE_HEADINGS`); empty until `registration` is answered. They are
+  found when the run is read, not stored, so they follow the pinned bmlib's
+  rules (since the pin of bmlib PR #870: no ID cut out of a longer number,
+  bmlib #860, #867, #869), for earlier runs too.
 - **The tab is the fourth `RunTab`** and reuses the Evidence tab's
   `QuotesView`, `EvidenceQuotes` and `{key, index}` citations (`citeKeys`),
   and PRISMA's judgement words, chips and `FailedPartView`. Each

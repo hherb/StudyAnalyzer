@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-15 (this session: #206 as the maintainer called it,
-and bmlib #876 in bmlib. Earlier sessions are in git history)._
+_Last updated: 2026-12-15 (this session: the re-pin to bmlib PR #882 and
+bmlib #876's flag in the Transparency tab. Earlier sessions are in git
+history)._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,13 +20,14 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0e208aca`, bmlib
-  PR #880's merge (2026-12-12): the paragraphs and list items of one JATS
-  table cell are parted (bmlib #877), which brought `jats-4`: stored JATS
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `05d30ea9`, bmlib
+  PR #882's merge (2026-12-15): `RegistryId::id_in_quotes` (bmlib #876),
+  and with it bmlib PR #881 (bmlib #879: an empty JATS element's close no
+  longer re-reads its parent's buffer; no converter version change, still
+  `jats-4`). The pin before (PR #880) parted the paragraphs and list items
+  of one JATS table cell (bmlib #877) and brought `jats-4`: stored JATS
   texts re-derive on their next open unless something points into them.
-  The pin before (PR #878) folded a registry ID named in two spellings
-  (bmlib #872) and brought `jats-3` (bmlib #868, #874). What each pin
-  brought: `git log -p Cargo.toml` and this file's history.
+  What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -47,15 +49,17 @@ built*.
   items), those that needed no call (PR #200: #189, #195) and the wording
   calls (PR #201: #192, #198), and #202's stall rule with the re-pin to
   bmlib #878 (PR #203); #204's clock with the re-pin to bmlib #880 (PR
-  #205). Their hand checks are owed (below).
-- **On this branch** (`fix/run-estimate-206`, no migration, no plan): #206 as
-  the maintainer called it on 2026-12-15 (in DECISIONS, *Run progress*): a
-  step that settles in under a second (an RoB 2 escalation not needed) is
-  left out of the average (`MIN_TIMED_STEP_MS`), so until a real step
-  settles there is no estimate and the 10-minute silence rule holds; and
-  *taking longer than expected* never shows before 3 minutes
-  (`MIN_OVERRUN_MS`, was 2). Frontend only. Tests at head: core 953 passed
-  and 1 ignored, src-tauri 130, vitest 420.
+  #205); #206's estimate (PR #207: a step settling in under a second is
+  left out of the average, and *taking longer than expected* never shows
+  before 3 minutes). Their hand checks are owed (below).
+- **On this branch** (`feat/registry-id-in-quotes-876`, no migration, no
+  plan): the re-pin to bmlib PR #882, and `RegistryIdView.id_in_quotes`
+  from bmlib's `RegistryId::id_in_quotes`. The Transparency tab says of a
+  registry ID whose located quote does not print it *its quote does not
+  give this ID* (`registryIdNote`; a lost quote still reads *its quote was
+  not found in the paper*). Derived when the run is read, so stored runs
+  show it too (in DECISIONS, *Transparency*). Tests at head: core 954
+  passed and 1 ignored, src-tauri 130, vitest 422.
 
 ## Next
 
@@ -70,14 +74,8 @@ built*.
    newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
    count that cannot be read is only logged, and a failed count is left out
-   while the total is unknown (cannot happen today). **bmlib #876**
-   is done in bmlib PR #882, on top of bmlib #881 (merge that first):
-   `RegistryId::id_in_quotes` is false for an ID none of its located quotes
-   prints. Once it is merged, **re-pin and use it here**: `RegistryIdView`
-   gets the flag, and the Transparency tab says of such an ID that the
-   quoted sentence does not give it (today only a lost quote is marked,
-   `unbacked`). It is derived, so stored runs show it too. What comes after
-   is the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
+   while the total is unknown (cannot happen today). What comes after is
+   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
    tab's step 5).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
@@ -104,6 +102,13 @@ built*.
 
 ## Owed by the maintainer
 
+- **Hand check of bmlib #876's note** (`pnpm tauri dev`; a model that names
+  a wrong registry ID is hard to arrange, so edit a stored run: in
+  `transparency_steps.reply_json` change one digit of a registry ID's `id`
+  that has a located quote): the Transparency tab shows the ID with *(its
+  quote does not give this ID)*, its `[n]` button still highlights the
+  sentence, and the paper's real ID is listed under *In the text, but not
+  among the IDs taken from the model*.
 - **Hand check of #192, #202, #204 and #206** (`pnpm tauri dev`): make one
   Evidence domain fail mid-run (a model that answers it unreadably, or the network cut
   for that step only): [ ] the bar reads *n of m steps, 1 failed* and
