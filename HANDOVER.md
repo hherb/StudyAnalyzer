@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-16 (this session: #202's last two points, #195's
-test gaps and the re-pin to bmlib #884). Earlier sessions are in git
-history._
+_Last updated: 2026-12-16 (this session: the re-pin to bmlib #887, which
+brings `jats-5`). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,16 +19,17 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0766cd3c`, bmlib
-  PR #884's merge (2026-12-15; bmlib #883: the markers of one `<aff>` are
-  read once; no converter version change, still `jats-4`). The pin before
-  (PR #882) brought `RegistryId::id_in_quotes` (bmlib #876). `jats-4`
-  (bmlib PR #880) parted the paragraphs and list items of one JATS table
-  cell: stored JATS texts re-derive on their next open unless something
-  points into them. Open in bmlib: PR #886 (bmlib #873, a `<table-wrap>`'s
-  tables; it may bring a new converter version) and PR #887 (bmlib #858,
-  needs nothing here). What each pin brought: `git log -p Cargo.toml` and
-  this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `2a6a84bc`, bmlib
+  PR #887's merge (2026-12-16; bmlib #858, a Europe PMC sync rule that
+  needs nothing here). It brings bmlib PR #886 (bmlib #873) and with it
+  **`jats-5`**: every `<table>` of one `<table-wrap>` is read whole (no
+  cell of a wider lower row is cut) and each panel's rows stand under its
+  own header. Stored JATS texts re-derive on their next open unless
+  something points into them; one that is pointed into keeps the text it
+  has, as with every version before. Found by #886 and open in bmlib:
+  **#885** (`rowspan` is never read, so the cells after a spanning cell
+  stand one column to the left; the next JATS job). What each pin
+  brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -54,12 +54,14 @@ built*.
   #205); #206's estimate (PR #207: a step settling in under a second is
   left out of the average, and *taking longer than expected* never shows
   before 3 minutes); bmlib #876's note in the Transparency tab with the
-  re-pin to bmlib #882 (PR #208). Their hand checks are owed (below).
-- **In PR #210** (open): #202's points 4 and 5 (a paired run's count
-  that cannot be read is said under its bar, in fixed words; *Step n*
-  keeps *, 1 failed*), which closes #202; the tests #195 listed; the
-  re-pin to bmlib #884. Tests at head: core 965 passed and 1 ignored,
-  src-tauri 133, vitest 424.
+  re-pin to bmlib #882 (PR #208); #202's points 4 and 5 (a paired run's
+  count that cannot be read is said under its bar, in fixed words; *Step
+  n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
+  and the re-pin to bmlib #884 (PR #210). Their hand checks are owed
+  (below).
+- **In this session's PR** (open): the re-pin to bmlib #887, no code
+  change. Tests at head: core 965 passed and 1 ignored, src-tauri 133,
+  vitest 424.
 
 ## Next
 
@@ -72,9 +74,9 @@ built*.
    `check_shape` goes by today's statements (due when a prompt version adds
    one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier
-   prompt* stays (the maintainer's call, 2026-12-11). When bmlib PR #886
-   merges, re-pin (and say in the PR what its converter version does to
-   stored JATS texts).
+   prompt* stays (the maintainer's call, 2026-12-11). When bmlib #885
+   (`rowspan`) merges, re-pin (and say in the PR what its converter
+   version does to stored JATS texts).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
