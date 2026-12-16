@@ -55,7 +55,7 @@ built*.
   left out of the average, and *taking longer than expected* never shows
   before 3 minutes); bmlib #876's note in the Transparency tab with the
   re-pin to bmlib #882 (PR #208). Their hand checks are owed (below).
-- **In this session's PR**: #202's points 4 and 5 (a paired run's count
+- **In PR #210** (open): #202's points 4 and 5 (a paired run's count
   that cannot be read is said under its bar, in fixed words; *Step n*
   keeps *, 1 failed*), which closes #202; the tests #195 listed; the
   re-pin to bmlib #884. Tests at head: core 965 passed and 1 ignored,
