@@ -76,8 +76,10 @@ pin (`jats-3`); #877 (paragraphs in one table cell joined with nothing
 between them) closed by bmlib PR #880, in our pin (`jats-4`); #879 (many
 empty elements in one parent are quadratic, synthetic so far) closed by
 bmlib PR #881, in our pin; its like, #883 (many `<target>` or `<sup>`
-children in one `<aff>`), closed by bmlib PR #884, in our pin; open is
-**#873** (the `<table>`s of one `<table-wrap>`, bmlib PR #886).
+children in one `<aff>`), closed by bmlib PR #884, in our pin; #873 (the
+`<table>`s of one `<table-wrap>`: cells cut, panels mixed) closed by bmlib
+PR #886, in our pin (`jats-5`); open is **#885** (`rowspan` is never
+read).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
