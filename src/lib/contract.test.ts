@@ -275,7 +275,8 @@ const keysMatch: [
   SameKeys<NonNullable<Saved["compare"]>, CompareView>,
   SameKeys<NonNullable<Saved["compare"]>["outcomes"][number], CompareOutcomeView>,
   SameKeys<NonNullable<Saved["compare"]>["outcomes"][number]["questions"][number], CompareRowView>,
-  SameKeys<typeof fixture.appraisal_event_progress, AppraisalEvent>,
+  SameKeys<typeof fixture.appraisal_event_progress, Extract<AppraisalEvent, { kind: "progress" }>>,
+  SameKeys<typeof fixture.appraisal_event_unread, Extract<AppraisalEvent, { kind: "unread" }>>,
   SameKeys<typeof fixture.overview_view, OverviewView>,
   SameKeys<(typeof fixture.overview_view.radars)[number], OverviewRadar>,
   SameKeys<(typeof fixture.overview_view.radars)[number]["axes"][number], AxisSpec>,
@@ -306,7 +307,7 @@ const keysMatch: [
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
-  true, true, true, true, true,
+  true, true, true, true, true, true,
   true, true,
   true, true, true,
   true, true, true, true, true,
@@ -373,6 +374,7 @@ const valuesMatch: [
   Widen<AppraisalView>,
   Widen<AppraisalView>,
   Widen<AppraisalEvent>,
+  Widen<AppraisalEvent>,
   Widen<LibraryStatus>,
   Widen<Changed>,
   Widen<LibrarySettled>,
@@ -435,6 +437,7 @@ const valuesMatch: [
   fixture.appraisal_answering,
   fixture.appraisal_saved,
   fixture.appraisal_event_progress,
+  fixture.appraisal_event_unread,
   fixture.library_status,
   fixture.changed,
   fixture.library_settled,
@@ -687,6 +690,7 @@ describe("the Rust↔TS contract", () => {
     expect(states).toEqual(["confirming", "answering", "saved"]);
     expect(states.every((s) => (APPRAISAL_STATES as readonly string[]).includes(s))).toBe(true);
     expect(fixture.appraisal_event_progress).toEqual({ kind: "progress", done: 6, failed: 1, total: 11 });
+    expect(fixture.appraisal_event_unread).toEqual({ kind: "unread" });
     for (const hidden of [fixture.appraisal_confirming, fixture.appraisal_answering]) {
       expect(hidden.machine.revealed).toBeNull();
       expect(hidden.machine.departures).toEqual([]);

@@ -3,7 +3,7 @@
 // is left. The timing is the frontend's: each tab controller keeps a
 // `RunClock`, and `RunStatus.svelte` draws it with the words made here.
 import type { AppraisalEvent, EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
-import { MACHINE } from "./appraisal";
+import { MACHINE, PROGRESS_UNREAD } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
 import { runningNote as prismaNote } from "./prisma";
 import { runningNote as transparencyNote } from "./transparency";
@@ -61,14 +61,14 @@ export function remainingMs(count: RunCount | null, perStepMs: number | null): n
 }
 
 /**
- * The count in words: "5 of 17 steps", with ", 1 failed" once a step failed,
- * or "Step 2" (the step begun) while the total is not known; null without a
- * count.
+ * The count in words: "5 of 17 steps", or "Step 2" (the step begun) while
+ * the total is not known, either with ", 1 failed" once a step failed; null
+ * without a count.
  */
 export function countLine(count: RunCount | null): string | null {
   if (count === null) return null;
-  if (count.total === null) return `Step ${settled(count) + 1}`;
   const failed = count.failed ? `, ${count.failed} failed` : "";
+  if (count.total === null) return `Step ${settled(count) + 1}${failed}`;
   return `${count.done} of ${count.total} steps${failed}`;
 }
 
@@ -118,9 +118,14 @@ export function transparencyCount(e: TransparencyEvent): RunCount | null {
   return e.kind === "step" ? { done: e.index - 1, total: e.of } : null;
 }
 
-/** The count of the blinded appraisal's paired run. */
-export function appraisalCount(e: AppraisalEvent): RunCount {
-  return { done: e.done, failed: e.failed, total: e.total };
+/** The count of the blinded appraisal's paired run; none (the last one stays) when it could not be read. */
+export function appraisalCount(e: AppraisalEvent): RunCount | null {
+  return e.kind === "progress" ? { done: e.done, failed: e.failed, total: e.total } : null;
+}
+
+/** What the blinded appraisal's bar says under its counts: `PROGRESS_UNREAD` when they could not be read (#202), else nothing, so no step is named before the reveal. */
+export function appraisalNote(e: AppraisalEvent): string | null {
+  return e.kind === "unread" ? PROGRESS_UNREAD : null;
 }
 
 /**
@@ -227,18 +232,19 @@ export const RUN_NAMES = { evidence: "Evidence weight", prisma: "PRISMA 2020", t
 /** What the Overview needs of a tab's run state (a `RunTab`). */
 export type Going<E> = { running: boolean; stopping: boolean; progress: E | null; clock: RunClock };
 
-/** A run going, as the Overview draws it: its name, its clock, and its tab's note (none for the blinded appraisal). */
+/** A run going, as the Overview draws it: its name, its clock, and its tab's note (for the blinded appraisal, only that its counts could not be read). */
 export type OverviewRun = { name: string; clock: RunClock; note: string | null };
 
 /**
  * The runs going that feed the Overview, in its order: the evidence weight,
  * the appraisal's paired run (headed `MACHINE`, the words the appraisal's
- * machine line opens with, and with no note, so no step is named before the
- * reveal), then PRISMA, then transparency.
+ * machine line opens with, and with no note but that its counts could not be
+ * read, so no step is named before the reveal), then PRISMA, then
+ * transparency.
  */
 export function overviewRuns(
   evidence: Going<EvidenceEvent>,
-  appraisal: { running: boolean; clock: RunClock },
+  appraisal: { running: boolean; clock: RunClock; runNote: string | null },
   prisma: Going<PrismaEvent>,
   transparency: Going<TransparencyEvent>,
 ): OverviewRun[] {
@@ -249,7 +255,7 @@ export function overviewRuns(
       clock: evidence.clock,
       note: evidenceNote(evidence.progress, evidence.stopping),
     });
-  if (appraisal.running) runs.push({ name: MACHINE, clock: appraisal.clock, note: null });
+  if (appraisal.running) runs.push({ name: MACHINE, clock: appraisal.clock, note: appraisal.runNote });
   if (prisma.running)
     runs.push({ name: RUN_NAMES.prisma, clock: prisma.clock, note: prismaNote(prisma.progress, prisma.stopping) });
   if (transparency.running)

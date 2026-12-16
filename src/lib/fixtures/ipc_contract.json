@@ -1284,6 +1284,9 @@
     "kind": "progress",
     "total": 11
   },
+  "appraisal_event_unread": {
+    "kind": "unread"
+  },
   "appraisal_saved": {
     "blind": false,
     "canonical_id": 1,

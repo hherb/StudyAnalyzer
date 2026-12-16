@@ -48,6 +48,7 @@ import {
   waitingForConfirmation,
   NOTE_SAVE_DEBOUNCE_MS,
   NoteSaver,
+  PROGRESS_UNREAD,
   damagedNote,
 } from "./appraisal";
 import { AppraisalTab } from "./appraisalTab.svelte";
@@ -106,6 +107,7 @@ function pane(view: AppraisalView, over: Record<string, unknown> = {}): string {
       running: false,
       stopping: false,
       clock: new RunClock(),
+      runNote: null,
       idle: true,
       notice: null,
       current: null,
@@ -411,6 +413,9 @@ describe("noMachineVerdictBeforeReveal", () => {
     expect(area).not.toContain("Outcome 1");
     expect(area).not.toContain("The trial");
     for (const l of labels) expect(area).not.toContain(l);
+    expect(area).not.toContain(PROGRESS_UNREAD);
+    // A count that could not be read is said under the bar (#202).
+    expect(machineArea(pane(answering, { running: true, clock, runNote: PROGRESS_UNREAD }))).toContain(PROGRESS_UNREAD);
   });
 
   test("not even when a view carried the machine's run without a reveal", () => {

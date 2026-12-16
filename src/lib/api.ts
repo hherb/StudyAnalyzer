@@ -1363,8 +1363,12 @@ export interface AppraisalView {
   /** Both raters side by side; non-null only once revealed. */
   compare: CompareView | null;
 }
-/** What arrives while an appraisal's paired run works: counts only (steps done, failed and planned). */
-export type AppraisalEvent = { kind: "progress"; done: number; failed: number; total: number };
+/**
+ * What arrives while an appraisal's paired run works: its counts (steps done,
+ * failed and planned), or `unread` when they could not be read just now
+ * (#202; the reason is in the log only, as it may quote what the run found).
+ */
+export type AppraisalEvent = { kind: "progress"; done: number; failed: number; total: number } | { kind: "unread" };
 /** One outcome as the reader confirms it. */
 export interface ConfirmedOutcomeInput {
   /** The proposed outcome it came from; null for one the reader added. */

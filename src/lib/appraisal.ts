@@ -129,6 +129,14 @@ const PERCENT = 100;
 /** The machine line's opening words, which every form of it starts with. */
 export const MACHINE = "The machine's assessment";
 
+/**
+ * Said under the paired run's bar while its counts could not be read (#202),
+ * so a bar standing still for it is not taken for a slow step. Fixed words:
+ * the store's reason may quote what the run found, so it is only logged.
+ */
+export const PROGRESS_UNREAD =
+  "The run's progress could not be read just now, so the count may be behind. The run itself goes on.";
+
 /** Why a paired run too long for its window cannot go on. */
 const TOO_LONG_REASON =
   "the paper does not fit the model's context window beside these outcomes. Raise the context window limit in Settings, or run the machine again on these outcomes with a model with a larger window.";
