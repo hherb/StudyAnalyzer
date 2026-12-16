@@ -221,6 +221,46 @@ mod tests {
         assert!(runs.is_empty());
     }
 
+    /// A fresh run on a paper without full text is refused as
+    /// `not_full_text` once a model is chosen, and stores nothing.
+    #[test]
+    fn a_fresh_run_needs_full_text() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), None).unwrap();
+        llm_settings::set_model(&mut db, "ollama:chosen").unwrap();
+        let events = Channel::new(|_| Ok(()));
+        let flag = AtomicBool::new(false);
+        let e = run_transparency_with(&s, p.as_str(), None, &flag, &events).unwrap_err();
+        let runs = transparency_store::runs(&mut db, &p).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(e.kind, ErrorKind::NotFullText);
+        assert!(runs.is_empty());
+    }
+
+    /// Continuing a run whose model has no key is `needs_api_key` for that
+    /// model's provider, though the chosen one needs none.
+    #[test]
+    fn continue_needs_the_run_models_key() {
+        // A key in the environment would send the run to the provider.
+        if std::env::var_os("ANTHROPIC_API_KEY").is_some() {
+            eprintln!("skipped: ANTHROPIC_API_KEY is set");
+            return;
+        }
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let (p, run) = paper_with_run(&mut db, "anthropic:run-model");
+        llm_settings::set_model(&mut db, "ollama:chosen").unwrap();
+        let events = Channel::new(|_| Ok(()));
+        let flag = AtomicBool::new(false);
+        let e = run_transparency_with(&s, p.as_str(), Some(run), &flag, &events).unwrap_err();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(e.kind, ErrorKind::NeedsApiKey);
+        assert!(e.message.contains("ANTHROPIC_API_KEY"), "{}", e.message);
+    }
+
     /// Continue runs on the run's own model, even with another chosen; a
     /// fresh run takes the chosen one; a run that is not the paper's is
     /// `invalid_input`.

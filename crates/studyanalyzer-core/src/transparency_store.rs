@@ -879,6 +879,63 @@ pub(crate) mod tests {
         );
     }
 
+    /// A step row the schema allows but this code never stores is Corrupt,
+    /// naming the step and what is wrong with it: an error half stored, a
+    /// failure without its error, and a statement word it does not know,
+    /// which stops the pending steps too, so no run goes on from it.
+    #[test]
+    fn a_step_row_never_stored_is_corrupt() {
+        let mut c = open_memory_store().unwrap();
+        let (_, _, id) = new_run(&mut c);
+        let step = only_pending(&mut c, id).id;
+        for (columns, why) in [
+            ("error_kind = 'k'", "its error is half stored"),
+            (
+                "error_kind = NULL, error_message = 'm'",
+                "its error is half stored",
+            ),
+            (
+                "error_message = NULL, status = 'failed'",
+                "it failed without an error",
+            ),
+            (
+                "status = 'pending', kind = 'recheck', statement = 'odd'",
+                "unknown statement \"odd\"",
+            ),
+        ] {
+            let sql = format!("UPDATE transparency_steps SET {columns}");
+            execute(&mut c, &sql, &[]).unwrap();
+            assert_eq!(
+                corrupt(&mut c, id),
+                format!("transparency step {step}: {why}"),
+                "{columns}"
+            );
+        }
+        assert!(matches!(
+            pending_steps(&mut c, id),
+            Err(StoreError::Corrupt(why)) if why.ends_with("unknown statement \"odd\"")
+        ));
+    }
+
+    /// Deleting a paper takes its transparency runs and their steps with it.
+    #[test]
+    fn deleting_a_paper_deletes_its_runs() {
+        let mut c = open_memory_store().unwrap();
+        let (p, _, id) = new_run(&mut c);
+        let step = only_pending(&mut c, id);
+        save_step(&mut c, step.id, &condensed_nothing()).unwrap();
+        assert_eq!(count(&mut c, "transparency_steps"), 6);
+        execute(
+            &mut c,
+            "DELETE FROM papers WHERE id = ?",
+            &[Value::from(p.as_str())],
+        )
+        .unwrap();
+        for table in ["transparency_runs", "transparency_steps"] {
+            assert_eq!(count(&mut c, table), 0, "{table}");
+        }
+    }
+
     /// A done re-check must answer the statement it asked: one that judges
     /// only another is Corrupt, or the view would show the question's
     /// condensed answer in its place (#198). Its own statement is enough.
