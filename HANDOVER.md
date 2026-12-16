@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-15 (this session: the re-pin to bmlib PR #882 and
-bmlib #876's flag in the Transparency tab. Earlier sessions are in git
-history)._
+_Last updated: 2026-12-16 (this session: the state after PR #208; the work
+itself was bmlib #858, which needs nothing here). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -51,15 +51,9 @@ built*.
   bmlib #878 (PR #203); #204's clock with the re-pin to bmlib #880 (PR
   #205); #206's estimate (PR #207: a step settling in under a second is
   left out of the average, and *taking longer than expected* never shows
-  before 3 minutes). Their hand checks are owed (below).
-- **On this branch** (`feat/registry-id-in-quotes-876`, no migration, no
-  plan): the re-pin to bmlib PR #882, and `RegistryIdView.id_in_quotes`
-  from bmlib's `RegistryId::id_in_quotes`. The Transparency tab says of a
-  registry ID whose located quote does not print it *its quote does not
-  give this ID* (`registryIdNote`; a lost quote still reads *its quote was
-  not found in the paper*). Derived when the run is read, so stored runs
-  show it too (in DECISIONS, *Transparency*). Tests at head: core 954
-  passed and 1 ignored, src-tauri 130, vitest 422.
+  before 3 minutes); bmlib #876's note in the Transparency tab with the
+  re-pin to bmlib #882 (PR #208). Their hand checks are owed (below). Tests
+  at head: core 954 passed and 1 ignored, src-tauri 130, vitest 422.
 
 ## Next
 
