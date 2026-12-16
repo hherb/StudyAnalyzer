@@ -1557,6 +1557,7 @@ fn contract() -> Value {
         "evidence_condensed": EvidenceEvent::Condensed,
         "evidence_other": EvidenceEvent::Other { stage: "s".into(), message: "m".into() },
         "appraisal_event_progress": AppraisalEvent::Progress { done: 6, failed: 1, total: 11 },
+        "appraisal_event_unread": AppraisalEvent::Unread,
         "open_ready": OpenOutcome::Ready {
             paper_id: "p1".into(),
             notices: vec!["n".into()],

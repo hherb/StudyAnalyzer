@@ -231,6 +231,7 @@
         running={appraisal.running}
         stopping={appraisal.stopping}
         clock={appraisal.clock}
+        runNote={appraisal.runNote}
         idle={!appraisal.working && !appraisal.settingAside}
         notice={appraisal.notice}
         {current}

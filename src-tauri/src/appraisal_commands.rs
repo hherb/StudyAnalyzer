@@ -5,7 +5,8 @@
 //! The paired run shares the evidence weight's one slot (`evidence_stop`;
 //! stopping it is `stop_evidence`), and records in `evidence_appraisal`
 //! which appraisal holds it. Its events reach the tab only as counts
-//! ([`AppraisalEvent::Progress`]). A view served once the appraisal is
+//! ([`AppraisalEvent::Progress`]), or as the word that they could not be
+//! read ([`AppraisalEvent::Unread`]). A view served once the appraisal is
 //! revealed marks the paired run shown to its reviewer
 //! (`evidence_store::mark_shown`).
 //!
@@ -404,8 +405,10 @@ fn paired_model(
 /// Where a paired run's events go: each one, whatever it says, as the run's
 /// counts ([`appraisal_view::progress`], read on `db`, a connection of its
 /// own), so no label reaches the tab, yet condensing shows that the run goes
-/// on (#202). A count that cannot be read, or a send that cannot reach the
-/// window, is logged.
+/// on (#202). A count that cannot be read is logged and said to the tab
+/// ([`AppraisalEvent::Unread`], without the reason, which may quote what the
+/// run found), so a bar standing still for it does not read as a slow step. A
+/// send that cannot reach the window is logged.
 fn progress_sink(
     db: rusqlite::Connection,
     appraisal_id: i64,
@@ -413,16 +416,15 @@ fn progress_sink(
 ) -> Arc<dyn Fn(EvidenceEvent) + Send + Sync> {
     let channel = on_event.clone();
     let db = Mutex::new(db);
-    Arc::new(
-        move |_| match appraisal_view::progress(&mut *lock(&db), appraisal_id) {
-            Ok(e) => {
-                if let Err(e) = channel.send(e) {
-                    log::warn!("an appraisal event could not reach the window: {e}");
-                }
-            }
-            Err(e) => log::warn!("appraisal {appraisal_id}: its progress could not be read: {e}"),
-        },
-    )
+    Arc::new(move |_| {
+        let event = appraisal_view::progress(&mut *lock(&db), appraisal_id).unwrap_or_else(|e| {
+            log::warn!("appraisal {appraisal_id}: its progress could not be read: {e}");
+            AppraisalEvent::Unread
+        });
+        if let Err(e) = channel.send(event) {
+            log::warn!("an appraisal event could not reach the window: {e}");
+        }
+    })
 }
 
 /// Runs appraisal `appraisal_id`'s paired run (`evidence::run_paired`) on
@@ -1012,6 +1014,23 @@ mod tests {
             .collect();
         let counts = serde_json::json!({"kind": "progress", "done": 0, "failed": 0, "total": 1});
         assert_eq!(sent, [counts.clone(), counts]);
+    }
+
+    /// A count that cannot be read (here a database without the tables) is
+    /// said to the tab, without the store's reason (#202).
+    #[test]
+    fn an_unreadable_count_is_said_without_its_reason() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let got = sent.clone();
+        let events = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(json) = body {
+                lock(&got).push(json);
+            }
+            Ok(())
+        });
+        let sink = progress_sink(rusqlite::Connection::open_in_memory().unwrap(), 1, &events);
+        sink(EvidenceEvent::Condensed);
+        assert_eq!(*lock(&sent), [r#"{"kind":"unread"}"#]);
     }
 
     /// A paper without full text starts no appraisal; a mark arrives in

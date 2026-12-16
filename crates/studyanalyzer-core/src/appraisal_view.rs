@@ -358,8 +358,8 @@ pub struct AppraisalView {
     pub compare: Option<CompareView>,
 }
 
-/// What arrives while an appraisal's paired run works: counts only, never a
-/// step's label or anything it found.
+/// What arrives while an appraisal's paired run works: counts, or that they
+/// could not be read; never a step's label or anything it found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AppraisalEvent {
@@ -375,6 +375,11 @@ pub enum AppraisalEvent {
         /// Steps planned so far.
         total: usize,
     },
+    /// The run goes on, but its counts could not be read just now (#202), so
+    /// the tab can say why its bar stands still. It carries no reason: a
+    /// store error may quote what the run found, so the reason is only
+    /// logged.
+    Unread,
 }
 
 /// The progress of appraisal `appraisal_id`'s latest paired run: its steps
@@ -1175,6 +1180,7 @@ mod tests {
                 failed,
                 total,
             } => (done, failed, total),
+            AppraisalEvent::Unread => panic!("progress never answers Unread"),
         };
         assert_eq!(counts(&mut c), (0, 0, 0));
         let run = create_run(&mut c, &p, cid, "m", Some(aid)).unwrap();

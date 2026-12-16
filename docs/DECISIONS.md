@@ -710,9 +710,16 @@ in flight and what is owed stays in `HANDOVER.md`.
   `AppraisalEvent::Progress`, sent for every event of the run, condensing
   too, so its silence is measured as the others' is (#202); PICO has none
   (one call). An event with no count keeps the last one.
+- **A paired run's count that cannot be read is said** (#202 point 4):
+  the sink sends `AppraisalEvent::Unread`, and the bar, in the tab and on
+  the Overview, shows `PROGRESS_UNREAD` until the next count comes, so a
+  bar standing still for it is not taken for a slow step. The words are
+  fixed and the store's reason is only logged: it may quote what the run
+  found, which a blind reader must not see.
 - **A failed step is settled** (#192): the bar fills to done + failed, the
-  count reads *5 of 17 steps, 1 failed*, and the estimate counts it as a
-  step finished. PRISMA's and transparency's counts carry no `failed`: a
+  count reads *5 of 17 steps, 1 failed* (*Step 3, 1 failed* while the total
+  is not known, which no run reaches today; #202 point 5), and the estimate
+  counts it as a step finished. PRISMA's and transparency's counts carry no `failed`: a
   failed part or step ends the call and *Continue* asks it again, and a
   PRISMA part stored already failed (items left out twice) is not begun in
   that call, so none is ever counted (#202).

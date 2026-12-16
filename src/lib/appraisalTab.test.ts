@@ -9,6 +9,7 @@ import {
   outcomeDraft,
   overallToggle,
   overrideToggle,
+  PROGRESS_UNREAD,
   sourcesTick,
 } from "./appraisal";
 import { AppraisalTab, appraisalWritesSettled, type AppraisalTabOptions } from "./appraisalTab.svelte";
@@ -69,10 +70,17 @@ describe("opening", () => {
   test("continues a pending paired run on its own, its events to the clock", async () => {
     api.appraisal.mockResolvedValue(answering);
     const clocks: unknown[] = [];
+    const notes: unknown[] = [];
     const { t, views } = tab();
     api.runAppraisal.mockImplementation(async (_id: number, _again: boolean, on: (e: AppraisalEvent) => void) => {
       on({ kind: "progress", done: 4, failed: 0, total: 13 });
       clocks.push(t.clock.count, t.clock.startedAt === null);
+      // A count that could not be read keeps the last one and is said (#202); the next count unsays it.
+      on({ kind: "unread" });
+      notes.push(t.runNote, t.clock.count);
+      on({ kind: "progress", done: 5, failed: 0, total: 13 });
+      notes.push(t.runNote);
+      on({ kind: "unread" });
       return done;
     });
     await t.open(1);
@@ -82,6 +90,9 @@ describe("opening", () => {
     expect(t.running).toBe(false);
     expect(clocks).toEqual([{ done: 4, failed: 0, total: 13 }, false]);
     expect([t.clock.startedAt, t.clock.count]).toEqual([null, null]);
+    expect(notes).toEqual([PROGRESS_UNREAD, { done: 4, failed: 0, total: 13 }, null]);
+    // The note ends with the run.
+    expect(t.runNote).toBeNull();
     expect(views.at(-1)).toEqual(done);
     // Opened once: a second open loads nothing.
     await t.open(1);

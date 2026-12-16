@@ -13,7 +13,7 @@ import {
 } from "./appraisal";
 import type { EvidenceCite } from "./evidence";
 import { runFailure, type PicoNotice } from "./pico";
-import { RunClock, appraisalCount } from "./runStatus.svelte";
+import { RunClock, appraisalCount, appraisalNote } from "./runStatus.svelte";
 
 /** What the appraisal's state needs from its host. */
 export interface AppraisalTabOptions {
@@ -73,6 +73,8 @@ export class AppraisalTab {
   stopping = $state(false);
   /** The paired run's start and latest count, for its status bar (counts only, never a step's label). */
   readonly clock = new RunClock();
+  /** What the paired run's bar says under its counts: that the latest could not be read (`appraisalNote`); null otherwise and while none goes. */
+  runNote = $state<string | null>(null);
   /** Why an automatic run did not start: a missing model or key, or a text not yet confirmed. */
   notice = $state<PicoNotice | null>(null);
   /** Whether the appraisal is loading or being started. */
@@ -372,6 +374,7 @@ export class AppraisalTab {
       next = await api.runAppraisal(id, again, (event) => {
         if (!this.running) return;
         this.clock.see(appraisalCount(event), Date.now());
+        this.runNote = appraisalNote(event);
       });
     } catch (e) {
       const err = api.toCommandError(e);
@@ -382,7 +385,8 @@ export class AppraisalTab {
     } finally {
       this.running = false;
       this.stopping = false;
-        this.clock.end();
+      this.clock.end();
+      this.runNote = null;
       ended();
     }
     const known = this.edits === edits ? next : null;

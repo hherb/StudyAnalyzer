@@ -9,8 +9,9 @@
    * Draws nothing while the clock is not running.
    * `clock`: the run's clock, kept by its tab controller.
    * `heading`: the run's name, on the Overview; left out in its own tab.
-   * `note`: the tab's running note (`runningNote`); left out for the blinded
-   *   appraisal, whose bar shows counts and times only.
+   * `note`: the tab's running note (`runningNote`); for the blinded
+   *   appraisal, whose bar shows counts and times only, just that its counts
+   *   could not be read (`appraisalNote`).
    * `stopping`: whether the stop was pressed, so *Stop* waits.
    * `onstop`: *Stop*; left out where a run is not stopped (the Overview).
    */

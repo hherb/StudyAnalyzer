@@ -2,7 +2,7 @@ import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
 import RunStatus from "../components/RunStatus.svelte";
 import type { EvidenceEvent, PrismaEvent, TransparencyEvent } from "./api";
-import { MACHINE } from "./appraisal";
+import { MACHINE, PROGRESS_UNREAD } from "./appraisal";
 import { runningNote as evidenceNote } from "./evidence";
 import { runningNote as prismaNote } from "./prisma";
 import { runningNote as transparencyNote } from "./transparency";
@@ -11,6 +11,7 @@ import {
   RunClock,
   anyEnded,
   appraisalCount,
+  appraisalNote,
   overviewRuns,
   type Going,
   countLine,
@@ -57,7 +58,9 @@ describe("the words", () => {
   test("the count names failed steps apart, and the step begun follows them (#192)", () => {
     expect(countLine({ done: 5, failed: 0, total: 17 })).toBe("5 of 17 steps");
     expect(countLine({ done: 5, failed: 1, total: 17 })).toBe("5 of 17 steps, 1 failed");
-    expect(countLine({ done: 1, failed: 1, total: null })).toBe("Step 3");
+    expect(countLine({ done: 1, failed: 0, total: null })).toBe("Step 2");
+    // Latent today (#202): a failed step before the total is known is still named.
+    expect(countLine({ done: 1, failed: 1, total: null })).toBe("Step 3, 1 failed");
   });
 
   test("the bar: done of planned, never past full; indeterminate without a total", () => {
@@ -103,6 +106,12 @@ describe("the counts of each run's events", () => {
 
   test("the appraisal's progress is its counts", () => {
     expect(appraisalCount({ kind: "progress", done: 4, failed: 1, total: 13 })).toEqual({ done: 4, failed: 1, total: 13 });
+  });
+
+  test("an appraisal's unread count keeps the last one and is said in fixed words (#202)", () => {
+    expect(appraisalCount({ kind: "unread" })).toBeNull();
+    expect(appraisalNote({ kind: "unread" })).toBe(PROGRESS_UNREAD);
+    expect(appraisalNote({ kind: "progress", done: 4, failed: 1, total: 13 })).toBeNull();
   });
 });
 
@@ -345,15 +354,17 @@ describe("the Overview's runs", () => {
     progress,
     clock: new RunClock(),
   });
+  /** No appraisal's paired run goes. */
+  const noAppraisal = { ...going(false), runNote: null };
 
   test("none running, none shown", () => {
-    expect(overviewRuns(going(false), going(false), going(false), going(false))).toEqual([]);
+    expect(overviewRuns(going(false), noAppraisal, going(false), going(false))).toEqual([]);
   });
 
   test("two at once, each under its own name with its tab's note", () => {
     const step: EvidenceEvent = { kind: "step", label: "Study design", done: 0, failed: 0, total: null };
     const part: PrismaEvent = { kind: "part", index: 3, of: 9, label: "Methods 5–13c" };
-    const runs = overviewRuns(going(true, step), going(false), going(true, part), going(false));
+    const runs = overviewRuns(going(true, step), noAppraisal, going(true, part), going(false));
     expect(runs.map((r) => [r.name, r.note])).toEqual([
       [RUN_NAMES.evidence, evidenceNote(step, false)],
       [RUN_NAMES.prisma, prismaNote(part, false)],
@@ -362,16 +373,22 @@ describe("the Overview's runs", () => {
 
   test("a transparency run comes last, with its tab's note", () => {
     const t: TransparencyEvent = { kind: "step", index: 2, of: 4, label: "Re-check: Funding" };
-    const runs = overviewRuns(going(false), going(false), going<PrismaEvent>(true), going(true, t));
+    const runs = overviewRuns(going(false), noAppraisal, going<PrismaEvent>(true), going(true, t));
     expect(runs.map((r) => [r.name, r.note])).toEqual([
       [RUN_NAMES.prisma, prismaNote(null, false)],
       [RUN_NAMES.transparency, transparencyNote(t, false)],
     ]);
   });
 
-  test("the blinded appraisal's run is headed MACHINE, with no note", () => {
-    const runs = overviewRuns(going(false), going(true), going(false), going(false));
-    expect(runs.map((r) => [r.name, r.note])).toEqual([[MACHINE, null]]);
+  test("the blinded appraisal's run is headed MACHINE, with no note but that its counts could not be read", () => {
+    const quiet = { ...going(true), runNote: null };
+    expect(overviewRuns(going(false), quiet, going(false), going(false)).map((r) => [r.name, r.note])).toEqual([
+      [MACHINE, null],
+    ]);
+    const unread = { ...going(true), runNote: PROGRESS_UNREAD };
+    expect(overviewRuns(going(false), unread, going(false), going(false)).map((r) => r.note)).toEqual([
+      PROGRESS_UNREAD,
+    ]);
   });
 
   test("a run ended when a name it had is gone", () => {

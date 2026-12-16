@@ -108,6 +108,20 @@ describe("marks", () => {
     expect(transparencyMarks(RUN, { key: citeKeys.funder(1), index: 0 })).toEqual([]);
   });
 
+  test("a conflict's or a registry ID's citation in focus marks its own group only", () => {
+    const span = { start: 40, end: 51 };
+    const located = { span, text: "NCT01234567", similarity: 1, exact: true };
+    const withId = run({
+      registry_ids: [{ ...RUN.registry_ids[0], quotes: { ...RUN.registry_ids[0].quotes, citations: [located] } }],
+    });
+    expect(transparencyMarks(withId, { key: citeKeys.conflict(0), index: 0 })).toEqual([
+      { span: RUN.conflicts[0].quotes.citations[0].span, current: true },
+    ]);
+    expect(transparencyMarks(withId, { key: citeKeys.registryId(0), index: 0 })).toEqual([{ span, current: true }]);
+    // The fixture's own registry ID has no located quote: nothing to mark.
+    expect(transparencyMarks(RUN, { key: citeKeys.registryId(0), index: 0 })).toEqual([]);
+  });
+
   test("the IDs found in the text mark as a group of their own", () => {
     const found = run({ found_ids: [{ id: "ISRCTN12345678", span: { start: 3, end: 17 } }] });
     expect(transparencyMarks(found, { key: citeKeys.found, index: 0 })).toEqual([
@@ -150,5 +164,9 @@ describe("the run's lifecycle", () => {
     expect(runCaption(run({ earlier_rules: true }), RUN.canonical_id + 1)).toMatch(
       / · on an earlier version of the text · made with an earlier prompt$/,
     );
+    // A paper sent whole: the model and the time only.
+    const whole = runCaption(run({ condensed_from_chars: null }), RUN.canonical_id);
+    expect(whole).toMatch(/^anthropic:claude · /);
+    expect(whole.split(" · ")).toHaveLength(2);
   });
 });

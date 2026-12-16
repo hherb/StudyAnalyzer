@@ -20,6 +20,7 @@
    * `view`: the appraisal to show.
    * `running` / `stopping`: its paired run goes / its stop was pressed.
    * `clock`: the paired run's clock, for its status bar: counts and times only.
+   * `runNote`: that the run's counts could not be read just now, or null.
    * `idle`: nothing runs or loads here, so actions may start.
    * `notice`: why an automatic run did not start, or null (`onsettings` when Settings can fix it).
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
@@ -64,6 +65,7 @@
     running,
     stopping,
     clock,
+    runNote,
     idle,
     notice,
     current,
@@ -88,6 +90,7 @@
     running: boolean;
     stopping: boolean;
     clock: RunClock;
+    runNote: string | null;
     idle: boolean;
     notice: PicoNotice | null;
     current: EvidenceCite | null;
@@ -144,7 +147,7 @@
 <section class="machine" data-area="machine" aria-label="The machine">
   {#if running}
     <!-- counts and times only: the paired run's steps are never named before the reveal -->
-    <RunStatus {clock} />
+    <RunStatus {clock} note={runNote} />
   {:else if view.machine.run_id !== null}
     <p class="line" aria-live="polite">{machineLine(view.machine)}</p>
   {/if}

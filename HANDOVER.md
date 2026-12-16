@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-16 (this session: the state after PR #208; the work
-itself was bmlib #858, which needs nothing here). Earlier sessions are in git
+_Last updated: 2026-12-16 (this session: #202's last two points, #195's
+test gaps and the re-pin to bmlib #884). Earlier sessions are in git
 history._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -20,14 +20,16 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `05d30ea9`, bmlib
-  PR #882's merge (2026-12-15): `RegistryId::id_in_quotes` (bmlib #876),
-  and with it bmlib PR #881 (bmlib #879: an empty JATS element's close no
-  longer re-reads its parent's buffer; no converter version change, still
-  `jats-4`). The pin before (PR #880) parted the paragraphs and list items
-  of one JATS table cell (bmlib #877) and brought `jats-4`: stored JATS
-  texts re-derive on their next open unless something points into them.
-  What each pin brought: `git log -p Cargo.toml` and this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0766cd3c`, bmlib
+  PR #884's merge (2026-12-15; bmlib #883: the markers of one `<aff>` are
+  read once; no converter version change, still `jats-4`). The pin before
+  (PR #882) brought `RegistryId::id_in_quotes` (bmlib #876). `jats-4`
+  (bmlib PR #880) parted the paragraphs and list items of one JATS table
+  cell: stored JATS texts re-derive on their next open unless something
+  points into them. Open in bmlib: PR #886 (bmlib #873, a `<table-wrap>`'s
+  tables; it may bring a new converter version) and PR #887 (bmlib #858,
+  needs nothing here). What each pin brought: `git log -p Cargo.toml` and
+  this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -52,25 +54,27 @@ built*.
   #205); #206's estimate (PR #207: a step settling in under a second is
   left out of the average, and *taking longer than expected* never shows
   before 3 minutes); bmlib #876's note in the Transparency tab with the
-  re-pin to bmlib #882 (PR #208). Their hand checks are owed (below). Tests
-  at head: core 954 passed and 1 ignored, src-tauri 130, vitest 422.
+  re-pin to bmlib #882 (PR #208). Their hand checks are owed (below).
+- **In PR #210** (open): #202's points 4 and 5 (a paired run's count
+  that cannot be read is said under its bar, in fixed words; *Step n*
+  keeps *, 1 failed*), which closes #202; the tests #195 listed; the
+  re-pin to bmlib #884. Tests at head: core 965 passed and 1 ignored,
+  src-tauri 133, vitest 424.
 
 ## Next
 
-1. **The reviews' follow-ups left.** **#189** keeps one item: a 3xx from
-   the export URL, unconfirmed (the retraction hand check's first download
-   would show it). **#195** keeps what needs a call or has no use yet (the
-   issue's comment on PR #200 lists each): an unreadable earlier run opened
-   from the history shows the error banner, not the tab's held-apart note;
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+   tab's step 5): no review follow-up with code to write is left. **#189**
+   keeps one item: a 3xx from the export URL, unconfirmed (the retraction
+   hand check's first download would show it). **#195** keeps what needs a
+   call or has no use yet: an unreadable earlier run opened from the
+   history shows the error banner, not the tab's held-apart note;
    `check_shape` goes by today's statements (due when a prompt version adds
    one); a second `open` resolving before the first's automatic run
-   (nothing reaches it today); and the rest of the low-rated tests. That a
-   newer build's run reads *earlier prompt* stays (the maintainer's call,
-   2026-12-11). **#202** keeps points 4 and 5, both minor: a paired run's
-   count that cannot be read is only logged, and a failed count is left out
-   while the total is unknown (cannot happen today). What comes after is
-   the maintainer's pick from ROADMAP (*Later*, or the Evidence weight
-   tab's step 5).
+   (nothing reaches it today). That a newer build's run reads *earlier
+   prompt* stays (the maintainer's call, 2026-12-11). When bmlib PR #886
+   merges, re-pin (and say in the PR what its converter version does to
+   stored JATS texts).
 2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
@@ -96,6 +100,14 @@ built*.
 
 ## Owed by the maintainer
 
+- **Look over #202 point 4's note** (it needs a paired run whose counts
+  cannot be read, which a click-through cannot arrange: the database is
+  WAL, so a held lock stops no read; the tests pin the event and the
+  words): under the blinded appraisal's bar, and under *The machine's
+  assessment* on the Overview, *The run's progress could not be read just
+  now, so the count may be behind. The run itself goes on.*, gone with the
+  next count. The reason is in the log only (it may quote what the run
+  found).
 - **Hand check of bmlib #876's note** (`pnpm tauri dev`; a model that names
   a wrong registry ID is hard to arrange, so edit a stored run: in
   `transparency_steps.reply_json` change one digit of a registry ID's `id`

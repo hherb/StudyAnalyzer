@@ -919,9 +919,14 @@ mod tests {
             k(TransparencyRunError::TooLong { window: None }),
             ErrorKind::InvalidInput
         );
+        let earlier = c(TransparencyRunError::EarlierRules);
         assert_eq!(
-            k(TransparencyRunError::EarlierRules),
-            ErrorKind::InvalidInput
+            (earlier.kind, earlier.message.as_str()),
+            (
+                ErrorKind::InvalidInput,
+                "This transparency run was made with an earlier prompt, so it cannot be \
+                 continued; re-run it instead."
+            )
         );
         assert_eq!(k(TransparencyRunError::Cancelled), ErrorKind::Cancelled);
         assert_eq!(

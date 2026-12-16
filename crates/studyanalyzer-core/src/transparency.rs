@@ -494,7 +494,7 @@ fn cancelled(stop: &AtomicBool) -> Result<(), TransparencyRunError> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::config::MIN_REPLY_TOKENS;
+    use crate::config::{MIN_REPLY_TOKENS, UNKNOWN_WINDOW_FIT_TOKENS};
     use crate::identifiers::Identifiers;
     use crate::intake::SourceKind;
     use crate::store::{
@@ -795,6 +795,46 @@ pub(crate) mod tests {
         // The question is announced as the only step; its reply adds four.
         assert_eq!(steps(&events), vec![(1, 1), (2, 5), (3, 5), (4, 5), (5, 5)]);
         assert_eq!(labels(&events).last().unwrap(), "Re-check: Registration");
+        // The condenser's progress reaches the listener as this tab's events,
+        // after the step that condenses was announced.
+        let events = events.lock().unwrap();
+        let first = |wanted: fn(&TransparencyEvent) -> bool| events.iter().position(wanted);
+        let condensing = first(|e| matches!(e, TransparencyEvent::Condensing { batch: 1, .. }));
+        let condensed = first(|e| matches!(e, TransparencyEvent::Condensed));
+        assert!(Some(0) < condensing && condensing < condensed, "{events:?}");
+    }
+
+    /// Each condensation event of PICO's is this tab's, field for field.
+    #[test]
+    fn condensation_events_are_pico_s() {
+        let condensing = PicoEvent::Condensing {
+            batch: 2,
+            batches: 3,
+            level: 1,
+        };
+        assert_eq!(
+            TransparencyEvent::from(condensing),
+            TransparencyEvent::Condensing {
+                batch: 2,
+                batches: 3,
+                level: 1
+            }
+        );
+        assert_eq!(
+            TransparencyEvent::from(PicoEvent::Condensed),
+            TransparencyEvent::Condensed
+        );
+        let other = PicoEvent::Other {
+            stage: "s".into(),
+            message: "m".into(),
+        };
+        assert_eq!(
+            TransparencyEvent::from(other),
+            TransparencyEvent::Other {
+                stage: "s".into(),
+                message: "m".into()
+            }
+        );
     }
 
     /// A failure after the retries fails the step; Continue asks it again,
@@ -1084,12 +1124,161 @@ pub(crate) mod tests {
             Err(TransparencyRunError::TooLong { window: Some(64) })
         ));
         assert!(chat.asked.is_empty());
-        let n = bmlib::db::fetch_one(&mut c, "SELECT count(*) AS n FROM transparency_runs", &[])
+        assert_eq!(run_count(&mut c), 0);
+    }
+
+    /// The transparency runs stored in `c`.
+    fn run_count(c: &mut Connection) -> i64 {
+        bmlib::db::fetch_one(c, "SELECT count(*) AS n FROM transparency_runs", &[])
             .unwrap()
             .unwrap()
             .get_i64("n")
-            .unwrap();
-        assert_eq!(n, 0);
+            .unwrap()
+    }
+
+    /// A text that neither passed the full-text check nor was confirmed, and
+    /// a stop set before the run starts, ask nothing and store no run.
+    #[test]
+    fn an_unconfirmed_text_and_an_early_stop_store_nothing() {
+        let model = FakeModel;
+        let mut chat = FakeChat::new(|_, asked| answer(asked, |_| "reported"));
+        let mut c = open_memory_store().unwrap();
+        let p = create_paper(&mut c, &Identifiers::default(), Some("T")).unwrap();
+        let md = "Just a body.\n";
+        let canonical = canonical_from_markdown(md);
+        let source = NewSource {
+            kind: SourceKind::Markdown,
+            origin: "paste".into(),
+            file_name: None,
+            bytes: md.as_bytes().to_vec(),
+            decoded: None,
+        };
+        let sid = save_source(&mut c, &p, source, SourcePlace::App).unwrap();
+        let a = assess_full_text(&canonical).unwrap();
+        save_canonical(&mut c, &p, sid, &canonical, &a).unwrap();
+        let stop = AtomicBool::new(false);
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::NotFullText)), "{r:?}");
+        assert_eq!(run_count(&mut c), 0);
+
+        let (mut c, p, _) = store_with(TRIAL);
+        let stop = AtomicBool::new(true);
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = run_transparency(&mut ctx, &p, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::Cancelled)), "{r:?}");
+        assert_eq!(run_count(&mut c), 0);
+        assert!(chat.asked.is_empty());
+    }
+
+    /// Continue with the stop already set, or with a window too small for the
+    /// paper, asks nothing and leaves a failed step failed, with its error;
+    /// Continue on a run that is not stored says so.
+    #[test]
+    fn a_refused_continue_leaves_failed_steps_failed() {
+        let (mut c, p, cid) = store_with(TRIAL);
+        let stop = AtomicBool::new(false);
+        let model = FakeModel;
+        let mut chat = FakeChat::new(|_, _| refused());
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        run_transparency(&mut ctx, &p, &stop).unwrap_err();
+        let id = latest_run(&mut c, &p, cid).unwrap().unwrap();
+        let failed = stored(&mut c, id).steps[0].clone();
+        assert_eq!(failed.status, StepStatus::Failed);
+
+        stop.store(true, Ordering::SeqCst);
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = continue_transparency(&mut ctx, id, &stop);
+        assert!(matches!(r, Err(TransparencyRunError::Cancelled)), "{r:?}");
+        stop.store(false, Ordering::SeqCst);
+        let mut ctx = context(&mut c, &mut chat, &model, Some(64), Arc::default());
+        let r = continue_transparency(&mut ctx, id, &stop);
+        assert!(
+            matches!(r, Err(TransparencyRunError::TooLong { window: Some(64) })),
+            "{r:?}"
+        );
+        let after = stored(&mut c, id).steps[0].clone();
+        assert_eq!(
+            (after.status, after.error),
+            (StepStatus::Failed, failed.error)
+        );
+        assert_eq!(chat.asked.len(), 1);
+
+        let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
+        let r = continue_transparency(&mut ctx, id + 1, &stop);
+        assert!(
+            matches!(r, Err(TransparencyRunError::Store(StoreError::NotFound(_)))),
+            "{r:?}"
+        );
+    }
+
+    /// The refusals PICO shares read as PICO's; a stop and an earlier prompt
+    /// have this tab's words; the rest read as the error they carry.
+    #[test]
+    fn errors_in_words() {
+        type E = TransparencyRunError;
+        for (ours, pico) in [
+            (E::NoFullText, PicoRunError::NoFullText),
+            (E::NotFullText, PicoRunError::NotFullText),
+            (
+                E::TooLong { window: Some(64) },
+                PicoRunError::TooLong { window: Some(64) },
+            ),
+            (
+                E::TooLong { window: None },
+                PicoRunError::TooLong { window: None },
+            ),
+        ] {
+            assert_eq!(ours.to_string(), pico.to_string());
+        }
+        assert_eq!(
+            E::Cancelled.to_string(),
+            "The transparency assessment was stopped."
+        );
+        assert_eq!(
+            E::EarlierRules.to_string(),
+            "This transparency run was made with an earlier prompt, so it cannot be continued; \
+             re-run it instead."
+        );
+        assert_eq!(
+            E::Proposal(ProposalError::Stopped).to_string(),
+            ProposalError::Stopped.to_string()
+        );
+        let store = StoreError::NotFound("transparency run 7".into());
+        assert_eq!(
+            E::from(StoreError::NotFound("transparency run 7".into())).to_string(),
+            store.to_string()
+        );
+        assert_eq!(E::Internal("a defect".into()).to_string(), "a defect");
+    }
+
+    /// The paper's budget is what the window leaves after the reply, the
+    /// question and the title, and none below the minimum; an unknown window
+    /// is sized as the one assumed.
+    #[test]
+    fn the_budget_is_what_the_window_leaves() {
+        let tight = tight_window().unwrap();
+        assert_eq!(
+            budget_chars(Some(tight - 64), MIN_REPLY_TOKENS, "Statins trial"),
+            None
+        );
+        let least = budget_chars(Some(tight), MIN_REPLY_TOKENS, "Statins trial").unwrap();
+        assert!(least >= TRANSPARENCY_MIN_BUDGET_CHARS);
+        let wide = budget_chars(WIDE, MIN_REPLY_TOKENS, "Statins trial").unwrap();
+        assert!(wide > least);
+        // A larger reply and a longer title each leave the paper less.
+        assert!(budget_chars(WIDE, MIN_REPLY_TOKENS + 1000, "Statins trial").unwrap() < wide);
+        assert!(
+            budget_chars(WIDE, MIN_REPLY_TOKENS, &"Statins trial ".repeat(100)).unwrap() < wide
+        );
+        assert_eq!(
+            budget_chars(None, MIN_REPLY_TOKENS, "Statins trial"),
+            budget_chars(
+                Some(UNKNOWN_WINDOW_FIT_TOKENS),
+                MIN_REPLY_TOKENS,
+                "Statins trial"
+            )
+        );
     }
 
     /// The labels the status line and the failed-step lines use.

@@ -640,6 +640,101 @@ mod tests {
         assert!(!v.statements[1].rechecked);
     }
 
+    /// A re-check that again finds nothing is still the shown answer: the
+    /// statement reads as re-checked, with its first judgement, nothing is
+    /// owed, and the facts follow the re-check, so the question's unbacked
+    /// funder is gone.
+    #[test]
+    fn a_recheck_that_finds_nothing_is_still_shown() {
+        let (mut c, _, id) = condensed_run();
+        let step = pending_steps(&mut c, id).unwrap()[0].id;
+        let mut r = reply(vec![judged(
+            Statement::Funding,
+            Judgement::NotReported,
+            vec![],
+        )]);
+        r.condensed_from_chars = Some(9000);
+        save_step(&mut c, step, &r).unwrap();
+        let v = transparency_run_view(&mut c, id).unwrap();
+        assert_eq!(v.status, RunStatus::Complete);
+        let funding = &v.statements[0];
+        assert_eq!(funding.judgement.as_deref(), Some("not_reported"));
+        assert_eq!(funding.first_judgement.as_deref(), Some("not_reported"));
+        assert!(funding.rechecked && !funding.recheck_owed);
+        assert!(v.funders.is_empty());
+    }
+
+    /// Once registration was re-checked, the IDs found in the text leave out
+    /// those the re-check named, not the question's.
+    #[test]
+    fn found_ids_follow_the_recheck_of_registration() {
+        let (mut c, p, cid) = store_with(PAPER);
+        let id = create_run(&mut c, &p, cid, "m").unwrap();
+        let step = pending_steps(&mut c, id).unwrap()[0].id;
+        let mut nothing = reply(
+            Statement::ALL
+                .iter()
+                .map(|s| judged(*s, Judgement::NotReported, vec![]))
+                .collect(),
+        );
+        nothing.condensed_from_chars = Some(9000);
+        save_step(&mut c, step, &nothing).unwrap();
+        let found = |c: &mut Connection| -> Vec<String> {
+            let v = transparency_run_view(c, id).unwrap();
+            v.found_ids.into_iter().map(|f| f.id).collect()
+        };
+        assert_eq!(found(&mut c), vec!["NCT01234567", "ISRCTN12345678"]);
+        let recheck = pending_steps(&mut c, id)
+            .unwrap()
+            .into_iter()
+            .find(|s| s.statement == Some(Statement::Registration))
+            .unwrap();
+        let also = cite(&mut c, &p, "See also ISRCTN12345678.");
+        let mut r = reply(vec![judged(
+            Statement::Registration,
+            Judgement::Reported,
+            vec![also.clone()],
+        )]);
+        r.registry_ids = vec![RegistryId {
+            id: "ISRCTN12345678".into(),
+            quoted: quoted(vec![also]),
+        }];
+        save_step(&mut c, recheck.id, &r).unwrap();
+        assert_eq!(found(&mut c), vec!["NCT01234567"]);
+        let v = transparency_run_view(&mut c, id).unwrap();
+        assert_eq!(v.registry_ids[0].id, "ISRCTN12345678");
+    }
+
+    /// A stored span that lies outside the run's text is Corrupt, naming the
+    /// run and the span; as the newest run it is held apart, not shown.
+    #[test]
+    fn a_span_outside_the_text_is_corrupt() {
+        let (mut c, p, cid) = store_with(PAPER);
+        let id = create_run(&mut c, &p, cid, "m").unwrap();
+        let step = pending_steps(&mut c, id).unwrap()[0].id;
+        let mut beyond = cite(&mut c, &p, "Funded by Pfizer.");
+        beyond.start += 10_000;
+        beyond.end += 10_000;
+        let r = reply(
+            Statement::ALL
+                .iter()
+                .map(|s| judged(*s, Judgement::Reported, vec![beyond.clone()]))
+                .collect(),
+        );
+        save_step(&mut c, step, &r).unwrap();
+        let why = match transparency_run_view(&mut c, id) {
+            Err(StoreError::Corrupt(why)) => why,
+            other => panic!("expected a corrupt run, got {other:?}"),
+        };
+        assert!(
+            why.starts_with(&format!("transparency run {id}: span "))
+                && why.ends_with(" is outside the text"),
+            "{why}"
+        );
+        let v = transparency_view(&mut c, &p).unwrap();
+        assert_eq!((v.current, v.current_error), (None, Some(why)));
+    }
+
     /// IDs found in the text leave out the model's and the reference list's;
     /// spans are UTF-16, past the astral title.
     #[test]
@@ -797,6 +892,25 @@ mod tests {
         );
         assert!(!covered.contains("Appendix"), "{covered:?}");
         assert!(reference_spans(&canonical_from_markdown("# T\n\n## Methods\n\nM.\n")).is_empty());
+    }
+
+    /// An upper-case heading is found, and a list no section follows runs to
+    /// the text's end, nested sections included.
+    #[test]
+    fn reference_spans_run_to_the_end_of_the_text() {
+        let text = canonical_from_markdown(
+            "# T\n\n## Methods\n\nM.\n\n## REFERENCES\n\nR1.\n\n### Web\n\nR2.\n",
+        );
+        let spans = reference_spans(&text);
+        assert_eq!(spans.len(), 1);
+        let (start, end) = spans[0];
+        assert_eq!(end, text.text.chars().count());
+        let covered: String = text.text.chars().skip(start).take(end - start).collect();
+        assert!(covered.starts_with("REFERENCES"), "{covered:?}");
+        assert!(
+            covered.contains("R1.") && covered.contains("R2."),
+            "{covered:?}"
+        );
     }
 
     /// A new run shows five unanswered statements; a failed step is named;
