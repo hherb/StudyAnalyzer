@@ -60,7 +60,7 @@ built*.
   n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
   and the re-pin to bmlib #884 (PR #210). Their hand checks are owed
   (below).
-- **In this session's PR** (open): the re-pin to bmlib #916, no code
+- **In PR #213** (open): the re-pin to bmlib #916, no code
   change. Tests at head: core 965 passed and 1 ignored, src-tauri 133,
   vitest 424.
 
