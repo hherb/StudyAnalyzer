@@ -78,8 +78,10 @@ empty elements in one parent are quadratic, synthetic so far) closed by
 bmlib PR #881, in our pin; its like, #883 (many `<target>` or `<sup>`
 children in one `<aff>`), closed by bmlib PR #884, in our pin; #873 (the
 `<table>`s of one `<table-wrap>`: cells cut, panels mixed) closed by bmlib
-PR #886, in our pin (`jats-5`); **#885** (`rowspan` was never read) is in
-bmlib PR #916, open (`jats-6`).
+PR #886, in our pin (`jats-5`); #885 (`rowspan` was never read) closed by
+bmlib PR #916, in our pin (`jats-6`). bmlib's pre-release review of
+2026-12-17 opened four that wait on a decision and reach our tabs: **#906**,
+**#908**, **#909** and **#910** (HANDOVER, *Next*, 1).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 

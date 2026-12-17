@@ -366,7 +366,7 @@ dependencies = [
 [[package]]
 name = "bmlib"
 version = "0.5.0"
-source = "git+https://github.com/hherb/bmlib?rev=2a6a84bc#2a6a84bc6b18dbab356126aeddd06d151c4eb5d5"
+source = "git+https://github.com/hherb/bmlib?rev=5c9419f3#5c9419f3a4bca28bcdec87e7cc94228db91aa9a8"
 dependencies = [
  "chrono",
  "csv",
