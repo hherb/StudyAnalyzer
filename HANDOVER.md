@@ -104,8 +104,10 @@ built*.
    bmlib's reader).
 6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-7. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
-   vite-plugin-svelte without deepmerge (both still so on 2026-11-07).
+7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+   Tauri 3); GitHub withdrew the one on `deepmerge`. Two newer alerts,
+   `vite` (critical, but only for a dev server on the network, as a phone
+   build needs) and `cookie`, are fixed in **PR #214** (open).
 8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
