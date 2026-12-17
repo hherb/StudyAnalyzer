@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-16 (this session: the re-pin to bmlib #887, which
-brings `jats-5`). Earlier sessions are in git history._
+_Last updated: 2026-12-17 (this session: bmlib #885, `rowspan`, in bmlib PR
+#916; no code here). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -26,10 +26,10 @@ built*.
   cell of a wider lower row is cut) and each panel's rows stand under its
   own header. Stored JATS texts re-derive on their next open unless
   something points into them; one that is pointed into keeps the text it
-  has, as with every version before. Found by #886 and open in bmlib:
-  **#885** (`rowspan` is never read, so the cells after a spanning cell
-  stand one column to the left; the next JATS job). What each pin
-  brought: `git log -p Cargo.toml` and this file's history.
+  has, as with every version before. Not in the pin yet: **bmlib PR #916**
+  (open; #885), which repeats a spanning cell's text in every row it
+  covers (*Next*, 1). What each pin brought: `git log -p Cargo.toml` and
+  this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -59,13 +59,19 @@ built*.
   n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
   and the re-pin to bmlib #884 (PR #210). Their hand checks are owed
   (below).
-- **In PR #211** (open): the re-pin to bmlib #887, no code
-  change. Tests at head: core 965 passed and 1 ignored, src-tauri 133,
-  vitest 424.
+- **PR #211**, the last merged (2026-12-16): the re-pin to bmlib #887, no
+  code change. Tests at its head: core 965 passed and 1 ignored, src-tauri
+  133, vitest 424.
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+1. **Once bmlib PR #916 is merged, re-pin to its merge** (`jats-6`). About
+   three in ten recent papers have a table whose cells stood one column
+   left of their headings. Stored JATS texts re-derive on their next open
+   unless something points into them; one that is pointed into keeps the
+   misplaced cells, so say that in the PR. A spanning cell's text then
+   stands in several rows, so a quote of it can match more than once.
+2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
    hand check's first download would show it). **#195** keeps what needs a
@@ -74,27 +80,25 @@ built*.
    `check_shape` goes by today's statements (due when a prompt version adds
    one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier
-   prompt* stays (the maintainer's call, 2026-12-11). When bmlib #885
-   (`rowspan`) merges, re-pin (and say in the PR what its converter
-   version does to stored JATS texts).
-2. **The appraisal's hand check** (owed, below). The main design's phase 4
+   prompt* stays (the maintainer's call, 2026-12-11).
+3. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
-3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+4. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
    bmlib's reader).
-5. **What a page cut short should be** (**bmlib #605**, the maintainer's
+6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-6. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
+7. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
    vite-plugin-svelte without deepmerge (both still so on 2026-11-07).
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
+8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
    4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component

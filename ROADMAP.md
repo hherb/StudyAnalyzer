@@ -78,8 +78,8 @@ empty elements in one parent are quadratic, synthetic so far) closed by
 bmlib PR #881, in our pin; its like, #883 (many `<target>` or `<sup>`
 children in one `<aff>`), closed by bmlib PR #884, in our pin; #873 (the
 `<table>`s of one `<table-wrap>`: cells cut, panels mixed) closed by bmlib
-PR #886, in our pin (`jats-5`); open is **#885** (`rowspan` is never
-read).
+PR #886, in our pin (`jats-5`); **#885** (`rowspan` was never read) is in
+bmlib PR #916, open (`jats-6`).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
