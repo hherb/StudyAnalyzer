@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-17 (this session: bmlib #885, `rowspan`, in bmlib PR
-#916; no code here). Earlier sessions are in git history._
+_Last updated: 2026-12-17 (this session: the re-pin to bmlib #916, which
+brings `jats-6`). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,17 +19,18 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `2a6a84bc`, bmlib
-  PR #887's merge (2026-12-16; bmlib #858, a Europe PMC sync rule that
-  needs nothing here). It brings bmlib PR #886 (bmlib #873) and with it
-  **`jats-5`**: every `<table>` of one `<table-wrap>` is read whole (no
-  cell of a wider lower row is cut) and each panel's rows stand under its
-  own header. Stored JATS texts re-derive on their next open unless
-  something points into them; one that is pointed into keeps the text it
-  has, as with every version before. Not in the pin yet: **bmlib PR #916**
-  (open; #885), which repeats a spanning cell's text in every row it
-  covers (*Next*, 1). What each pin brought: `git log -p Cargo.toml` and
-  this file's history.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `5c9419f3`, bmlib
+  PR #916's merge (2026-12-17; bmlib #885) and with it **`jats-6`**: a
+  table cell that spans rows has its text repeated in every row it covers,
+  so the cells after it stand under their own headings. Stored JATS texts
+  re-derive on their next open unless something points into them; one that
+  is pointed into keeps the text it has, misplaced cells included. A quote
+  of a repeated cell can match in several rows. The pin also brings the
+  fixes of bmlib's pre-release review that reach us: condensing no longer
+  skips an oversized item cut at a sentence break (#892), the appraisal
+  file holds results and statuses to the models' limits (#894; ours come
+  from those models), and three in the shared library (#898, #901, #902).
+  What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
   than `markdown-2` re-derives on its next open unless something points
   into it (`open::has_dependents`: a conversation turn, a citation of any
@@ -59,18 +60,25 @@ built*.
   n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
   and the re-pin to bmlib #884 (PR #210). Their hand checks are owed
   (below).
-- **PR #211**, the last merged (2026-12-16): the re-pin to bmlib #887, no
-  code change. Tests at its head: core 965 passed and 1 ignored, src-tauri
-  133, vitest 424.
+- **In PR #213** (open): the re-pin to bmlib #916, no code
+  change. Tests at head: core 965 passed and 1 ignored, src-tauri 133,
+  vitest 424.
 
 ## Next
 
-1. **Once bmlib PR #916 is merged, re-pin to its merge** (`jats-6`). About
-   three in ten recent papers have a table whose cells stood one column
-   left of their headings. Stored JATS texts re-derive on their next open
-   unless something points into them; one that is pointed into keeps the
-   misplaced cells, so say that in the PR. A spanning cell's text then
-   stands in several rows, so a quote of it can match more than once.
+1. **Four bmlib decisions on code our tabs run** (the maintainer's, from
+   bmlib's pre-release review; each issue lists the options). Once decided:
+   bmlib, both languages, then a re-pin.
+   - **#909, first**: our transparency run re-checks each *not reported* of
+     a condensed paper by itself. When the paper really lacks the statement
+     the digest can come back empty, which bmlib reads as a failure: the
+     step fails, the run ends there, and *Continue* asks the same again.
+   - **#910**: one unreadable PRISMA judgement discards its whole part; a
+     one-character quote backs any claim.
+   - **#908** (with #871): registry IDs miss IRCT and jRCT, and refuse
+     `NCT 05167019` with a space.
+   - **#906**: an RoB 2 digest that lost a batch is used without a note.
+     Milder here: each *Continue* condenses again (`evidence::drive`).
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
@@ -96,8 +104,10 @@ built*.
    bmlib's reader).
 6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-7. **#31** (two transitive Dependabot alerts) waits on Tauri 3 (glib) and a
-   vite-plugin-svelte without deepmerge (both still so on 2026-11-07).
+7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+   Tauri 3); GitHub withdrew the one on `deepmerge`. Two newer alerts,
+   `vite` (critical, but only for a dev server on the network, as a phone
+   build needs) and `cookie`, are fixed in **PR #214** (open).
 8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
