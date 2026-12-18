@@ -71,15 +71,28 @@ built*.
 
 1. **Re-pin once bmlib's three PRs merge** (the maintainer's calls of
    2026-12-18 on the pre-release review's issues; PRs below):
-   - **#909** (PR #PR909): a Transparency re-check whose condensed paper
+   - **#909** (bmlib PR #921): a Transparency re-check whose condensed paper
      holds nothing on the statement reads *not reported*, where the step
-     failed and *Continue* asked the same again.
-   - **#910** (PR #PR910): one unreadable PRISMA judgement makes that item
+     failed and *Continue* asked the same again. No code change here; on
+     the re-pin add a test that such a reply (no quote, bmlib's
+     `EMPTY_DIGEST_EXPLANATION`) is saved as a done step and shown. bmlib
+     #922 (Python's `assess` sends a custom condenser's empty digest) is
+     its follow-up.
+   - **#910** (bmlib PR #923): one unreadable PRISMA judgement makes that item
      *missing*, not its whole part; a quote backs a claim only with two
      words or more (a lone ID such as `NCT01234567` excepted), in the PICO,
-     PRISMA, Evidence and Transparency tabs.
-   - **#871** (PR #PR871): an EU CT number with and without its last two
-     digits is one ID.
+     PRISMA, Evidence and Transparency tabs. A short quote joins each
+     tab's *not found* list; a bad judgement's item is asked again as a
+     missing one is. No code change expected; run every gate on the
+     re-pin (a test built with a one-word quote would fail). A CJK quote
+     (no spaces) reads as one word, so it is refused: the maintainer may
+     weigh it.
+   - **#871** (bmlib PR #920): an EU CT number with and without its last two
+     digits is one ID (EMA's CTIS handbook §2.7.2: they count
+     resubmissions). The view applies it to stored runs too; a stored reply
+     that already lists both spellings keeps two entries until re-run. Its
+     call to sign off: a quote printing `…-41` still does not hold a named
+     `…-41-00` (`id_in_quotes` stays strict).
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
