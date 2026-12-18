@@ -623,7 +623,7 @@ pub fn save_part(
             let follow_up = insert_part(tx, part.run_id, kind, &missing)?;
             if reask {
                 log::warn!(
-                    "PRISMA run {}: part {part_id}'s reply left out item(s) {}; part {follow_up} asks them again",
+                    "PRISMA run {}: part {part_id}'s reply left out, or gave no readable judgement for, item(s) {}; part {follow_up} asks them again",
                     part.run_id,
                     missing.join(", ")
                 );
@@ -652,10 +652,11 @@ pub fn save_part(
 }
 
 /// The message of a part failed because the model's reply, asked again,
-/// still left out `ids`.
+/// still left out `ids` or gave no readable judgement for them (bmlib #910
+/// counts both as missing).
 fn still_missing(ids: &[&str]) -> String {
     format!(
-        "The model's reply still left out item(s) {}.",
+        "The model's reply still left out, or gave no readable judgement for, item(s) {}.",
         ids.join(", ")
     )
 }
@@ -1563,7 +1564,7 @@ pub(crate) mod tests {
                 PartStatus::Failed,
                 owned(&["3"]),
                 Some(ERROR_MISSING_ITEMS.into()),
-                Some("The model's reply still left out item(s) 3.".into()),
+                Some("The model's reply still left out, or gave no readable judgement for, item(s) 3.".into()),
             )
         );
         assert_eq!(pending_ids(&mut c, id), vec![pending[1].id]);
@@ -1996,7 +1997,7 @@ pub(crate) mod tests {
                 PartStatus::Failed,
                 owned(&["7", "13d"]),
                 Some(ERROR_MISSING_ITEMS.into()),
-                Some("The model's reply still left out item(s) 7, 13d.".into()),
+                Some("The model's reply still left out, or gave no readable judgement for, item(s) 7, 13d.".into()),
             )
         );
         assert!(!finish_run(&mut c, id).unwrap(), "a failed follow-up");
@@ -2051,7 +2052,7 @@ pub(crate) mod tests {
                 PartStatus::Failed,
                 owned(&["7"]),
                 Some(ERROR_MISSING_ITEMS.into()),
-                Some("The model's reply still left out item(s) 7.".into()),
+                Some("The model's reply still left out, or gave no readable judgement for, item(s) 7.".into()),
             )
         );
         assert!(!finish_run(&mut c, id).unwrap());

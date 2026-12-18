@@ -126,7 +126,6 @@ built*.
 
 ## Owed by the maintainer
 
-
 - **Look over #202 point 4's note** (it needs a paired run whose counts
   cannot be read, which a click-through cannot arrange: the database is
   WAL, so a held lock stops no read; the tests pin the event and the
