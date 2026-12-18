@@ -81,7 +81,16 @@ built*.
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+1. **Re-pin once bmlib PR #933 merges** (the maintainer's calls of
+   2026-12-18 on the two points the #924 pin left): in Han, kana, Thai, Lao,
+   Khmer and Myanmar each character is a word, so #910's floor takes a
+   Chinese quote and `assess_full_text` counts a Chinese body; and a quote
+   printing an EU CT number's `…-41` holds a named `…-41-00`, so the
+   Transparency tab no longer shows *(its quote does not give this ID)* for
+   it. No code change expected here; run every gate. Still open in bmlib:
+   #931 (a CJK PDF title reads as junk) and #932 (the heading check is
+   English only, so a paper headed in another language never opens).
+2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
    hand check's first download would show it). **#195** keeps what needs a
@@ -91,25 +100,25 @@ built*.
    one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier
    prompt* stays (the maintainer's call, 2026-12-11).
-2. **The appraisal's hand check** (owed, below). The main design's phase 4
+3. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
-3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+4. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
    bmlib's reader).
-5. **What a page cut short should be** (**bmlib #605**, the maintainer's
+6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
+8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
    4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
@@ -117,10 +126,6 @@ built*.
 
 ## Owed by the maintainer
 
-- **Sign off two calls of the bmlib #924 pin**: a CJK quote (no spaces)
-  reads as one word, so #910's floor refuses it; and a quote printing an
-  EU CT number's `…-41` still does not hold a named `…-41-00` (#871;
-  `id_in_quotes` stays strict).
 
 - **Look over #202 point 4's note** (it needs a paired run whose counts
   cannot be read, which a click-through cannot arrange: the database is

@@ -87,7 +87,11 @@ nothing), #910 (one bad PRISMA judgement; a quote needs two words) and
 #871, decided on 2026-12-18, closed by bmlib PRs #921, #923 and #920, in
 our pin; **#922** (Python's `assess` and a custom condenser's empty
 digest) is #909's open follow-up. #907 (the appraisal file's reader)
-closed by bmlib PR #924, in our pin.
+closed by bmlib PR #924, in our pin. The two points those PRs left (a
+CJK quote refused by the floor; a quote without an EU CT number's fourth
+group) are in bmlib PR #933 (HANDOVER, *Next*, 1), which filed **#931**
+(a CJK PDF title reads as junk) and **#932** (the full-text check's
+headings are English only).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
