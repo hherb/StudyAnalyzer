@@ -64,7 +64,7 @@ built*.
   and the re-pin to bmlib #884 (PR #210); the re-pin to bmlib #916 (PR
   #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214).
   Their hand checks are owed (below).
-- **In PR #THIS** (open): the re-pin to bmlib #918, no code change.
+- **In PR #215** (open): the re-pin to bmlib #918, no code change.
   Tests at head: core 965 passed and 1 ignored, src-tauri 133, vitest 424.
 
 ## Next
