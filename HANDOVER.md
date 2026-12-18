@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-18 (this session: the re-pin to bmlib #918, and
-the maintainer's calls on bmlib #909, #910 and #871, each now a bmlib PR).
-Earlier sessions are in git history._
+_Last updated: 2026-12-18 (this session: the re-pin to bmlib #924, which
+brings the maintainer's calls on bmlib #909, #910 and #871). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,18 +20,29 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0e85710e`, bmlib
-  PR #918's merge (2026-12-17). Since the last pin (`5c9419f3`, `jats-6`,
-  PR #213) it brings two of the pre-release review's decisions:
-  - **#906** (bmlib PR #917): the Evidence (RoB 2, design, outcomes) and
-    Transparency steps refuse a condensed paper that lost a batch. The step
-    fails as that batch's request (retryable), and *Continue* condenses
-    again. Before, it was judged on the part read, without a note. PICO
-    keeps a partial digest with its note, and PRISMA already refused one.
-  - **#908** (bmlib PR #918): registry IDs of IRCT and jRCT are found, and
-    so is an ID printed with a space (`NCT 05167019`) for ten registries.
-    An ID named that way is accepted. No stored run changes; a new run
-    finds more.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `2915278a`, bmlib
+  PR #924's merge (2026-12-18). Since the last pin (`0e85710e`, PR #215)
+  it brings the maintainer's calls of 2026-12-18 on the pre-release
+  review's issues:
+  - **#909** (bmlib PR #921): a Transparency re-check whose condensed paper
+    holds nothing on the statement reads *not reported* (no quote, bmlib's
+    `EMPTY_DIGEST_EXPLANATION`), with no request to the model. Before, the
+    step failed and *Continue* asked the same again. Our test
+    `a_recheck_that_condenses_to_nothing_is_done_and_shown` pins it. bmlib
+    #922 (Python's `assess` sends a custom condenser's empty digest) is its
+    open follow-up.
+  - **#910** (bmlib PR #923): one unreadable PRISMA judgement makes that
+    item *missing*, not its whole part, and it is asked again. A quote backs
+    a claim only with two words or more (a lone ID such as `NCT01234567`
+    excepted), in the PICO, PRISMA, Evidence and Transparency tabs; a short
+    quote joins each tab's *not found* list. No test of ours used a
+    one-word quote.
+  - **#871** (bmlib PR #920): an EU CT number with and without its last two
+    digits is one ID (EMA's CTIS handbook §2.7.2). The view applies it to
+    stored runs too; a stored reply that already lists both spellings
+    keeps two entries until re-run.
+  - **#907** (bmlib PR #924): bmlib's reader of our appraisal export
+    reads a file in linear time and memory. Nothing changes here.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
@@ -62,38 +73,15 @@ built*.
   count that cannot be read is said under its bar, in fixed words; *Step
   n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
   and the re-pin to bmlib #884 (PR #210); the re-pin to bmlib #916 (PR
-  #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214).
+  #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214);
+  the re-pin to bmlib #918 (PR #215).
   Their hand checks are owed (below).
-- **In PR #215** (open): the re-pin to bmlib #918, no code change.
-  Tests at head: core 965 passed and 1 ignored, src-tauri 133, vitest 424.
+- **In PR #216** (open): the re-pin to bmlib #924, with #909's test.
+  Tests at head: core 966 passed and 1 ignored, src-tauri 133, vitest 424.
 
 ## Next
 
-1. **Re-pin once bmlib's three PRs merge** (the maintainer's calls of
-   2026-12-18 on the pre-release review's issues; PRs below):
-   - **#909** (bmlib PR #921): a Transparency re-check whose condensed paper
-     holds nothing on the statement reads *not reported*, where the step
-     failed and *Continue* asked the same again. No code change here; on
-     the re-pin add a test that such a reply (no quote, bmlib's
-     `EMPTY_DIGEST_EXPLANATION`) is saved as a done step and shown. bmlib
-     #922 (Python's `assess` sends a custom condenser's empty digest) is
-     its follow-up.
-   - **#910** (bmlib PR #923): one unreadable PRISMA judgement makes that item
-     *missing*, not its whole part; a quote backs a claim only with two
-     words or more (a lone ID such as `NCT01234567` excepted), in the PICO,
-     PRISMA, Evidence and Transparency tabs. A short quote joins each
-     tab's *not found* list; a bad judgement's item is asked again as a
-     missing one is. No code change expected; run every gate on the
-     re-pin (a test built with a one-word quote would fail). A CJK quote
-     (no spaces) reads as one word, so it is refused: the maintainer may
-     weigh it.
-   - **#871** (bmlib PR #920): an EU CT number with and without its last two
-     digits is one ID (EMA's CTIS handbook §2.7.2: they count
-     resubmissions). The view applies it to stored runs too; a stored reply
-     that already lists both spellings keeps two entries until re-run. Its
-     call to sign off: a quote printing `…-41` still does not hold a named
-     `…-41-00` (`id_in_quotes` stays strict).
-2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
    hand check's first download would show it). **#195** keeps what needs a
@@ -103,31 +91,36 @@ built*.
    one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier
    prompt* stays (the maintainer's call, 2026-12-11).
-3. **The appraisal's hand check** (owed, below). The main design's phase 4
+2. **The appraisal's hand check** (owed, below). The main design's phase 4
    (mobile) must also check marking a sentence by touch on a phone: it likely
    catches only the first word (`touchend` at the long-press lift).
-4. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
    bmlib's reader).
-6. **What a page cut short should be** (**bmlib #605**, the maintainer's
+5. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
+7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
    **#651** and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
    4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
    documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
+
+- **Sign off two calls of the bmlib #924 pin**: a CJK quote (no spaces)
+  reads as one word, so #910's floor refuses it; and a quote printing an
+  EU CT number's `…-41` still does not hold a named `…-41-00` (#871;
+  `id_in_quotes` stays strict).
 
 - **Look over #202 point 4's note** (it needs a paired run whose counts
   cannot be read, which a click-through cannot arrange: the database is
