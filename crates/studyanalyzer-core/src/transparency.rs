@@ -502,10 +502,14 @@ pub(crate) mod tests {
         SourcePlace,
     };
     use crate::transparency_store::{latest_run, StepKind, StoredTransparencyRun};
+    use crate::transparency_view::transparency_run_view;
     use bmlib::agents::{ChatJsonError, ChatJsonOutcome};
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::llm::LLMMessage;
     use bmlib::quality::prisma2020_models::Judgement;
+    use bmlib::quality::transparency_agent::{
+        EMPTY_DIGEST_EXPLANATION, TRANSPARENCY_CONDENSE_QUERY,
+    };
     use rusqlite::Connection;
     use serde_json::{json, Value};
     use std::sync::atomic::Ordering;
@@ -684,7 +688,7 @@ pub(crate) mod tests {
     fn context<'a, 's: 'a>(
         c: &'a mut Connection,
         chat: &'a mut FakeChat<'s>,
-        model: &'a FakeModel,
+        model: &'a dyn ContextModel,
         window: Option<u64>,
         events: Arc<Mutex<Vec<TransparencyEvent>>>,
     ) -> TransparencyContext<'a> {
@@ -802,6 +806,55 @@ pub(crate) mod tests {
         let condensing = first(|e| matches!(e, TransparencyEvent::Condensing { batch: 1, .. }));
         let condensed = first(|e| matches!(e, TransparencyEvent::Condensed));
         assert!(Some(0) < condensing && condensing < condensed, "{events:?}");
+    }
+
+    /// A condenser model that keeps [`DIGEST`] for the question and nothing
+    /// for a re-check (its prompt lacks the question's condense query).
+    struct EmptyForRechecks;
+
+    impl ContextModel for EmptyForRechecks {
+        fn complete(&self, prompt: &str, _t: f64, _m: i64) -> Result<String, String> {
+            let question = prompt.contains(TRANSPARENCY_CONDENSE_QUERY);
+            Ok(if question {
+                DIGEST.to_string()
+            } else {
+                String::new()
+            })
+        }
+
+        fn complete_json(&self, _prompt: &str, _t: f64, _m: i64) -> Result<Value, String> {
+            Err("not used by the condenser".to_string())
+        }
+    }
+
+    /// bmlib #909: a re-check whose condensed paper keeps nothing is a done
+    /// step, read `not_reported` with bmlib's explanation and no request to
+    /// the model, and the tab shows it re-checked with nothing owed.
+    #[test]
+    fn a_recheck_that_condenses_to_nothing_is_done_and_shown() {
+        let (mut c, p, _) = store_with(&long_trial(600));
+        let stop = AtomicBool::new(false);
+        let mut chat = FakeChat::new(|_, asked| answer(asked, |_| "not_reported"));
+        let mut ctx = context(
+            &mut c,
+            &mut chat,
+            &EmptyForRechecks,
+            tight_window(),
+            Arc::default(),
+        );
+        let id = run_transparency(&mut ctx, &p, &stop).unwrap();
+        assert_eq!(chat.asked, vec![Statement::ALL.to_vec()]);
+        let run = stored(&mut c, id);
+        assert_eq!(run.status(), RunStatus::Complete);
+        assert_eq!(run.steps.len(), 6);
+        assert!(run.steps.iter().all(|s| s.status == StepStatus::Done));
+        let view = transparency_run_view(&mut c, id).unwrap();
+        for s in &view.statements {
+            assert_eq!(s.judgement.as_deref(), Some("not_reported"));
+            assert!(s.rechecked && !s.recheck_owed);
+            assert_eq!(s.explanation.as_deref(), Some(EMPTY_DIGEST_EXPLANATION));
+            assert!(s.quotes.citations.is_empty());
+        }
     }
 
     /// Each condensation event of PICO's is this tab's, field for field.
