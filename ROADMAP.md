@@ -68,8 +68,8 @@ bucket's record and JATS, closed by bmlib PR #752, in our pin). #649 and
 our pin. The Transparency tab reads registry IDs by bmlib's rules: #860,
 #867, #869 and #872 (an ID named in two spellings) closed by bmlib PRs
 #866, #870 and #878, in our pin; #876 (an ID its quote does not print)
-closed by bmlib PR #882, in our pin; open is **#871** (an EU CT number
-without its last two digits). JATS
+closed by bmlib PR #882, in our pin; #871 (an EU CT number without its
+last two digits) is below. JATS
 text: #868 (a `<break/>` welded the words on either side) and #874 (a word
 hyphenated at one would have gained a space) closed by bmlib PR #875, in our
 pin (`jats-3`); #877 (paragraphs in one table cell joined with nothing
@@ -80,8 +80,10 @@ children in one `<aff>`), closed by bmlib PR #884, in our pin; #873 (the
 `<table>`s of one `<table-wrap>`: cells cut, panels mixed) closed by bmlib
 PR #886, in our pin (`jats-5`); #885 (`rowspan` was never read) closed by
 bmlib PR #916, in our pin (`jats-6`). bmlib's pre-release review of
-2026-12-17 opened four that wait on a decision and reach our tabs: **#906**,
-**#908**, **#909** and **#910** (HANDOVER, *Next*, 1).
+2026-12-17 opened four that reach our tabs: #906 (a digest that lost a
+batch) and #908 (IRCT, jRCT, an ID printed with a space) closed by bmlib
+PRs #917 and #918, in our pin; **#909**, **#910** and **#871**, decided
+on 2026-12-18, are in bmlib PRs (HANDOVER, *Next*, 1).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
