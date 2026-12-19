@@ -1,9 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-19 (this session: the re-pin to bmlib #937, which
-brings bmlib PR #933's two calls: a word per character in scripts written
-without spaces, and a quote that holds an EU CT number without its fourth
-group). Earlier sessions are in git history._
+_Last updated: 2026-12-19 (this session: bmlib PR #938, open, for bmlib
+#926, #927 and #935 on the maintainer's calls; the re-pin waits on its
+merge). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -70,24 +69,27 @@ built*.
   and the re-pin to bmlib #884 (PR #210); the re-pin to bmlib #916 (PR
   #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214);
   the re-pin to bmlib #918 (PR #215); the re-pin to bmlib #924 with #909's
-  test (PR #216).
+  test (PR #216); the re-pin to bmlib #937 (PR #217).
   Their hand checks are owed (below).
-- **In PR #217** (open): the re-pin to bmlib #937. No code changed.
-  Tests at head: core 966 passed and 1 ignored, src-tauri 133, vitest 424.
+- **In bmlib PR #938** (open, the maintainer's calls of 2026-12-19): an EU
+  CT number under its own word (`EU CT`, `EU-CT`, `EUCT`, `CTIS`), its
+  three-group form too (#926); a typographic dash in an ID reads as `-`
+  (#927); and `find_passage` takes a quoted phrase inside a run of Han, an
+  edge beside a character of a script written without spaces cutting nothing
+  (#935; "either side", not the proposed "both", so `12周的疼痛` after `第`
+  is found). Our workspace's tests pass on its head (core 966 and 1 ignored,
+  src-tauri 133), checked with a pin not committed.
 
 ## Next
 
-1. **bmlib issues that reach our tabs**, each needing the maintainer's
-   call on its rule before code: **#935** (`find_passage` reads a run of
-   Han as one word, so a Chinese quote that is a phrase inside a sentence
-   passes the floor and is still not located), **#931** (a CJK PDF title
-   reads as junk; the fix needs `pdf-8`, which re-derives stored PDF
-   texts), **#932** (the full-text check's headings are English only, so a
-   paper headed in another language never opens), and two the
-   Transparency tab's IDs would miss: **#926** (`EU CT number
-   2023-507370-41`, three groups under the EU CT word) and **#927** (an ID
-   printed with typographic hyphens). Each is bmlib work, Rust and Python
-   with the shared fixture, then a re-pin here.
+1. **Re-pin to bmlib PR #938's merge** once the maintainer merges it (a
+   Transparency tab ID found with a typographic dash now reads with `-`; a
+   stored run is read again by bmlib each time, so its view follows). Then
+   the two bmlib issues left that reach our tabs, each needing the
+   maintainer's call: **#931** (a CJK PDF title reads as junk; the fix needs
+   `pdf-8`, which re-derives stored PDF texts) and **#932** (the full-text
+   check's headings are English only, so a paper headed in another language
+   never opens).
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
