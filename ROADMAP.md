@@ -89,13 +89,13 @@ our pin; #922 (Python's `assess` and a custom condenser's empty digest),
 #909's follow-up, closed by bmlib PR #929, in our pin. #907 (the appraisal
 file's reader) closed by bmlib PR #924, in our pin. The two points those
 PRs left (a CJK quote refused by the floor; a quote without an EU CT
-number's fourth group) closed by bmlib PR #933, in our pin. Open, each
-waiting on the maintainer's call (HANDOVER, *Next*, 1): **#931** (a CJK
-PDF title reads as junk), **#932** (the full-text check's headings are
-English only), **#935** (`find_passage` reads a run of Han as one word, so
-a Chinese phrase inside a sentence is not located), and registry IDs the
-Transparency tab would miss, **#926** (a three-group EU CT number under
-the EU CT word) and **#927** (an ID printed with typographic hyphens).
+number's fourth group) closed by bmlib PR #933, in our pin. #926 (a
+three-group EU CT number under the EU CT word), #927 (an ID printed with
+typographic hyphens) and #935 (`find_passage` read a run of Han as one
+word) are fixed in bmlib PR #938, open; the re-pin follows its merge. Open,
+each waiting on the maintainer's call (HANDOVER, *Next*, 1): **#931** (a
+CJK PDF title reads as junk) and **#932** (the full-text check's headings
+are English only).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
