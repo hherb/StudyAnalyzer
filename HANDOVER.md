@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-18 (this session: the re-pin to bmlib #924, which
-brings the maintainer's calls on bmlib #909, #910 and #871). Earlier
-sessions are in git history._
+_Last updated: 2026-12-19 (this session: PR #216 is merged; bmlib PR #933
+is still open, so there was nothing to re-pin). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -74,10 +74,11 @@ built*.
   n* keeps *, 1 failed*), which closed #202, with the tests #195 listed
   and the re-pin to bmlib #884 (PR #210); the re-pin to bmlib #916 (PR
   #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214);
-  the re-pin to bmlib #918 (PR #215).
+  the re-pin to bmlib #918 (PR #215); the re-pin to bmlib #924 with #909's
+  test (PR #216).
   Their hand checks are owed (below).
-- **In PR #216** (open): the re-pin to bmlib #924, with #909's test.
-  Tests at head: core 966 passed and 1 ignored, src-tauri 133, vitest 424.
+- Nothing is in flight. Tests at main: core 966 passed and 1 ignored,
+  src-tauri 133, vitest 424.
 
 ## Next
 
@@ -87,9 +88,20 @@ built*.
    Chinese quote and `assess_full_text` counts a Chinese body; and a quote
    printing an EU CT number's `…-41` holds a named `…-41-00`, so the
    Transparency tab no longer shows *(its quote does not give this ID)* for
-   it. No code change expected here; run every gate. Still open in bmlib:
-   #931 (a CJK PDF title reads as junk) and #932 (the heading check is
-   English only, so a paper headed in another language never opens).
+   it. No code change expected here; run every gate. On 2026-12-19 the PR
+   is open with CI green; its description asks the maintainer to confirm
+   one point (a quote that runs an EU CT number into more digits,
+   `2023-507370-4100`, no longer holds the four-group ID). bmlib PR #929
+   (#922, #925, #928: an empty digest from any condenser) is open too; pin
+   the merge that holds both if it is in by then. Still open in bmlib:
+   #931 (a CJK PDF title reads as junk), #932 (the heading check is English
+   only, so a paper headed in another language never opens), #935 (from
+   #933's review: `find_passage` reads a run of Han as one word, so a
+   Chinese quote that is a phrase inside a sentence passes the floor and
+   is still not located), and two that reach the Transparency tab's IDs:
+   #926 (`EU CT number 2023-507370-41`, three groups under the EU CT word,
+   is not found) and #927 (an ID printed with typographic hyphens is not
+   found).
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction

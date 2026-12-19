@@ -91,7 +91,11 @@ closed by bmlib PR #924, in our pin. The two points those PRs left (a
 CJK quote refused by the floor; a quote without an EU CT number's fourth
 group) are in bmlib PR #933 (HANDOVER, *Next*, 1), which filed **#931**
 (a CJK PDF title reads as junk) and **#932** (the full-text check's
-headings are English only).
+headings are English only); its review filed **#935** (`find_passage`
+reads a run of Han as one word, so a Chinese phrase inside a sentence is
+not located). Registry IDs the Transparency tab would miss: **#926** (a
+three-group EU CT number under the EU CT word) and **#927** (an ID
+printed with typographic hyphens).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
