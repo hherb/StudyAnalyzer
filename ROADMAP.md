@@ -85,13 +85,17 @@ batch) and #908 (IRCT, jRCT, an ID printed with a space) closed by bmlib
 PRs #917 and #918, in our pin; #909 (a re-check that condenses to
 nothing), #910 (one bad PRISMA judgement; a quote needs two words) and
 #871, decided on 2026-12-18, closed by bmlib PRs #921, #923 and #920, in
-our pin; **#922** (Python's `assess` and a custom condenser's empty
-digest) is #909's open follow-up. #907 (the appraisal file's reader)
-closed by bmlib PR #924, in our pin. The two points those PRs left (a
-CJK quote refused by the floor; a quote without an EU CT number's fourth
-group) are in bmlib PR #933 (HANDOVER, *Next*, 1), which filed **#931**
-(a CJK PDF title reads as junk) and **#932** (the full-text check's
-headings are English only).
+our pin; #922 (Python's `assess` and a custom condenser's empty digest),
+#909's follow-up, closed by bmlib PR #929, in our pin. #907 (the appraisal
+file's reader) closed by bmlib PR #924, in our pin. The two points those
+PRs left (a CJK quote refused by the floor; a quote without an EU CT
+number's fourth group) closed by bmlib PR #933, in our pin. Open, each
+waiting on the maintainer's call (HANDOVER, *Next*, 1): **#931** (a CJK
+PDF title reads as junk), **#932** (the full-text check's headings are
+English only), **#935** (`find_passage` reads a run of Han as one word, so
+a Chinese phrase inside a sentence is not located), and registry IDs the
+Transparency tab would miss, **#926** (a three-group EU CT number under
+the EU CT word) and **#927** (an ID printed with typographic hyphens).
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
