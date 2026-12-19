@@ -1,8 +1,9 @@
 # HANDOVER
 
-_Last updated: 2026-12-19 (this session: PR #216 is merged; bmlib PR #933
-is still open, so there was nothing to re-pin). Earlier sessions are in git
-history._
+_Last updated: 2026-12-19 (this session: the re-pin to bmlib #937, which
+brings bmlib PR #933's two calls: a word per character in scripts written
+without spaces, and a quote that holds an EU CT number without its fourth
+group). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,29 +21,23 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `2915278a`, bmlib
-  PR #924's merge (2026-12-18). Since the last pin (`0e85710e`, PR #215)
-  it brings the maintainer's calls of 2026-12-18 on the pre-release
-  review's issues:
-  - **#909** (bmlib PR #921): a Transparency re-check whose condensed paper
-    holds nothing on the statement reads *not reported* (no quote, bmlib's
-    `EMPTY_DIGEST_EXPLANATION`), with no request to the model. Before, the
-    step failed and *Continue* asked the same again. Our test
-    `a_recheck_that_condenses_to_nothing_is_done_and_shown` pins it. bmlib
-    #922 (Python's `assess` sends a custom condenser's empty digest) is its
-    open follow-up.
-  - **#910** (bmlib PR #923): one unreadable PRISMA judgement makes that
-    item *missing*, not its whole part, and it is asked again. A quote backs
-    a claim only with two words or more (a lone ID such as `NCT01234567`
-    excepted), in the PICO, PRISMA, Evidence and Transparency tabs; a short
-    quote joins each tab's *not found* list. No test of ours used a
-    one-word quote.
-  - **#871** (bmlib PR #920): an EU CT number with and without its last two
-    digits is one ID (EMA's CTIS handbook §2.7.2). The view applies it to
-    stored runs too; a stored reply that already lists both spellings
-    keeps two entries until re-run.
-  - **#907** (bmlib PR #924): bmlib's reader of our appraisal export
-    reads a file in linear time and memory. Nothing changes here.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `82cdf813`, bmlib
+  PR #937's merge (2026-12-19). Since the last pin (`2915278a`, PR #216)
+  it brings:
+  - **bmlib PR #933** (the maintainer's calls of 2026-12-18 on the two
+    points the #924 pin left). In Han, kana, Thai, Lao, Khmer and Myanmar
+    each character is a word, so #910's two-word floor takes a Chinese
+    quote (`研究` backs a claim, `研` does not) and `assess_full_text`
+    counts a Chinese body. And a quote printing an EU CT number as `…-41`
+    or `…-41-01` holds a named `…-41-00`, so the Transparency tab no
+    longer shows *(its quote does not give this ID)* for it, on stored
+    runs too (the view asks bmlib each time); a quote that runs the number
+    into more digits (`…-4100`) does not hold it.
+  - **bmlib PR #929** (#922, #925, #928): Python's agents refuse an empty
+    digest from a caller's own condenser, as Rust already did, and the
+    Cochrane assessor logs its refusal. Nothing changes here (we do not
+    use that assessor).
+  - bmlib PRs #934 and #936 are documents, #937 (#913) is Python only.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
@@ -77,31 +72,22 @@ built*.
   the re-pin to bmlib #918 (PR #215); the re-pin to bmlib #924 with #909's
   test (PR #216).
   Their hand checks are owed (below).
-- Nothing is in flight. Tests at main: core 966 passed and 1 ignored,
-  src-tauri 133, vitest 424.
+- **In PR #217** (open): the re-pin to bmlib #937. No code changed.
+  Tests at head: core 966 passed and 1 ignored, src-tauri 133, vitest 424.
 
 ## Next
 
-1. **Re-pin once bmlib PR #933 merges** (the maintainer's calls of
-   2026-12-18 on the two points the #924 pin left): in Han, kana, Thai, Lao,
-   Khmer and Myanmar each character is a word, so #910's floor takes a
-   Chinese quote and `assess_full_text` counts a Chinese body; and a quote
-   printing an EU CT number's `…-41` holds a named `…-41-00`, so the
-   Transparency tab no longer shows *(its quote does not give this ID)* for
-   it. No code change expected here; run every gate. On 2026-12-19 the PR
-   is open with CI green; its description asks the maintainer to confirm
-   one point (a quote that runs an EU CT number into more digits,
-   `2023-507370-4100`, no longer holds the four-group ID). bmlib PR #929
-   (#922, #925, #928: an empty digest from any condenser) is open too; pin
-   the merge that holds both if it is in by then. Still open in bmlib:
-   #931 (a CJK PDF title reads as junk), #932 (the heading check is English
-   only, so a paper headed in another language never opens), #935 (from
-   #933's review: `find_passage` reads a run of Han as one word, so a
-   Chinese quote that is a phrase inside a sentence passes the floor and
-   is still not located), and two that reach the Transparency tab's IDs:
-   #926 (`EU CT number 2023-507370-41`, three groups under the EU CT word,
-   is not found) and #927 (an ID printed with typographic hyphens is not
-   found).
+1. **bmlib issues that reach our tabs**, each needing the maintainer's
+   call on its rule before code: **#935** (`find_passage` reads a run of
+   Han as one word, so a Chinese quote that is a phrase inside a sentence
+   passes the floor and is still not located), **#931** (a CJK PDF title
+   reads as junk; the fix needs `pdf-8`, which re-derives stored PDF
+   texts), **#932** (the full-text check's headings are English only, so a
+   paper headed in another language never opens), and two the
+   Transparency tab's IDs would miss: **#926** (`EU CT number
+   2023-507370-41`, three groups under the EU CT word) and **#927** (an ID
+   printed with typographic hyphens). Each is bmlib work, Rust and Python
+   with the shared fixture, then a re-pin here.
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
