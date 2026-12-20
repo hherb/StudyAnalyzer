@@ -1,7 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-19 (this session: bmlib PR #938, open, for bmlib
-#926, #927 and #935 on the maintainer's calls; the re-pin waits on its
+_Last updated: 2026-12-20 (this session: the re-pin to bmlib PR #938's
 merge). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -20,23 +19,18 @@ built*.
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `82cdf813`, bmlib
-  PR #937's merge (2026-12-19). Since the last pin (`2915278a`, PR #216)
-  it brings:
-  - **bmlib PR #933** (the maintainer's calls of 2026-12-18 on the two
-    points the #924 pin left). In Han, kana, Thai, Lao, Khmer and Myanmar
-    each character is a word, so #910's two-word floor takes a Chinese
-    quote (`研究` backs a claim, `研` does not) and `assess_full_text`
-    counts a Chinese body. And a quote printing an EU CT number as `…-41`
-    or `…-41-01` holds a named `…-41-00`, so the Transparency tab no
-    longer shows *(its quote does not give this ID)* for it, on stored
-    runs too (the view asks bmlib each time); a quote that runs the number
-    into more digits (`…-4100`) does not hold it.
-  - **bmlib PR #929** (#922, #925, #928): Python's agents refuse an empty
-    digest from a caller's own condenser, as Rust already did, and the
-    Cochrane assessor logs its refusal. Nothing changes here (we do not
-    use that assessor).
-  - bmlib PRs #934 and #936 are documents, #937 (#913) is Python only.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `35297e37`, bmlib
+  PR #938's merge (2026-12-20, the maintainer's calls of 2026-12-19). Since
+  the last pin (`82cdf813`, PR #217) it brings, all in the Transparency
+  tab's IDs and in citations (a stored run is read again by bmlib each time,
+  so its view follows):
+  - an EU CT number under its own word (`EU CT`, `EU-CT`, `EUCT`, `CTIS`),
+    its three-group form too (#926);
+  - a typographic dash in an ID reads as `-` (#927), and a ChiCTR ID stops
+    at a dash, so `ChiCTR2000029308—the` gives `ChiCTR2000029308` (the
+    review of #938);
+  - `find_passage` takes a quoted phrase inside a run of Han: an edge beside
+    a character of a script written without spaces cuts nothing (#935).
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored PDF text older than `pdf-7` (bmlib #636) or Markdown text older
@@ -69,23 +63,12 @@ built*.
   and the re-pin to bmlib #884 (PR #210); the re-pin to bmlib #916 (PR
   #213); vite 8.3.8 and cookie 0.18.3 for two Dependabot alerts (PR #214);
   the re-pin to bmlib #918 (PR #215); the re-pin to bmlib #924 with #909's
-  test (PR #216); the re-pin to bmlib #937 (PR #217).
-  Their hand checks are owed (below).
-- **In bmlib PR #938** (open, the maintainer's calls of 2026-12-19): an EU
-  CT number under its own word (`EU CT`, `EU-CT`, `EUCT`, `CTIS`), its
-  three-group form too (#926); a typographic dash in an ID reads as `-`
-  (#927); and `find_passage` takes a quoted phrase inside a run of Han, an
-  edge beside a character of a script written without spaces cutting nothing
-  (#935; "either side", not the proposed "both", so `12周的疼痛` after `第`
-  is found). Our workspace's tests pass on its head (core 966 and 1 ignored,
-  src-tauri 133), checked with a pin not committed.
+  test (PR #216); the re-pin to bmlib #937 (PR #217); the re-pin to bmlib #938 (this
+  PR). Their hand checks are owed (below).
 
 ## Next
 
-1. **Re-pin to bmlib PR #938's merge** once the maintainer merges it (a
-   Transparency tab ID found with a typographic dash now reads with `-`; a
-   stored run is read again by bmlib each time, so its view follows). Then
-   the two bmlib issues left that reach our tabs, each needing the
+1. **The two bmlib issues left that reach our tabs**, each needing the
    maintainer's call: **#931** (a CJK PDF title reads as junk; the fix needs
    `pdf-8`, which re-derives stored PDF texts) and **#932** (the full-text
    check's headings are English only, so a paper headed in another language
