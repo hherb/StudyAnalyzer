@@ -1,14 +1,14 @@
 # Hand checks owed
 
-The checks no agent can run: each needs a window, a model key, a save dialog
-or a real share. Moved here from `HANDOVER.md` on 2026-12-20 (each check
-verbatim but for the run-mode notes the paragraph below now says once), which
-keeps the decisions the maintainer owes and points here. Remove a check once
-it is done (note what it found in `HANDOVER.md` if it filed an issue); add new
-ones here, newest first.
+The checks no agent can run, so the maintainer's: each needs a window, a
+model key, a save dialog or a real share. They moved here from `HANDOVER.md`
+on 2026-12-20, each unchanged but for the run-mode note the next paragraph
+says once. `HANDOVER.md` keeps the decisions the maintainer owes and points
+here. Remove a check once it is done (note what it found in `HANDOVER.md` if
+it filed an issue); add new ones at the top.
 
-Each check runs in `pnpm tauri dev` unless it names another build; no agent
-has a window, a key or a save dialog, so these are the maintainer's.
+Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
+names another build.
 
 - **Look over #202 point 4's note** (it needs a paired run whose counts
   cannot be read, which a click-through cannot arrange: the database is WAL,

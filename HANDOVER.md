@@ -7,10 +7,9 @@ to `docs/HAND-CHECKS.md`). Earlier sessions are in git history._
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
 before changing any of them); planned work not yet started is in
-`ROADMAP.md`; the hand checks no agent can run are in
-`docs/HAND-CHECKS.md`. Each merged phase's full notes are in git history
-(this file before 2026-11-14) and in its plan's *Changed while building* /
-*As built*.
+`ROADMAP.md`; the hand checks no agent can run are in `docs/HAND-CHECKS.md`.
+Each merged phase's full notes are in git history (this file before
+2026-11-14) and in its plan's *Changed while building* / *As built*.
 
 ---
 
@@ -23,14 +22,15 @@ before changing any of them); planned work not yet started is in
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
 - **The bmlib pin** (`rev` in the root `Cargo.toml`) is `35297e37`, bmlib
   PR #938's merge (2026-12-20, the maintainer's calls of 2026-12-19). Since
-  the last pin (`82cdf813`, PR #217) it brings, all in the Transparency
-  tab's IDs and in citations (a stored run is read again by bmlib each time,
-  so its view follows):
+  the last pin (`82cdf813`, PR #217) it brings, in the Transparency tab's
+  IDs (a stored run is read again by bmlib each time, so its view follows):
   - an EU CT number under its own word (`EU CT`, `EU-CT`, `EUCT`, `CTIS`),
     its three-group form too (#926);
   - a typographic dash in an ID reads as `-` (#927), and a ChiCTR ID stops
-    at a dash, so `ChiCTR2000029308—the` gives `ChiCTR2000029308` (the
-    review of #938);
+    at a dash after its number, so `ChiCTR2000029308—the` gives
+    `ChiCTR2000029308` (the review of #938);
+
+  and in citations made from now on (a stored citation keeps its span):
   - `find_passage` takes a quoted phrase inside a run of Han: an edge beside
     a character of a script written without spaces cuts nothing (#935).
 
@@ -42,25 +42,26 @@ before changing any of them); planned work not yet started is in
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`; the PRs in `git log`): phase 2 (2a–2d); phase 3, the
   shared paper library; the PRISMA 2020 tab (v0.2.0, PR #158, the first
-  tagged release, an unsigned macOS `.dmg`); the Evidence weight tab with its
-  blinded appraisal, reviewers and export (runs are kept as made, never
+  tagged release, an unsigned macOS `.dmg`); the Evidence weight tab with
+  its blinded appraisal, reviewers and export (runs are kept as made, never
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #938 (this
-  PR). Their hand checks are owed (`docs/HAND-CHECKS.md`).
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #938 (PR #219).
+  Their hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
 1. **Re-pin to bmlib PR #941's merge** (open; #931 and #932 on the
-   maintainer's calls of 2026-12-20, `pdf-8`): a CJK PDF title is read, and
-   a paper headed in German, French, Spanish, Portuguese, Italian, Dutch,
-   Polish, Russian, Chinese or Japanese passes the full-text check (7,051 of
-   PMC's 16,207 non-English papers, against 113). Stored PDF texts nothing
-   points into re-derive on their next open. Our workspace passes on its
-   head (core 966 and 1 ignored, src-tauri 133; a pin not committed). Left
-   for the maintainer's call: **bmlib #940** (a Greek, Cyrillic or Hangul
-   PDF title still reads as wordless).
+   maintainer's calls of 2026-12-20, `pdf-8`): a Chinese or Japanese PDF
+   title is read, and the full-text check's heading rule takes headings in
+   German, French, Spanish, Portuguese, Italian, Dutch, Polish, Russian,
+   Chinese and Japanese (it holds for 7,051 of the 16,207 non-English
+   papers bmlib measured in 13 PMC open-access packages, against 113).
+   Stored PDF texts nothing points into re-derive on their next open. Our
+   workspace passes on its head (core 966 and 1 ignored, src-tauri 133; a
+   pin not committed). Left for the maintainer's call: **bmlib #940** (a
+   Greek, Cyrillic or Hangul PDF title still reads as wordless).
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
    tab's step 5): no review follow-up with code to write is left. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
@@ -98,9 +99,9 @@ before changing any of them); planned work not yet started is in
 
 ## Owed by the maintainer
 
-The hand checks (34 groups: the Overview, Transparency, Evidence
-weight, PRISMA and PICO tabs, the appraisal, reviewers and export, the paper
-library, the hand-off and phase 2's click-throughs) are in
+The hand checks (the Overview, Transparency, Evidence weight, PRISMA and
+PICO tabs, the appraisal, reviewers and export, the paper library, the
+hand-off and phase 2's click-throughs) are in
 [docs/HAND-CHECKS.md](docs/HAND-CHECKS.md). The decisions and sign-offs:
 
 - **Edit the consent text** (`config::CONSENT_TEXT`, the design §5 draft)
@@ -114,8 +115,11 @@ library, the hand-off and phase 2's click-throughs) are in
   open; design §6 says the first record (DECISIONS, *Evidence weight
   appraisal*).
 - **Point `/nextsession` and `/fixall` at `docs/DECISIONS.md`** (PR #161's
-  review): both skills name only HANDOVER and ROADMAP. Left to you, as these
-  are the agent's own instructions.
+  review): both skills name only HANDOVER and ROADMAP. And point
+  `/finalcheck`'s step 4 and `CLAUDE.md`'s *State of the repository* at
+  `docs/HAND-CHECKS.md` (PR #219's review): step 4 still files
+  click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
+  these are the agent's own instructions.
 - **Approve the design**, or note what changes.
 - **Decide bmlib #528 and #529** (not hit by plan 2b Task 4's measurement;
   `find_passage`: a superscript digit vs a plain one, and a quote whose

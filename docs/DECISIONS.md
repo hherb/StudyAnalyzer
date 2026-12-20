@@ -3,7 +3,8 @@
 The settled decisions each merged phase left behind, which later work must
 respect. They moved here from `HANDOVER.md` on 2026-11-25; their history
 before then is in that file's. Add a call here when a phase lands; what is
-in flight and what is owed stays in `HANDOVER.md`.
+in flight and what is owed stays in `HANDOVER.md` (the hand checks in
+`docs/HAND-CHECKS.md`).
 
 ## Phase 2a: storage and intake (plan `2026-10-29-phase2a-scaffold-and-intake.md`)
 
