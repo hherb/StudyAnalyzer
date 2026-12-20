@@ -92,10 +92,11 @@ PRs left (a CJK quote refused by the floor; a quote without an EU CT
 number's fourth group) closed by bmlib PR #933, in our pin. #926 (a
 three-group EU CT number under the EU CT word), #927 (an ID printed with
 typographic hyphens) and #935 (`find_passage` read a run of Han as one
-word) are fixed in bmlib PR #938, open; the re-pin follows its merge. Open,
-each waiting on the maintainer's call (HANDOVER, *Next*, 1): **#931** (a
-CJK PDF title reads as junk) and **#932** (the full-text check's headings
-are English only).
+word) closed by bmlib PR #938, in our pin. #931 (a Chinese or Japanese PDF
+title read as junk) and #932 (the full-text check's headings were English
+only) are fixed in bmlib PR #941, open (`pdf-8`); the re-pin follows its
+merge. Its #940 (a Greek, Cyrillic or Hangul PDF title reads as wordless)
+waits on the maintainer's call.
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
