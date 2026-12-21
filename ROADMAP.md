@@ -94,8 +94,10 @@ three-group EU CT number under the EU CT word), #927 (an ID printed with
 typographic hyphens) and #935 (`find_passage` read a run of Han as one
 word) closed by bmlib PR #938, in our pin. #931 (a Chinese or Japanese PDF
 title read as junk) and #932 (the full-text check's headings were English
-only) closed by bmlib PR #941, in our pin (`pdf-8`). Its #940 (a Greek, Cyrillic or Hangul PDF title reads as wordless)
-waits on the maintainer's call.
+only) closed by bmlib PR #941, in our pin (`pdf-8`). Its #940 (a Greek,
+Cyrillic or Hangul PDF title reads as wordless) closed by bmlib PR #943
+(`pdf-9`), and #861 (a marker inside a `<role>` stayed in it) by PR #942
+(`jats-7`), both in our pin.
 
 ## Phase 2: StudyAnalyzer on macOS (+ Linux, Windows)
 
