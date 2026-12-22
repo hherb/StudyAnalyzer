@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-21 (this session: the re-pin to bmlib PR #941's
-merge). Earlier sessions are in git history._
+_Last updated: 2026-12-22 (this session: bmlib PRs #942 and #943 reviewed
+and merged, and the re-pin to them). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,23 +19,24 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `e20282dd`, bmlib
-  PR #941's merge (2026-12-21, the maintainer's calls of 2026-12-20). Since
-  the last pin (`35297e37`, PR #219) it brings `pdf-8`, so a stored PDF
-  text nothing points into re-derives on its next open:
-  - a Chinese or Japanese PDF title is read (each character of a script
-    written without spaces is a word), where it read as junk (#931);
-  - the full-text check's heading rule takes headings in German, French,
-    Spanish, Portuguese, Italian, Dutch, Polish, Russian, Chinese and
-    Japanese (#932): it holds for 7,062 of the 16,207 non-English papers
-    bmlib measured in 13 PMC open-access packages, against 113. The PDF
-    segmenter types those headings too.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7b841a32`, bmlib
+  PR #943's merge (2026-12-22). Since the last pin (`e20282dd`, PR #220) it
+  brings:
+  - `pdf-9`: a PDF title in Cyrillic, Greek or Korean is read, where it was
+    always refused (#940). Greek words of one or two letters are not
+    compared, and a Korean title the page wraps inside a word is still
+    refused. A hyphenated line break with a line number inside it is closed
+    up as in bmlib's Python;
+  - `jats-7`: a marker inside an author's `<role>` is cut from it, and a
+    `<role>` in their biography is not theirs (#861). It shows only in
+    *Author contributions*; nothing moved in the 106,027 articles bmlib
+    measured.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
-- A stored PDF text older than `pdf-8` (bmlib #931, #932) or Markdown
-  text older than `markdown-2` re-derives on its next open unless
-  something points into it (`open::has_dependents`: a conversation turn, a
-  citation of any tab, or a mark of the reader's appraisal).
+- A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
+  its next open unless something points into it (`open::has_dependents`: a
+  conversation turn, a citation of any tab, or a mark of the reader's
+  appraisal).
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`; the PRs in `git log`): phase 2 (2a–2d); phase 3, the
   shared paper library; the PRISMA 2020 tab (v0.2.0, PR #158, the first
@@ -44,7 +45,7 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #941. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #943. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
@@ -113,8 +114,6 @@ hand-off and phase 2's click-throughs) are in
   seeds are all too common). Both touch how citations get accepted (§6.3).
 - **Decide: a hand-off arriving while Settings is open** waits until
   Settings is left (the plan said it would navigate away).
-- **Decide bmlib #940**: a Greek, Cyrillic or Hangul PDF title still
-  normalises to nothing, so it is always refused (#941 left it).
 - **Decide bmlib #651**: whether the guard should catch a swap of named arms
   and a spelled-out number (then `MIN_QUOTE_SIMILARITY` can drop towards
   0.98 and keep dropped-word quotes). #647 (PICO records a refused quote's
