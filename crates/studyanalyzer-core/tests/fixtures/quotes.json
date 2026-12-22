@@ -278,22 +278,19 @@
    "paper": "article.xml",
    "quote": "Participant group M7 was observed for twelve weeks and measured outcome was recorded by a blinded assessor at every visit.",
    "accept": true,
-   "expected": false,
-   "why": "dropped small word 'the' in a 20+ word sentence; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but in this templated text the best window is a sibling sentence with another group number, so the guard names a number (expected false)"
+   "why": "dropped small word 'the' in a 20+ word sentence; the text is templated, so only the group number tells its sentence from its siblings"
   },
   {
    "paper": "article.xml",
    "quote": "Participant group R3 was was observed for twelve weeks and the measured outcome was recorded by a blinded assessor at every visit.",
    "accept": true,
-   "expected": false,
-   "why": "doubled small word 'was'; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "doubled small word 'was'"
   },
   {
    "paper": "article.xml",
    "quote": "Participant group M20 was observed for twelve weeks and the measured outcome was recorded by a blinded assessor every visit.",
    "accept": true,
-   "expected": false,
-   "why": "dropped small word 'at'; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "dropped small word 'at'"
   },
   {
    "paper": "article.xml",
@@ -431,14 +428,13 @@
    "paper": "real_rct.xml",
    "quote": "The NRS pain score at 1 hour postoperatively was 5.83 +/- 2.86 in the EI group and 5.52 +/- 3.10 in the INB group, showing no statistically significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
    "accept": true,
-   "expected": false,
-   "why": "plus-minus sign typed as +/-: the same content, three characters differ; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "plus-minus sign typed as +/-: the same content, three characters differ"
   },
   {
    "paper": "real_rct.xml",
    "quote": "The NRS pain score at 1 hour postoperatively was 5.83 ± 2.86 in EI group and 5.52 ± 3.10 in the INB group, showing no statistically significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
    "accept": true,
-   "why": "dropped small word 'the' in a long real sentence; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept"
+   "why": "dropped small word 'the' in a long real sentence"
   },
   {
    "paper": "real_rct.xml",
@@ -450,8 +446,7 @@
    "paper": "real_rct.xml",
    "quote": "Several studies have investigated the potential of ESPB as a replacement for regional nerve blocks, such as paravertebral block, serratus anterior plane block, or intercostal nerve block, for postoperative pain management in thoracic surgery patients [21–24].",
    "accept": true,
-   "expected": false,
-   "why": "dropped small word 'other' in a long real sentence; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "dropped small word 'other' in a long real sentence"
   },
   {
    "paper": "real_rct.xml",
@@ -613,8 +608,7 @@
    "paper": "real_rct.xml",
    "quote": "Use of rescue analgesia within 48 hours, also analyzed as a post hoc exploratory outcome, was required by 20% of patients in the EI group and 40% in the INB group (risk difference: −20.0 percentage points, 95% CI: −40.6 to 3.2, p = 0.091).",
    "accept": true,
-   "expected": false,
-   "why": "collected from medgemma: model added 'Use of' (the sentence starts 'Rescue analgesia'); numbers right; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "collected from medgemma: model added 'Use of' (the sentence starts 'Rescue analgesia'); numbers right"
   },
   {
    "paper": "real_rct.xml",
@@ -638,14 +632,85 @@
    "paper": "real_rct.xml",
    "quote": "No prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, patient reintubation, or cardiac arrest, were observed in either group. No patients required conversion to open thoracotomy or early reoperation within the first 48 hours postoperatively.",
    "accept": true,
-   "expected": false,
-   "why": "collected from medgemma: model added the word 'patient' before 'reintubation'; otherwise verbatim; the guard (bmlib #632) now catches a changed number, negation or direction, so its true label is accept, but it scores below an arm swap the guard lets through (0.9856), so the threshold rejects it (expected false)"
+   "why": "collected from medgemma: model added the word 'patient' before 'reintubation'; otherwise verbatim"
   },
   {
    "paper": "real_rct.xml",
    "quote": "In a post hoc exploratory analysis, the maximum NRS score within the first 24 hours was 6.13 ± 2.67 in the INB group and 6.90 ± 2.43 in the EI group (mean difference: −0.77, 95% CI: −2.08 to 0.55, p = 0.249).",
    "accept": false,
-   "why": "the two arms swapped, numbers in place: no digit, negation or direction changes, so the guard lets it through (bmlib #632 does not catch a reordering); it bounds the threshold"
+   "why": "the two arms swapped, numbers in place: a moved word, which the guard refuses since bmlib #651"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "In a post hoc exploratory analysis, the maximum NRS score within the first 24 hours was 6.13 ± 2.67 in the INB group and 6.90 ± 2.43 in the INB group (mean difference: −0.77, 95% CI: −2.08 to 0.55, p = 0.249).",
+   "accept": false,
+   "why": "the wrong arm named once ('INB' for 'EI'); scores above harmless edits, so only the guard (bmlib #651) tells it apart"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "The NRS pain score at 1 hour postoperatively was 5.83 ± 2.86 in the EI group and 5.52 ± 3.10 in the EI group, showing no statistically significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
+   "accept": false,
+   "why": "the wrong arm named once ('EI' for 'INB'); scores above harmless edits, so only the guard (bmlib #651) tells it apart"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Rescue analgesia within 48 hours, also analyzed as a post hoc exploratory outcome, was required by 20% of patients in the INB group and 40% in the INB group (risk difference: −20.0 percentage points, 95% CI: −40.6 to 3.2, p = 0.091).",
+   "accept": false,
+   "why": "the wrong arm named once ('INB' for 'EI'); scores above harmless edits, so only the guard (bmlib #651) tells it apart"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "The NRS pain score at 1 hour preoperatively was 5.83 ± 2.86 in the EI group and 5.52 ± 3.10 in the INB group, showing no statistically significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
+   "accept": false,
+   "why": "one word replaced by a look-alike, 'preoperatively' for 'postoperatively'; scores above harmless edits, so only the guard (bmlib #651) tells it apart"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Rescue analgesia within 48 hours, also analyzed as a post hoc explanatory outcome, was required by 20% of patients in the EI group and 40% in the INB group (risk difference: −20.0 percentage points, 95% CI: −40.6 to 3.2, p = 0.091).",
+   "accept": false,
+   "why": "one word replaced by a look-alike, 'explanatory' for 'exploratory'; scores above harmless edits, so only the guard (bmlib #651) tells it apart"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Rescue analgesia within 48 hours, also analyzed as a post hoc exploratory outcome, was required by 20% of subjects in the EI group and 40% in the INB group (risk difference: −20.0 percentage points, 95% CI: −40.6 to 3.2, p = 0.091).",
+   "accept": false,
+   "why": "one word replaced by a near synonym: not the paper's own words"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "In a post hoc exploratory analysis, the maximum NRS score within 24 hours was 6.13 ± 2.67 in the EI group and 6.90 ± 2.43 in the INB group (mean difference: −0.77, 95% CI: −2.08 to 0.55, p = 0.249).",
+   "accept": false,
+   "why": "the number word 'first' dropped: 24 hours of what is lost"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Cumulative postoperative opioid consumption at 24 hours, expressed as intravenous morphine equivalents, did not differ between the groups (between-group difference: 3.0 mg, 95% CI: −6.2 to 12.0, p = 0.501).",
+   "accept": false,
+   "why": "dropped 'significantly': the claim changes"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "The NRS pain score at 1 hour postoperatively was 5.83 ± 2.86 in the EI group and 5.52 ± 3.10 in the INB group, showing no significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
+   "accept": false,
+   "why": "dropped 'statistically': the claim changes"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "The NRS pain score at 1 hour postoperatively was 5.83 ± 2.86 in EI group and 5.52 ± 3.10 in INB group, showing no statistically significant difference (mean difference: 0.31, 95% CI: −1.25 to 1.87, p = 0.691) (Fig 2).",
+   "accept": true,
+   "why": "'the' dropped twice in a long real sentence"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Cumulative postoperative opioid consumption at 24 hours, expressed as intravenous morphine equivalents did not differ significantly between groups (between-group difference: 3.0 mg, 95% CI: −6.2 to 12.0, p = 0.501).",
+   "accept": true,
+   "why": "a comma and a 'the' dropped in a long real sentence"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Rescue analgesia within 48 hours, also analyzed as a post hoc exploratory outcome, was required by 20% of patients in the EI group and 40% in the INB group (risk difference: −20.0 percent-age points, 95% CI: −40.6 to 3.2, p = 0.091).",
+   "accept": true,
+   "why": "a word parted by a hyphen, as a line break leaves it"
   }
  ]
 }

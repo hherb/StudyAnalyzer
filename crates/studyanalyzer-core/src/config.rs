@@ -347,28 +347,24 @@ pub const FALLBACK_QUOTE_MIN_WORDS: usize =
 /// The least similarity at which a quote counts as found in the paper.
 ///
 /// `find_passage`'s similarity is a character ratio, so one changed character
-/// scores about `1 - 1/L` for a quote of `L` characters. Since bmlib #632 its
-/// guard rejects a match that reaches this value but changes a number, a
-/// negation or a direction, so this value only has to part a dropped or added
-/// word from what the guard does not see: a reordering, such as the two arms
-/// swapped with the numbers in place, and a spelled-out number (bmlib #651).
-/// Those still overlap (no value parts them), so this is the value that
-/// rejects every such case measured. A dropped word passes in a sentence of
-/// about 50 characters per character dropped, its space included (a 3-letter
-/// word from about 200, a 5-letter one from about 300), and so does a swap of
-/// two short arm names in one of about 300 or more; shorter near-verbatim
+/// scores about `1 - 1/L` for a quote of `L` characters. bmlib's guard rejects
+/// a match that reaches this value but changes a number, a negation or a
+/// direction (#632), or replaces or moves a word (#651: the wrong arm named,
+/// the two arms swapped). So this value only has to part a dropped, doubled or
+/// added small word from what the guard does not see: longer words dropped or
+/// added ("significantly"). A dropped or added word passes in a sentence of
+/// about 25 characters per character of it, its space included (a 3-letter
+/// word from about 100, a 13-letter one from about 350); shorter near-verbatim
 /// quotes lose their citation (visibly).
 ///
 /// Measured with `tests/quote_threshold.rs` and `tests/fixtures/quotes.json`
-/// (106 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`;
+/// (118 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`;
 /// see `tests/fixtures/README.md`), scores taken at a 0.5 floor. Highest
-/// reject the guard lets through 0.9856 (the arms swapped in a 210-character
-/// sentence); lowest accepted 0.9910 (a dropped "the" in a 220-character
-/// sentence); seven true accepts between 0.9758 and 0.9885 are rejected
-/// (`"expected": false`), one of them because the guard compared it with a
-/// neighbouring sentence that has another group number. Quotes from ollama `gemma4:31b-it-qat` and
-/// `medgemma:27b-it-q8_0` scored 1.0 when verbatim.
-pub const MIN_QUOTE_SIMILARITY: f64 = 0.99;
+/// reject the guard lets through 0.9764 (a table row with a column header
+/// inserted); lowest accepted 0.9819 ("the" dropped twice in a 220-character
+/// sentence). No labelled quote is misjudged. Quotes from ollama
+/// `gemma4:31b-it-qat` and `medgemma:27b-it-q8_0` scored 1.0 when verbatim.
+pub const MIN_QUOTE_SIMILARITY: f64 = 0.98;
 
 /// The characters one token is taken to span when checking a prompt against a
 /// model's window. Low on purpose, so the estimate errs towards "too big".

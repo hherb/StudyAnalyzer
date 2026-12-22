@@ -83,11 +83,12 @@ export function unlocatedNote(n: number): string | null {
   return `${n} ${n === 1 ? "quote" : "quotes"} could not be found in the paper`;
 }
 
-/** What each reason bmlib's guard (#632) gives for refusing a near match says about the quote. */
+/** What each reason bmlib's guard (#632, #651) gives for refusing a near match says about the quote. */
 const CONTRADICTION_NOTES: Record<string, string> = {
   number: "changes a number",
   negation: "adds or drops a negation",
   direction: "changes a direction or comparison",
+  word: "replaces or moves a word",
 };
 
 /**

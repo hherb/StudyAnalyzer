@@ -22,9 +22,10 @@ pinned by revision, size and sha256).
 
 Open bmlib issues on landed items that phase 2 may meet: **#528**, **#529**
 (`find_passage`), **#560** (`assess_full_text` strictness) and **#561**
-(Rust's `chat()` retries nothing), all maintainer decisions, and **#651**
-(the quote guard misses an arm swap and a spelled-out number; the threshold
-waits on it); #647 (PICO dropped a refused quote's reason) and #656 (the 2 M
+(Rust's `chat()` retries nothing), all maintainer decisions; **#946** (a
+near-verbatim quote in a script without spaces is refused); #651 (the quote
+guard missed an arm swap and a spelled-out number) closed by bmlib PR #947, in
+our pin; #647 (PICO dropped a refused quote's reason) and #656 (the 2 M
 code-point HTML cap) closed by bmlib PRs #727 and #740, in our pin;
 **#566**, **#567** (context window); #572 (closed by bmlib PR #715, in our
 pin); #577 (points 1–2) and #618 (both closed by bmlib PR #696, in
