@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-22 (this session: bmlib PRs #942 and #943 reviewed
-and merged, and the re-pin to them). Earlier sessions are in git history._
+_Last updated: 2026-12-23 (this session: bmlib #651, the quote guard, as
+bmlib PR #947, and the threshold it frees here). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,18 +20,16 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7b841a32`, bmlib
-  PR #943's merge (2026-12-22). Since the last pin (`e20282dd`, PR #220) it
-  brings:
-  - `pdf-9`: a PDF title in Cyrillic, Greek or Korean is read, where it was
-    always refused (#940). Greek words of one or two letters are not
-    compared, and a Korean title the page wraps inside a word is still
-    refused. A hyphenated line break with a line number inside it is closed
-    up as in bmlib's Python;
-  - `jats-7`: a marker inside an author's `<role>` is cut from it, and a
-    `<role>` in their biography is not theirs (#861). It shows only in
-    *Author contributions*; nothing moved in the 106,027 articles bmlib
-    measured.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `5b8fe912`, the
+  head of **bmlib PR #947, not merged yet**: merge #947 first, then re-pin to
+  its merge commit. Since the last pin (`7b841a32`, PR #221) it brings:
+  - the quote guard rejects any replaced or moved word (#651: the wrong trial
+    arm named once scored 0.993 and was cited as found) and a changed number
+    word. `MIN_QUOTE_SIMILARITY` drops from 0.99 to **0.98**, so a quote with a
+    dropped, doubled or added small word keeps its citation. All 118 labelled
+    quotes are judged correctly. The refusal shows as *replaces or moves a
+    word*;
+  - a bump of mypy (bmlib PR #945), nothing for us.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
@@ -80,7 +79,8 @@ Each merged phase's full notes are in git history (this file before
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
 7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
-   **#651** and **#577** (point 3). #686 is in the pin (check the Windows
+   **#946** (a near-verbatim quote in Chinese, Japanese or Thai text is
+   refused) and **#577** (point 3). #686 is in the pin (check the Windows
    key item's naming on Windows). Ours: **#70** (memory at the cap, phase
    4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
    documents itself in a `/** … */` at the top of its script (#14).
@@ -114,10 +114,6 @@ hand-off and phase 2's click-throughs) are in
   seeds are all too common). Both touch how citations get accepted (§6.3).
 - **Decide: a hand-off arriving while Settings is open** waits until
   Settings is left (the plan said it would navigate away).
-- **Decide bmlib #651**: whether the guard should catch a swap of named arms
-  and a spelled-out number (then `MIN_QUOTE_SIMILARITY` can drop towards
-  0.98 and keep dropped-word quotes). #647 (PICO records a refused quote's
-  reason) landed in PR #105.
 - **Decide** (one line each; the issue holds the argument): **#20** MuPDF's
   licence and store distribution (blocks store submission only); **bmlib
   #560** how strict `assess_full_text` is (moves the shared fixture);

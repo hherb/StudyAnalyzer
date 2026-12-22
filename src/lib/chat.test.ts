@@ -157,6 +157,7 @@ describe("notes", () => {
     expect(contradictionNote("number")).toBe("changes a number");
     expect(contradictionNote("negation")).toBe("adds or drops a negation");
     expect(contradictionNote("direction")).toBe("changes a direction or comparison");
+    expect(contradictionNote("word")).toBe("replaces or moves a word");
     expect(contradictionNote("reorder")).toBe("refused: reorder");
   });
   /** How close a quote came, rounded down; nothing for one never looked up. */

@@ -76,9 +76,14 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   with no `<q>` has its `“…”` of at least `FALLBACK_QUOTE_MIN_WORDS` (3)
   words taken instead (deepseek-flash ignores the format); an unmatched `“`
   stays text, and an unfound one keeps its words in the answer (#157).
-  **`MIN_QUOTE_SIMILARITY` is 0.99**, set by `tests/quote_threshold.rs` on
-  `tests/fixtures/quotes.json` (106 cases); an arm swap passes the guard
-  (**bmlib #651**). A refused quote's reason is stored
+  **`MIN_QUOTE_SIMILARITY` is 0.98** (0.99 before bmlib #651), set by
+  `tests/quote_threshold.rs` on `tests/fixtures/quotes.json` (118 cases):
+  bmlib's guard refuses any replaced or moved word (the maintainer's call of
+  2026-12-23: the wrong arm named once scored 0.993), so the threshold only
+  parts a dropped small word from a longer one. The cost, accepted: a quote
+  that respells a word (`tumor`) loses its citation, visibly. A reason bmlib
+  adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that stores it
+  reads back as corrupt. A refused quote's reason is stored
   (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it too
   (`pico_parts.quotes_contradicted_json`).
 - **The Original tab's PDF beside JATS** (PR #105): a looked-up JATS paper

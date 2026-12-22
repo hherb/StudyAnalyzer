@@ -136,7 +136,7 @@ export interface UnlocatedView {
   similarity: number;
   /**
    * Why bmlib's guard refused a match that reached the threshold, as bmlib names it
-   * (`number`, `negation`, `direction`); null when it refused nothing (no match
+   * (`number`, `negation`, `direction`, `word`); null when it refused nothing (no match
    * reached the threshold, or the near match changed nothing it checks).
    */
   contradiction: string | null;
@@ -233,7 +233,7 @@ export interface PicoPartView {
 export interface ContradictedQuoteView {
   /** The model's quote, verbatim. */
   quote: string;
-  /** Why, in bmlib's name for it (`number`, `negation`, `direction`); see `contradictionNote`. */
+  /** Why, in bmlib's name for it (`number`, `negation`, `direction`, `word`); see `contradictionNote`. */
   contradiction: string;
 }
 /** An extraction as the card shows it. */

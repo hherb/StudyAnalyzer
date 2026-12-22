@@ -331,10 +331,11 @@ pub(crate) fn contradicted_to_json(quotes: &[PicoContradictedQuote]) -> String {
 /// Nothing catches a reason bmlib adds (the enum is `#[non_exhaustive]`): a
 /// run carrying one is stored, then fails to read back as corrupt. Add it here
 /// by hand on a bmlib bump; `contradictions_are_all` pins the names.
-const CONTRADICTIONS: [PassageContradiction; 3] = [
+const CONTRADICTIONS: [PassageContradiction; 4] = [
     PassageContradiction::Number,
     PassageContradiction::Negation,
     PassageContradiction::Direction,
+    PassageContradiction::Word,
 ];
 
 /// Contradicted quotes stored by [`contradicted_to_json`], read back; an
@@ -1041,7 +1042,7 @@ pub(crate) mod tests {
     #[test]
     fn contradictions_are_all() {
         let names: Vec<&str> = CONTRADICTIONS.iter().map(|c| c.as_str()).collect();
-        assert_eq!(names, ["number", "negation", "direction"]);
+        assert_eq!(names, ["number", "negation", "direction", "word"]);
     }
 
     /// A stored contradicted quote with a reason this build does not know is
