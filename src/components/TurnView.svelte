@@ -2,8 +2,8 @@
   /**
    * One stored question and its answer: the answer's text with a button for each
    * `[n]` citation, the paper's wording of each citation, the quotes that could not
-   * be found (listed, never dropped, each with how close it came and, when the guard
-   * refused a near match, why), the note on an incomplete answer or one that quotes
+   * be cited (listed, never dropped, each with how close it came and, when the guard
+   * refused a match, why), the note on an incomplete answer or one that quotes
    * nothing, and which model answered from what.
    * `turn`: the turn to show.
    * `current`: the number of this turn's citation in focus, or null.

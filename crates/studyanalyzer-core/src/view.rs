@@ -259,7 +259,7 @@ pub struct CitationView {
     pub text: String,
 }
 
-/// A quote the model wrote that could not be found in the paper.
+/// A quote the model wrote that could not be cited from the paper.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct UnlocatedView {
     /// The quote as the model wrote it.
@@ -270,8 +270,8 @@ pub struct UnlocatedView {
     pub similarity: f64,
     /// Why bmlib's guard refused a match that reached the threshold
     /// (`number`, `negation`, `direction`, `word`, as bmlib names it); `None`
-    /// when it refused nothing (no match reached the threshold, or the near
-    /// match changed nothing it checks).
+    /// when it refused nothing (no match reached the threshold, or the match
+    /// changed nothing it checks).
     pub contradiction: Option<String>,
 }
 
@@ -286,7 +286,7 @@ pub struct TurnView {
     pub pieces: Vec<AnswerPiece>,
     /// The located quotes, in the order the answer cites them.
     pub citations: Vec<CitationView>,
-    /// The quotes that could not be found in the paper, in order.
+    /// The quotes that could not be cited from the paper, in order.
     pub unlocated: Vec<UnlocatedView>,
     /// How the turn ended.
     pub status: TurnStatus,

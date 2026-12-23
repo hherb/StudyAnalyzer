@@ -32,10 +32,14 @@ Each merged phase's full notes are in git history (this file before
     dropped is refused too;
   - a clause quoted without either sign is still cited (*did not* `<q>differ
     significantly between the groups</q>`). **The cost: with its closing full
-    stop it is refused**, shown as *adds or drops a negation; closest match
-    100.00 %*. Of the 45 labelled quotes that are exact matches, 37 end on a
-    full stop, so models do quote that way; none of them starts past a
-    negation. **Not measured**: how often a real answer does;
+    stop it is refused**, shown in the chat as *adds or drops a negation;
+    closest match 100.00 %*. So is one that ends on the answer's own full stop
+    where the paper's sentence goes on (American punctuation puts it inside
+    the quote marks). **Not measured**: how often a real answer does either.
+    Of the 121 quotes labelled before, 45 are exact matches and none of those
+    starts past a negation, so no earlier verdict changed;
+  - the chat's note now reads *1 quote could not be cited from the paper* (it
+    said *found in*, untrue of a verbatim quote the guard refuses);
   - **not covered**: a negation further off (*No such ...*), a quote that
     opens on a digit or on a word the paper capitalises too and has no full
     stop, and the same at a quote's end (*... increased* from *... increased
@@ -67,7 +71,7 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #947. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #948. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
@@ -75,15 +79,14 @@ Each merged phase's full notes are in git history (this file before
 1. **Re-pin to bmlib PR #951's merge commit** once it is merged (the pin is
    its head, `016230cf`). Then **the maintainer's pick from ROADMAP**
    (*Later*, or the Evidence weight tab's step 5): no review follow-up with
-   code to write is left. **#189**
-   keeps one item: a 3xx from the export URL, unconfirmed (the retraction
-   hand check's first download would show it). **#195** keeps what needs a
-   call or has no use yet: an unreadable earlier run opened from the
-   history shows the error banner, not the tab's held-apart note;
-   `check_shape` goes by today's statements (due when a prompt version adds
-   one); a second `open` resolving before the first's automatic run
-   (nothing reaches it today). That a newer build's run reads *earlier
-   prompt* stays (the maintainer's call, 2026-12-11).
+   code to write is left. **#189** keeps one item: a 3xx from the export
+   URL, unconfirmed (the retraction hand check's first download would show
+   it). **#195** keeps what needs a call or has no use yet: an unreadable
+   earlier run opened from the history shows the error banner, not the tab's
+   held-apart note; `check_shape` goes by today's statements (due when a
+   prompt version adds one); a second `open` resolving before the first's
+   automatic run (nothing reaches it today). That a newer build's run reads
+   *earlier prompt* stays (the maintainer's call, 2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
@@ -105,11 +108,10 @@ Each merged phase's full notes are in git history (this file before
    `cookie` alerts were fixed in PR #214.
 7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
    **#577** (point 3). #686 is in the pin (check the Windows key item's
-   naming on Windows). Ours: **#224** (a
-   Chinese or Japanese quote in `“…”` is never looked up; needs the
-   maintainer's floor), **#70** (memory at the cap, phase 4), **#74** (iOS
-   keyring, a bmlib change for phase 4). A Svelte component documents itself
-   in a `/** … */` at the top of its script (#14).
+   naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
+   is never looked up; needs the maintainer's floor), **#70** (memory at the
+   cap, phase 4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte
+   component documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
 

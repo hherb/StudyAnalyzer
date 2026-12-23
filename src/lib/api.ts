@@ -125,7 +125,7 @@ export interface CitationView {
   /** The paper's wording at `span`, never the model's copy. */
   text: string;
 }
-/** A quote the model wrote that could not be found in the paper. */
+/** A quote the model wrote that could not be cited from the paper. */
 export interface UnlocatedView {
   /** The quote as the model wrote it. */
   quote: string;
@@ -137,7 +137,7 @@ export interface UnlocatedView {
   /**
    * Why bmlib's guard refused a match that reached the threshold, as bmlib names it
    * (`number`, `negation`, `direction`, `word`); null when it refused nothing (no match
-   * reached the threshold, or the near match changed nothing it checks).
+   * reached the threshold, or the match changed nothing it checks).
    */
   contradiction: string | null;
 }
@@ -157,7 +157,7 @@ export interface TurnView {
   pieces: AnswerPiece[];
   /** The located quotes, in the order the answer cites them. */
   citations: CitationView[];
-  /** The quotes that could not be found in the paper, in order. */
+  /** The quotes that could not be cited from the paper, in order. */
   unlocated: UnlocatedView[];
   /** How the turn ended; a stopped or failed answer's quotes were not checked. */
   status: (typeof TURN_STATUSES)[number];

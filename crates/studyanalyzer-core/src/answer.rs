@@ -153,7 +153,7 @@ pub fn clean_quote(quote: &str) -> &str {
 ///
 /// An unclosed quote, an empty one, or one `find_passage` rejects keeps its
 /// place in `quotes` with `number: None` (and, when bmlib's guard refused a
-/// near match, its reason in `contradiction`) and gets no piece in `pieces`.
+/// match, its reason in `contradiction`) and gets no piece in `pieces`.
 ///
 /// # Errors
 /// Passes on `find_passage`'s [`InvalidSimilarity`] for a bad `min_similarity`.
@@ -456,6 +456,33 @@ mod tests {
         ] {
             let l = locate(&[q(&quote)], &c, MIN_QUOTE_SIMILARITY).unwrap();
             assert_eq!(l.quotes[0].number, number, "{quote}");
+            assert_eq!(l.quotes[0].contradiction.as_deref(), why, "{quote}");
+        }
+    }
+
+    /// The paper's own words from just past its "not" are refused with the
+    /// reason when they read as a whole sentence, even verbatim (bmlib #950) or
+    /// with a full stop the paper does not have there; without one they are cited.
+    #[test]
+    fn verbatim_quote_past_a_negation_is_refused_with_the_reason() {
+        let clause = "differ significantly between the two treatment groups";
+        let c = canonical_from_markdown(&format!(
+            "# Trial\n\n## Results\n\nPain scores did not {clause} at any time point.\n"
+        ));
+        for (quote, number, verbatim, why) in [
+            (format!("{clause} at any time point"), Some(1), true, None),
+            (
+                format!("{clause} at any time point."),
+                None,
+                true,
+                Some("negation"),
+            ),
+            (format!("{clause}."), None, false, Some("negation")),
+        ] {
+            let l = locate(&[q(&quote)], &c, MIN_QUOTE_SIMILARITY).unwrap();
+            assert_eq!(l.quotes[0].number, number, "{quote}");
+            assert_eq!(l.quotes[0].span.is_some(), number.is_some(), "{quote}");
+            assert_eq!(l.quotes[0].similarity == 1.0, verbatim, "{quote}");
             assert_eq!(l.quotes[0].contradiction.as_deref(), why, "{quote}");
         }
     }

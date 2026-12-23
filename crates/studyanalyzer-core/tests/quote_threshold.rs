@@ -112,9 +112,10 @@ struct Case {
     quote: String,
     /// The true label: are these the paper's own words, near-verbatim?
     accept: bool,
-    /// What the threshold is known to decide: `accept` unless the fixture
-    /// names a true accept it rejects (one scoring below a reject, or one the
-    /// guard refuses against a neighbouring sentence).
+    /// What the threshold or the guard is known to decide: `accept` unless the
+    /// fixture names a true accept that is rejected (one scoring below a reject,
+    /// or one the guard refuses: against a neighbouring sentence, or because it
+    /// starts just past a negation and reads as a whole sentence, bmlib #950).
     expected: bool,
     why: String,
 }
@@ -165,7 +166,8 @@ fn texts() -> HashMap<String, String> {
 }
 
 /// Every labelled quote is accepted iff it is `expected` to be (its `accept`
-/// label unless the fixture names a true accept the threshold rejects).
+/// label unless the fixture names a true accept the threshold or the guard
+/// rejects).
 #[test]
 fn threshold_separates_labelled_quotes() {
     let texts = texts();
@@ -197,8 +199,8 @@ fn threshold_separates_labelled_quotes() {
 /// names (bmlib #632), then the lowest similarity expected to match and the
 /// highest true reject (`accept: false`) that the guard lets through: a reject
 /// the guard catches does not bound the threshold, and the `expected: false`
-/// accepts are left out, as their labels come from the threshold itself (run
-/// with `--include-ignored --nocapture`).
+/// accepts are left out, as their labels come from the threshold or the guard
+/// itself (run with `--include-ignored --nocapture`).
 #[test]
 #[ignore = "prints the margins that set MIN_QUOTE_SIMILARITY"]
 fn print_margins() {

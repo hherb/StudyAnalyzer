@@ -147,11 +147,11 @@ describe("notes", () => {
   /** The unlocated-quotes note: none, singular, plural. */
   test("unlocatedNote", () => {
     expect(unlocatedNote(0)).toBeNull();
-    expect(unlocatedNote(1)).toBe("1 quote could not be found in the paper");
-    expect(unlocatedNote(2)).toBe("2 quotes could not be found in the paper");
-    expect(unlocatedNote(3)).toBe("3 quotes could not be found in the paper");
+    expect(unlocatedNote(1)).toBe("1 quote could not be cited from the paper");
+    expect(unlocatedNote(2)).toBe("2 quotes could not be cited from the paper");
+    expect(unlocatedNote(3)).toBe("3 quotes could not be cited from the paper");
   });
-  /** A refused near match says why; an unknown reason shows as bmlib names it; none, nothing. */
+  /** A refused match says why; an unknown reason shows as bmlib names it; none, nothing. */
   test("contradictionNote", () => {
     expect(contradictionNote(null)).toBeNull();
     expect(contradictionNote("number")).toBe("changes a number");

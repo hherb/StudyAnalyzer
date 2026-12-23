@@ -77,13 +77,16 @@ export function highlightRuns(
   return out;
 }
 
-/** Names how many quotes of an answer could not be found in the paper; null when none. */
+/**
+ * Names how many quotes of an answer could not be cited from the paper; null when none.
+ * Not "found": the guard can refuse the paper's own words, begun just past a "not" (bmlib #950).
+ */
 export function unlocatedNote(n: number): string | null {
   if (n === 0) return null;
-  return `${n} ${n === 1 ? "quote" : "quotes"} could not be found in the paper`;
+  return `${n} ${n === 1 ? "quote" : "quotes"} could not be cited from the paper`;
 }
 
-/** What each reason bmlib's guard (#632, #651) gives for refusing a near match says about the quote. */
+/** What each reason bmlib's guard (#632, #651, #950) gives for refusing a match says about the quote. */
 const CONTRADICTION_NOTES: Record<string, string> = {
   number: "changes a number",
   negation: "adds or drops a negation",
@@ -92,7 +95,7 @@ const CONTRADICTION_NOTES: Record<string, string> = {
 };
 
 /**
- * Why bmlib's guard refused a near-verbatim quote, for the chat's list of unlocated
+ * Why bmlib's guard refused a quote, for the chat's list of unlocated
  * quotes or the PICO card's contradicted list;
  * null when it refused nothing. A reason this app does not know yet is shown as
  * bmlib names it, never hidden.
