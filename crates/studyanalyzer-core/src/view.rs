@@ -269,9 +269,9 @@ pub struct UnlocatedView {
     /// can be told from an invented quote.
     pub similarity: f64,
     /// Why bmlib's guard refused a match that reached the threshold
-    /// (`number`, `negation`, `direction`, as bmlib names it); `None` when it
-    /// refused nothing (no match reached the threshold, or the near match
-    /// changed nothing it checks).
+    /// (`number`, `negation`, `direction`, `word`, as bmlib names it); `None`
+    /// when it refused nothing (no match reached the threshold, or the near
+    /// match changed nothing it checks).
     pub contradiction: Option<String>,
 }
 
@@ -457,8 +457,8 @@ pub struct PicoPartView {
 pub struct ContradictedQuoteView {
     /// The model's quote, verbatim.
     pub quote: String,
-    /// Why, in bmlib's name for it (`number`, `negation`, `direction`), as an
-    /// Interrogator quote's `contradiction`.
+    /// Why, in bmlib's name for it (`number`, `negation`, `direction`,
+    /// `word`), as an Interrogator quote's `contradiction`.
     pub contradiction: String,
 }
 

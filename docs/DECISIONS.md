@@ -82,13 +82,15 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   2026-12-23: the wrong arm named once scored 0.993), so the threshold only
   parts a dropped small word from a longer one. Since bmlib #946 a word
   replaced at the quote's very start or end is refused too (*All ... events
-  were observed* for the paper's *No ...* scored 0.990 and was cited), and
-  Chinese and Japanese have word lists of their own (the maintainer's call of
-  2026-12-23), written from the languages and not yet measured on real papers;
-  Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost, accepted:
-  a quote that respells a word (`tumor`) loses its citation, visibly. A reason
-  bmlib adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that
-  stores it reads back as corrupt. A refused quote's reason is stored
+  were observed* for the paper's *No ...* scored 0.990 and was cited), except
+  by an article at the start (*The ...* for *No ...* is still cited, bmlib
+  #949), and Chinese and Japanese have word lists of their own (the
+  maintainer's call of 2026-12-23), written from the languages and not yet
+  measured on real papers; Thai, Lao, Khmer and Myanmar refuse any changed
+  letter. The cost, accepted: a quote that respells a word (`tumor`) loses its
+  citation, visibly. A reason bmlib adds goes into
+  `pico_store::CONTRADICTIONS` by hand, or a run that stores it reads back as
+  corrupt. A refused quote's reason is stored
   (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it too
   (`pico_parts.quotes_contradicted_json`).
 - **The Original tab's PDF beside JATS** (PR #105): a looked-up JATS paper

@@ -26,13 +26,18 @@ Each merged phase's full notes are in git history (this file before
   same tree) it brings:
   - a word replaced at a quote's very start or end is refused (*All
     prespecified ... adverse events ... were observed*, where the trial says
-    *No ...*, scored 0.990 and **was cited as found**). A quote cited before
-    keeps its stored citation: nothing re-checks one;
-  - a near-verbatim quote in a script written without spaces is located
-    (#946). The guard has Chinese and Japanese word lists; in Thai, Lao, Khmer
-    and Myanmar any changed letter refuses the quote. **The lists are not
-    measured on real papers**: a character that refuses too often shows as a
-    refused quote with its reason.
+    *No ...*, scored 0.990 and **was cited as found**). **Not covered: an
+    article at the start.** *The prespecified ...* for *No prespecified ...*
+    is still cited (**bmlib #949**, older than this pin). A quote cited
+    before keeps its stored citation: nothing re-checks one;
+  - a Chinese or Japanese quote with a character dropped or added is located
+    (#946); one with a character replaced, or a number, negation or direction
+    character dropped, is refused. In Thai, Lao, Khmer and Myanmar any changed
+    letter refuses the quote (a tone mark is folded away and not seen). **The
+    word lists are not measured on real papers**: a character that refuses too
+    often shows as a refused quote with its reason. This holds for quotes in
+    `<q>`: one in `“…”` from a model that ignores the format is not looked up
+    (**#224**).
 
   All 120 labelled quotes are judged correctly.
 
@@ -49,7 +54,7 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #943. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #947. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
@@ -83,11 +88,14 @@ Each merged phase's full notes are in git history (this file before
 6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
-   **#577** (point 3). #686 is in the pin (check the Windows
-   key item's naming on Windows). Ours: **#70** (memory at the cap, phase
-   4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
-   documents itself in a `/** … */` at the top of its script (#14).
+7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
+   **#949** (an article for *No* at a quote's start is still cited, the claim
+   reversed) and **#577** (point 3). #686 is in the pin (check the Windows key
+   item's naming on Windows). Ours: **#224** (a Chinese or Japanese quote in
+   `“…”` is never looked up; needs the maintainer's floor), **#70** (memory at
+   the cap, phase 4), **#74** (iOS keyring, a bmlib change for phase 4). A
+   Svelte component documents itself in a `/** … */` at the top of its script
+   (#14).
 
 ## Owed by the maintainer
 
