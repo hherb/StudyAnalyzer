@@ -720,6 +720,12 @@
   },
   {
    "paper": "real_rct.xml",
+   "quote": "The prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, reintubation, or cardiac arrest, were observed in either group.",
+   "accept": false,
+   "why": "an article for the first word, 'The' for 'No': the claim reversed; an added article is let by at the start, but not where the paper's word there is a negation (bmlib #949)"
+  },
+  {
+   "paper": "real_rct.xml",
    "quote": "Because NRS scores are bounded discrete outcomes, a sensitivity analysis was performed using a generalized estimating equation with an exchangeable working correlation structure and robust sandwich standard errors, including the same fixed effects as the GEE",
    "accept": false,
    "why": "the last word replaced, 'GEE' for 'LMM': the wrong model named at the quote's very end (bmlib #946)"

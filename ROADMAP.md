@@ -22,10 +22,11 @@ pinned by revision, size and sha256).
 
 Open bmlib issues on landed items that phase 2 may meet: **#528**, **#529**
 (`find_passage`), **#560** (`assess_full_text` strictness) and **#561**
-(Rust's `chat()` retries nothing), all maintainer decisions; **#949** (an
-article for *No* at a quote's start is still cited); #946 (a near-verbatim
-quote in a script without spaces was refused), done in bmlib PR #948 (not
-merged yet), whose head is our pin; #651 (the quote guard missed an arm swap
+(Rust's `chat()` retries nothing), all maintainer decisions; **#950** (a
+verbatim quote that starts just past *No* is cited; a decision); #946 (a
+near-verbatim quote in a script without spaces was refused) and #949 (an
+article for *No* at a quote's start was cited) closed by bmlib PR #948, in
+our pin; #651 (the quote guard missed an arm swap
 and a spelled-out number) closed by bmlib PR #947, in our pin; #647 (PICO
 dropped a refused quote's reason) and #656 (the 2 M code-point HTML cap)
 closed by bmlib PRs #727 and #740, in our pin;
