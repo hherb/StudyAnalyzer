@@ -352,25 +352,27 @@ pub const FALLBACK_QUOTE_MIN_WORDS: usize =
 /// direction (#632; #946: in Chinese and Japanese too), or replaces or moves a
 /// word (#651: the wrong arm named, the two arms swapped; #946: also at the
 /// quote's very start or end; #949: an article added at the start is let by
-/// unless the paper's word there is a number, a negation or a direction). So
-/// this value only has to part a dropped, doubled or added small word from
-/// what the guard does not see: longer words dropped or added
-/// ("significantly"). A dropped or added word passes in a sentence of about 25
-/// characters per character of it, its space included (a 3-letter word from
-/// about 100, a 13-letter one from about 350); shorter near-verbatim quotes
-/// lose their citation (visibly). So does a word added at the quote's edge
-/// where the paper's clause goes on.
+/// unless the paper's word there is a number, a negation or a direction), or
+/// starts just past a negation while it reads as a whole sentence (#950: even
+/// verbatim, the paper's "No" left out). So this value only has to part a
+/// dropped, doubled or added small word from what the guard does not see:
+/// longer words dropped or added ("significantly"). A dropped or added word
+/// passes in a sentence of about 25 characters per character of it, its space
+/// included (a 3-letter word from about 100, a 13-letter one from about 350);
+/// shorter near-verbatim quotes lose their citation (visibly). So does a word
+/// added at the quote's edge where the paper's clause goes on.
 ///
 /// Measured with `tests/quote_threshold.rs` and `tests/fixtures/quotes.json`
-/// (121 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`;
-/// see `tests/fixtures/README.md`), scores taken at a 0.5 floor. Highest
-/// reject the guard lets through 0.9764 (a table row with a column header
-/// inserted: an added word, which the guard does not name); lowest accepted
-/// 0.9819 ("the" dropped twice in a 220-character sentence). The tool prints
-/// 0.9758 as the lowest: a templated `article.xml` sentence that meets its
-/// neighbour at that floor and scores 0.9839 at this value. No labelled quote
-/// is misjudged. Quotes from ollama `gemma4:31b-it-qat` and
-/// `medgemma:27b-it-q8_0` scored 1.0 when verbatim.
+/// (126 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`; see
+/// `tests/fixtures/README.md`), scores taken at a 0.5 floor. Highest reject the
+/// guard lets through 0.9764 (a table row with a column header inserted: an
+/// added word, which the guard does not name); lowest accepted 0.9819 ("the"
+/// dropped twice in a 220-character sentence). The tool prints 0.9758 as the
+/// lowest: a templated `article.xml` sentence that meets its neighbour at that
+/// floor and scores 0.9839 at this value. No labelled quote is misjudged; one
+/// true accept is refused by the guard as labelled (a clause from just past the
+/// paper's "No", quoted with its full stop, #950). Quotes from ollama
+/// `gemma4:31b-it-qat` and `medgemma:27b-it-q8_0` scored 1.0 when verbatim.
 pub const MIN_QUOTE_SIMILARITY: f64 = 0.98;
 
 /// The characters one token is taken to span when checking a prompt against a

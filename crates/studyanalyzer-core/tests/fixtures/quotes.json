@@ -729,6 +729,37 @@
    "quote": "Because NRS scores are bounded discrete outcomes, a sensitivity analysis was performed using a generalized estimating equation with an exchangeable working correlation structure and robust sandwich standard errors, including the same fixed effects as the GEE",
    "accept": false,
    "why": "the last word replaced, 'GEE' for 'LMM': the wrong model named at the quote's very end (bmlib #946)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, reintubation, or cardiac arrest, were observed in either group.",
+   "accept": false,
+   "why": "the paper's own sentence from its second word, the 'No' left out: verbatim, and the claim reversed (bmlib #950)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Patients required conversion to open thoracotomy or early reoperation within the first 48 hours postoperatively",
+   "accept": false,
+   "why": "the paper's own sentence from its second word, without its full stop: the capital says it is a sentence, and the 'No' is left out (bmlib #950)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax respiratory depression, reintubation, or cardiac arrest, were observed in either group.",
+   "accept": false,
+   "why": "the same reversed sentence with one comma dropped: not verbatim, so the rule must hold for a near match too (bmlib #950)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, reintubation, or cardiac arrest, were observed in either group",
+   "accept": true,
+   "why": "a clause from just past 'No', as an answer quotes it inside its own negation: no capital, no full stop (bmlib #950)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, reintubation, or cardiac arrest, were observed in either group.",
+   "accept": true,
+   "expected": false,
+   "why": "the same clause with its closing full stop: the paper's words, right inside an answer's own negation, but it reads as a whole sentence and the guard refuses it (the cost of bmlib #950)"
   }
  ]
 }

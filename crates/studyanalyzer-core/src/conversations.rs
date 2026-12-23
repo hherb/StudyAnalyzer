@@ -76,9 +76,9 @@ pub struct NewQuote {
     pub span: Option<TextSpan>,
     /// How closely the model's copy matched the paper's span.
     pub similarity: f64,
-    /// Why `find_passage`'s guard rejected a near-verbatim match (bmlib #632:
-    /// `number`, `negation`, `direction`, `word`), as bmlib names it; `None`
-    /// when it did not, and for every located quote.
+    /// Why `find_passage`'s guard rejected a match, near or verbatim (bmlib
+    /// #632, #950: `number`, `negation`, `direction`, `word`), as bmlib names
+    /// it; `None` when it did not, and for every located quote.
     pub contradiction: Option<String>,
 }
 

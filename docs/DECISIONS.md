@@ -77,7 +77,7 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   words taken instead (deepseek-flash ignores the format); an unmatched `“`
   stays text, and an unfound one keeps its words in the answer (#157).
   **`MIN_QUOTE_SIMILARITY` is 0.98** (0.99 before bmlib #651), set by
-  `tests/quote_threshold.rs` on `tests/fixtures/quotes.json` (121 cases):
+  `tests/quote_threshold.rs` on `tests/fixtures/quotes.json` (126 cases):
   bmlib's guard refuses any replaced or moved word (the maintainer's call of
   2026-12-23: the wrong arm named once scored 0.993), so the threshold only
   parts a dropped small word from a longer one. Since bmlib #946 a word
@@ -85,15 +85,26 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   were observed* for the paper's *No ...* scored 0.990 and was cited). An
   article added at the start is let by, unless the paper's word there is a
   number, a negation or a direction (*The ...* for *No ...*, bmlib #949; not
-  covered: one further off, *The* for *Not all*). Chinese and Japanese have
-  word lists of their own (the maintainer's call of 2026-12-23), written from
-  the languages and not yet measured on real papers; Thai, Lao, Khmer and
-  Myanmar refuse any changed letter. The cost, accepted: a quote that respells
-  a word (`tumor`) loses its citation, visibly. A reason bmlib adds goes into
-  `pico_store::CONTRADICTIONS` by hand, or a run that stores it reads back as
-  corrupt. A refused quote's reason is stored (`quotes.contradiction`) and
-  shown (`contradictionNote`); PICO keeps it too
-  (`pico_parts.quotes_contradicted_json`).
+  covered: one further off, *The* for *Not all*). **A quote that starts just
+  past a negation and reads as a whole sentence is refused** (bmlib #950, the
+  maintainer's call of 2026-12-23, over leaving it and over refusing every
+  such quote): the paper's own *Prespecified ... were observed in either
+  group.*, from just past its *No*, was an exact match and cited. It reads as
+  a sentence when it ends on a full stop or opens with a capital the paper
+  lacks there; a clause without either (*did not* `<q>differ
+  significantly</q>`) is cited. The cost, accepted: that clause with a closing
+  full stop, the paper's or the answer's own, loses its citation, visibly
+  (`quotes.json` labels one such case `expected: false`). So the chat's note
+  says a quote could not be *cited from* the paper, not *found in* it (design
+  §6.3's example): the refused words may be the paper's own. Chinese and
+  Japanese have word lists of their own (the maintainer's call of 2026-12-23),
+  written from the languages and not yet measured on real papers; Thai, Lao,
+  Khmer and Myanmar refuse any changed letter. The cost, accepted: a quote
+  that respells a word (`tumor`) loses its citation, visibly. A reason bmlib
+  adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that stores
+  it reads back as corrupt. A refused quote's reason is stored
+  (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it
+  too (`pico_parts.quotes_contradicted_json`).
 - **The Original tab's PDF beside JATS** (PR #105): a looked-up JATS paper
   keeps the PDF bmlib found with it (`sources.pdf_beside`,
   `save_pdf_beside`); `original_pdf` serves it; a failed one leaves a notice

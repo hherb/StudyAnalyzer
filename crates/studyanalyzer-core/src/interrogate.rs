@@ -442,7 +442,7 @@ pub fn ask(
                 let missing = located.quotes.iter().filter(|q| q.span.is_none()).count();
                 if missing > 0 {
                     log::warn!(
-                        "paper {}: {missing} of {} quotes not found in the paper",
+                        "paper {}: {missing} of {} quotes could not be cited from the paper",
                         paper.as_str(),
                         located.quotes.len()
                     );

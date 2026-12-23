@@ -407,8 +407,9 @@ names another build.
   not when the prompt is read); Wi-Fi off mid-stream and during the download
   (the offer stays to retry); a small context-window setting forcing
   retrieval (the download with *Cancel*, then *Finding passages*); a quote
-  that fails to locate (ask for a paraphrase); *New conversation* and an
-  earlier one (*on an earlier version of the text*); `needs_model` /
+  that fails to locate (ask for a paraphrase: *1 quote could not be cited
+  from the paper*, the quote and how close it came); *New conversation* and
+  an earlier one (*on an earlier version of the text*); `needs_model` /
   `needs_api_key` opening Settings and *← Back* keeping the question;
   *Checking the search model…* and *Finding passages…* giving way to
   *Waiting for the model…* before the first text, and *Stopping…*
