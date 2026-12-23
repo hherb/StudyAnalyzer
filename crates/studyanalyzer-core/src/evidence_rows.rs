@@ -178,7 +178,7 @@ pub struct StoredCitation {
 pub struct StoredContradicted {
     /// The model's quote, verbatim.
     pub quote: String,
-    /// Why the paper contradicts it (`number`, `negation`, `direction`).
+    /// Why the paper contradicts it (`number`, `negation`, `direction`, `word`).
     pub contradiction: String,
 }
 

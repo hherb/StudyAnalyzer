@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-23 (this session: bmlib #651, the quote guard, as
-bmlib PR #947, and the threshold it frees here). Earlier sessions are in git
-history._
+_Last updated: 2026-12-23 (this session: bmlib #946 as bmlib PR #948, a
+quote whose first or last word is wrong, and near-verbatim quotes in Chinese
+and Japanese). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,16 +20,26 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `5b8fe912`, the
-  head of **bmlib PR #947, not merged yet**: merge #947 first, then re-pin to
-  its merge commit. Since the last pin (`7b841a32`, PR #221) it brings:
-  - the quote guard rejects any replaced or moved word (#651: the wrong trial
-    arm named once scored 0.993 and was cited as found) and a changed number
-    word. `MIN_QUOTE_SIMILARITY` drops from 0.99 to **0.98**, so a quote with a
-    dropped, doubled or added small word keeps its citation. All 118 labelled
-    quotes are judged correctly. The refusal shows as *replaces or moves a
-    word*;
-  - a bump of mypy (bmlib PR #945), nothing for us.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `81b47ff4`, the
+  head of **bmlib PR #948, not merged yet**: merge #948 first, then re-pin to
+  its merge commit. Since the last pin (`5b8fe912`, PR #222; #947 is merged,
+  same tree) it brings:
+  - a word replaced at a quote's very start or end is refused (*All
+    prespecified ... adverse events ... were observed*, where the trial says
+    *No ...*, scored 0.990 and **was cited as found**). **Not covered: an
+    article at the start.** *The prespecified ...* for *No prespecified ...*
+    is still cited (**bmlib #949**, older than this pin). A quote cited
+    before keeps its stored citation: nothing re-checks one;
+  - a Chinese or Japanese quote with a character dropped or added is located
+    (#946); one with a character replaced, or a number, negation or direction
+    character dropped, is refused. In Thai, Lao, Khmer and Myanmar any changed
+    letter refuses the quote (a tone mark is folded away and not seen). **The
+    word lists are not measured on real papers**: a character that refuses too
+    often shows as a refused quote with its reason. This holds for quotes in
+    `<q>`: one in `“…”` from a model that ignores the format is not looked up
+    (**#224**).
+
+  All 120 labelled quotes are judged correctly.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
@@ -44,7 +54,7 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #943. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #947. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
@@ -79,11 +89,13 @@ Each merged phase's full notes are in git history (this file before
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
 7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
-   **#946** (a near-verbatim quote in Chinese, Japanese or Thai text is
-   refused) and **#577** (point 3). #686 is in the pin (check the Windows
-   key item's naming on Windows). Ours: **#70** (memory at the cap, phase
-   4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte component
-   documents itself in a `/** … */` at the top of its script (#14).
+   **#949** (an article for *No* at a quote's start is still cited, the claim
+   reversed) and **#577** (point 3). #686 is in the pin (check the Windows key
+   item's naming on Windows). Ours: **#224** (a Chinese or Japanese quote in
+   `“…”` is never looked up; needs the maintainer's floor), **#70** (memory at
+   the cap, phase 4), **#74** (iOS keyring, a bmlib change for phase 4). A
+   Svelte component documents itself in a `/** … */` at the top of its script
+   (#14).
 
 ## Owed by the maintainer
 

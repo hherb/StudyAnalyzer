@@ -14,7 +14,7 @@ use bmlib::fulltext::canonical::{CanonicalText, TextSpan};
 use serde::Serialize;
 
 /// Characters a model wraps around a quote that are not part of the paper's text.
-const QUOTE_MARKS: &str = "\"'“”‘’«»…";
+const QUOTE_MARKS: &str = "\"'“”‘’«»…「」『』";
 
 /// One part of a raw answer.
 #[derive(Debug, Clone, PartialEq)]
@@ -437,6 +437,26 @@ mod tests {
             assert_eq!(l.quotes[0].span, None, "at {threshold}");
             assert_eq!(l.quotes[0].contradiction.as_deref(), why, "at {threshold}");
             assert!(l.pieces.is_empty());
+        }
+    }
+
+    /// At the app's threshold a Chinese quote with a character dropped is
+    /// cited, one with its first character replaced is refused with the reason
+    /// (bmlib #946), and `「…」` around a verbatim one is no part of it.
+    #[test]
+    fn chinese_quote_is_located_or_refused_with_the_reason() {
+        let sentence = "主要终点是术后二十四小时内的疼痛评分并且由不知情的评估者在病房内逐一记录";
+        let c = canonical_from_markdown(&format!(
+            "# 试验\n\n## 方法\n\n患者被随机分为两组，{sentence}，所有分析均按意向治疗进行。\n"
+        ));
+        for (quote, number, why) in [
+            (format!("「{sentence}」"), Some(1), None),
+            (sentence.replace("并且", "并"), Some(1), None),
+            (sentence.replace("主要", "次要"), None, Some("word")),
+        ] {
+            let l = locate(&[q(&quote)], &c, MIN_QUOTE_SIMILARITY).unwrap();
+            assert_eq!(l.quotes[0].number, number, "{quote}");
+            assert_eq!(l.quotes[0].contradiction.as_deref(), why, "{quote}");
         }
     }
 
