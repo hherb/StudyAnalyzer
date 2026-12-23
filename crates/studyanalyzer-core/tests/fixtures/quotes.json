@@ -711,6 +711,18 @@
    "quote": "Rescue analgesia within 48 hours, also analyzed as a post hoc exploratory outcome, was required by 20% of patients in the EI group and 40% in the INB group (risk difference: −20.0 percent-age points, 95% CI: −40.6 to 3.2, p = 0.091).",
    "accept": true,
    "why": "a word parted by a hyphen, as a line break leaves it"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "All prespecified procedure-related adverse events, including local anesthetic systemic toxicity, pneumothorax, respiratory depression, reintubation, or cardiac arrest, were observed in either group.",
+   "accept": false,
+   "why": "the first word replaced, 'All' for 'No': the claim reversed; the best window leaves the word out, so only the guard's look past the edge tells (bmlib #946)"
+  },
+  {
+   "paper": "real_rct.xml",
+   "quote": "Because NRS scores are bounded discrete outcomes, a sensitivity analysis was performed using a generalized estimating equation with an exchangeable working correlation structure and robust sandwich standard errors, including the same fixed effects as the GEE",
+   "accept": false,
+   "why": "the last word replaced, 'GEE' for 'LMM': the wrong model named at the quote's very end (bmlib #946)"
   }
  ]
 }

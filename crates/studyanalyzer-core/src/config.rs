@@ -350,7 +350,8 @@ pub const FALLBACK_QUOTE_MIN_WORDS: usize =
 /// scores about `1 - 1/L` for a quote of `L` characters. bmlib's guard rejects
 /// a match that reaches this value but changes a number, a negation or a
 /// direction (#632), or replaces or moves a word (#651: the wrong arm named,
-/// the two arms swapped). So this value only has to part a dropped, doubled or
+/// the two arms swapped; #946: also at the quote's very start or end, and in
+/// Chinese and Japanese). So this value only has to part a dropped, doubled or
 /// added small word from what the guard does not see: longer words dropped or
 /// added ("significantly"). A dropped or added word passes in a sentence of
 /// about 25 characters per character of it, its space included (a 3-letter
@@ -358,7 +359,7 @@ pub const FALLBACK_QUOTE_MIN_WORDS: usize =
 /// quotes lose their citation (visibly).
 ///
 /// Measured with `tests/quote_threshold.rs` and `tests/fixtures/quotes.json`
-/// (118 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`;
+/// (120 labelled cases on `article.xml` and the CC BY trial `real_rct.xml`;
 /// see `tests/fixtures/README.md`), scores taken at a 0.5 floor. Highest
 /// reject the guard lets through 0.9764 (a table row with a column header
 /// inserted); lowest accepted 0.9819 ("the" dropped twice in a 220-character
