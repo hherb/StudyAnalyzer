@@ -20,8 +20,9 @@ PDF's text as extracted, so a table quote may fail to locate, §5.2),
 the embedder with our GGUF (`hherb/snowflake-arctic-embed-l-v2.0-gguf`,
 pinned by revision, size and sha256).
 
-Open bmlib issues on landed items that phase 2 may meet: **#528**, **#529**
-(`find_passage`), **#560** (`assess_full_text` strictness) and **#561**
+Open bmlib issues on landed items that phase 2 may meet: **#528** (fixed by
+bmlib PR #953, open), **#952** (an exponent in `<sup>` is run into its
+number), **#529** (`find_passage`), **#560** (`assess_full_text` strictness) and **#561**
 (Rust's `chat()` retries nothing), all maintainer decisions; #950 (a
 quote that starts just past *No* was cited, the claim reversed; decided
 2026-12-23) closed by bmlib PR #951, in our pin; #946 (a

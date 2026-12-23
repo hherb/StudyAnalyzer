@@ -1,7 +1,8 @@
 # HANDOVER
 
 _Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #951's merge
-commit, with its review round). Earlier sessions are in git history._
+commit, with its review round; bmlib #528 fixed in bmlib PR #953). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -80,16 +81,18 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
-   tab's step 5): no review follow-up with code to write is left. **#189**
-   keeps one item: a 3xx from the export URL, unconfirmed (the retraction hand
-   check's first download would show it). **#195** keeps what needs a call or
-   has no use yet: an unreadable earlier run opened from the history shows the
-   error banner, not the tab's held-apart note; `check_shape` goes by today's
-   statements (due when a prompt version adds one); a second `open` resolving
-   before the first's automatic run (nothing reaches it today). That a newer
-   build's run reads *earlier prompt* stays (the maintainer's call,
-   2026-12-11).
+1. **Re-pin to bmlib PR #953's merge commit** once it is merged (#528: a quote
+   writing the paper's `10³` as `103` is refused as a changed number; no
+   labelled quote moves). Then **the maintainer's pick from ROADMAP**
+   (*Later*, or the Evidence weight tab's step 5): no review follow-up with
+   code to write is left. **#189** keeps one item: a 3xx from the export URL,
+   unconfirmed (the retraction hand check's first download would show it).
+   **#195** keeps what needs a call or has no use yet: an unreadable earlier
+   run opened from the history shows the error banner, not the tab's
+   held-apart note; `check_shape` goes by today's statements (due when a
+   prompt version adds one); a second `open` resolving before the first's
+   automatic run (nothing reaches it today). That a newer build's run reads
+   *earlier prompt* stays (the maintainer's call, 2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
@@ -140,9 +143,15 @@ hand-off and phase 2's click-throughs) are in
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
-- **Decide bmlib #528 and #529** (not hit by plan 2b Task 4's measurement;
-  `find_passage`: a superscript digit vs a plain one, and a quote whose
-  seeds are all too common). Both touch how citations get accepted (§6.3).
+- **Decide bmlib #952**: the JATS and HTML readers print `10<sup>3</sup>` as
+  `103`, in what the reader sees and what the model is given, in 780 of 4,990
+  articles surveyed. Fixing it moves the canonical text (stored papers
+  re-derive).
+- **Confirm bmlib PR #953's rule goes one way**: `10³` quoted for a paper's
+  `103` stays cited, since our readers usually lost the exponent (#952).
+- **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
+  common is rejected; not hit by plan 2b Task 4's measurement). It touches how
+  citations get accepted (§6.3).
 - **Decide: a hand-off arriving while Settings is open** waits until
   Settings is left (the plan said it would navigate away).
 - **Decide** (one line each; the issue holds the argument): **#20** MuPDF's
