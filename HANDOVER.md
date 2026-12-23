@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-23 (this session: bmlib #946 as bmlib PR #948, a
-quote whose first or last word is wrong, and near-verbatim quotes in Chinese
-and Japanese). Earlier sessions are in git history._
+_Last updated: 2026-12-23 (this session: the re-pin to bmlib PR #948's merge
+commit, which brings its review round; bmlib #949 closed, #950 filed).
+Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,26 +20,34 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `81b47ff4`, the
-  head of **bmlib PR #948, not merged yet**: merge #948 first, then re-pin to
-  its merge commit. Since the last pin (`5b8fe912`, PR #222; #947 is merged,
-  same tree) it brings:
-  - a word replaced at a quote's very start or end is refused (*All
-    prespecified ... adverse events ... were observed*, where the trial says
-    *No ...*, scored 0.990 and **was cited as found**). **Not covered: an
-    article at the start.** *The prespecified ...* for *No prespecified ...*
-    is still cited (**bmlib #949**, older than this pin). A quote cited
-    before keeps its stored citation: nothing re-checks one;
-  - a Chinese or Japanese quote with a character dropped or added is located
-    (#946); one with a character replaced, or a number, negation or direction
-    character dropped, is refused. In Thai, Lao, Khmer and Myanmar any changed
-    letter refuses the quote (a tone mark is folded away and not seen). **The
-    word lists are not measured on real papers**: a character that refuses too
-    often shows as a refused quote with its reason. This holds for quotes in
-    `<q>`: one in `“…”` from a model that ignores the format is not looked up
-    (**#224**).
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `ab280da4`, bmlib PR
+  #948's merge commit (bmlib `main`). Since the last pin (`81b47ff4`, #948's
+  first head, PR #223) it brings that PR's review round:
+  - an article that stands in for a negation, a number or a direction at a
+    quote's start is refused (*The prespecified ... adverse events ... were
+    observed*, where the trial says *No ...*, **was cited as found**; bmlib
+    #949, closed). **Not covered:** such a word further off (*The* for *Not
+    all*), and **the same sentence quoted verbatim from its second word**
+    (*Prespecified ... were observed*), an exact match and so cited (**bmlib
+    #950**, the maintainer's call: refusing it costs right citations);
+  - a first or last list item replaced past a mark the quote has too is
+    refused (*fatigue, vomiting* for *fatigue, nausea*). The cost: a word a
+    quote adds past the sentence's full stop refuses it;
+  - in Chinese and Japanese, a minus sign dropped directly after a character
+    (`为-0.5`) and `ず` ("not") dropped after a verb are refused. The cost: a
+    hyphen dropped from `白细胞介素-6` refuses the quote.
 
-  All 120 labelled quotes are judged correctly.
+  Unchanged from PR #223: a word replaced at a quote's very start or end is
+  refused; Chinese and Japanese have word lists, **not measured on real
+  papers** (a character that refuses too often shows as a refused quote with
+  its reason); Thai, Lao, Khmer and Myanmar refuse any changed letter; a
+  quote in `“…”` from a model that ignores `<q>` is not looked up in Chinese
+  or Japanese (**#224**). A quote cited before keeps its stored citation:
+  nothing re-checks one.
+
+  All 121 labelled quotes are judged correctly. The highest reject the guard
+  does not name is 0.9764 again (a table row with a column header inserted;
+  `81b47ff4` named it `word`), under the 0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
@@ -89,13 +97,13 @@ Each merged phase's full notes are in git history (this file before
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
 7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest are
-   **#949** (an article for *No* at a quote's start is still cited, the claim
-   reversed) and **#577** (point 3). #686 is in the pin (check the Windows key
-   item's naming on Windows). Ours: **#224** (a Chinese or Japanese quote in
-   `“…”` is never looked up; needs the maintainer's floor), **#70** (memory at
-   the cap, phase 4), **#74** (iOS keyring, a bmlib change for phase 4). A
-   Svelte component documents itself in a `/** … */` at the top of its script
-   (#14).
+   **#950** (a verbatim quote that starts just past *No* is cited, the claim
+   reversed; needs the maintainer's call) and **#577** (point 3). #686 is in
+   the pin (check the Windows key item's naming on Windows). Ours: **#224** (a
+   Chinese or Japanese quote in `“…”` is never looked up; needs the
+   maintainer's floor), **#70** (memory at the cap, phase 4), **#74** (iOS
+   keyring, a bmlib change for phase 4). A Svelte component documents itself
+   in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
 
@@ -121,6 +129,8 @@ hand-off and phase 2's click-throughs) are in
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
+- **Decide bmlib #950**: should a quote that is the paper's own words but
+  starts just past a *No* be cited? The issue holds three options.
 - **Decide bmlib #528 and #529** (not hit by plan 2b Task 4's measurement;
   `find_passage`: a superscript digit vs a plain one, and a quote whose
   seeds are all too common). Both touch how citations get accepted (§6.3).
