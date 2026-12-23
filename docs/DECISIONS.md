@@ -90,8 +90,8 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   maintainer's call of 2026-12-23, over leaving it and over refusing every
   such quote): the paper's own *Prespecified ... were observed in either
   group.*, from just past its *No*, was an exact match and cited. It reads as
-  a sentence when it ends on a full stop or opens with a capital the paper
-  lacks there; a clause without either (*did not* `<q>differ
+  a sentence when it ends on a full stop (an ellipsis is none) or opens with a
+  capital the paper lacks there; a clause without either (*did not* `<q>differ
   significantly</q>`) is cited. The cost, accepted: that clause with a closing
   full stop, the paper's or the answer's own, loses its citation, visibly
   (`quotes.json` labels one such case `expected: false`). So the chat's note

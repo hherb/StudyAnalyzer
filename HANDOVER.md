@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-23 (this session: bmlib #950 decided and fixed in
-bmlib PR #951, and the re-pin to that PR's head). Earlier sessions are in git
-history._
+_Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #951's merge
+commit, with its review round). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,10 +19,9 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `016230cf`, the head
-  of bmlib PR #951 (**open**: re-pin to its merge commit once it is merged).
-  Since the last pin (`ab280da4`, bmlib `main`) it brings bmlib #950, by the
-  maintainer's call of 2026-12-23 (the issue's option 3):
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `a5250476`, bmlib
+  `main` at PR #951's merge. It holds bmlib #950, by the maintainer's call of
+  2026-12-23 (the issue's option 3):
   - **a quote that starts just past a negation and reads as a whole sentence
     is refused** (*Prespecified ... adverse events ... were observed in either
     group.*, where the trial says *No prespecified ...*, **was cited as
@@ -38,6 +36,12 @@ Each merged phase's full notes are in git history (this file before
     the quote marks). **Not measured**: how often a real answer does either.
     Of the 121 quotes labelled before, 45 are exact matches and none of those
     starts past a negation, so no earlier verdict changed;
+  - **new since the last pin** (`016230cf`; PR #951's review): a quote that
+    ends on an ellipsis is no whole sentence, so a long clause quoted from
+    past a *not* and ending in `…` or `...` is cited again (measured on both
+    pins at 0.98). Only the run tabs (PICO, PRISMA, Evidence weight,
+    Transparency) were hit: the chat strips such an ellipsis first
+    (`answer::clean_quote`);
   - the chat's note now reads *1 quote could not be cited from the paper* (it
     said *found in*, untrue of a verbatim quote the guard refuses);
   - **not covered**: a negation further off (*No such ...*), a quote that
@@ -71,22 +75,21 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #948. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #951. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
-1. **Re-pin to bmlib PR #951's merge commit** once it is merged (the pin is
-   its head, `016230cf`). Then **the maintainer's pick from ROADMAP**
-   (*Later*, or the Evidence weight tab's step 5): no review follow-up with
-   code to write is left. **#189** keeps one item: a 3xx from the export
-   URL, unconfirmed (the retraction hand check's first download would show
-   it). **#195** keeps what needs a call or has no use yet: an unreadable
-   earlier run opened from the history shows the error banner, not the tab's
-   held-apart note; `check_shape` goes by today's statements (due when a
-   prompt version adds one); a second `open` resolving before the first's
-   automatic run (nothing reaches it today). That a newer build's run reads
-   *earlier prompt* stays (the maintainer's call, 2026-12-11).
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+   tab's step 5): no review follow-up with code to write is left. **#189**
+   keeps one item: a 3xx from the export URL, unconfirmed (the retraction hand
+   check's first download would show it). **#195** keeps what needs a call or
+   has no use yet: an unreadable earlier run opened from the history shows the
+   error banner, not the tab's held-apart note; `check_shape` goes by today's
+   statements (due when a prompt version adds one); a second `open` resolving
+   before the first's automatic run (nothing reaches it today). That a newer
+   build's run reads *earlier prompt* stays (the maintainer's call,
+   2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
