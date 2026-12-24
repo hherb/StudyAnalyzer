@@ -1,7 +1,8 @@
 # HANDOVER
 
 _Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #953's merge
-commit, bmlib #528). Earlier sessions are in git history._
+commit, bmlib #528; bmlib #952 decided and fixed in bmlib PR #955). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -25,7 +26,7 @@ Each merged phase's full notes are in git history (this file before
   `10³`) is refused, shown as *changes a number; closest match 100.00 %*. The
   reverse, `10³` for a text that reads `103`, is cited. So is `m2` for `m²` and
   `10-3` for `10⁻³`. It sees only an exponent the paper's text kept: JATS's
-  `10<sup>3</sup>` already reads `103` there (bmlib #952, undecided).
+  `10<sup>3</sup>` still reads `103` at this pin (bmlib #952, fixed in PR #955).
 
   From the pins before (bmlib #950, #951; DECISIONS, *Quotes*):
   - a quote that starts just past a negation and reads as a whole sentence (a
@@ -69,16 +70,22 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
-   tab's step 5), or bmlib #952 once decided (below): no review follow-up with
-   code to write is left. **#189** keeps one item: a 3xx from the export URL,
-   unconfirmed (the retraction hand check's first download would show it).
-   **#195** keeps what needs a call or has no use yet: an unreadable earlier
-   run opened from the history shows the error banner, not the tab's
-   held-apart note; `check_shape` goes by today's statements (due when a
-   prompt version adds one); a second `open` resolving before the first's
-   automatic run (nothing reaches it today). That a newer build's run reads
-   *earlier prompt* stays (the maintainer's call, 2026-12-11).
+1. **Re-pin to bmlib PR #955's merge commit** once it is merged (#952, the
+   maintainer's call of 2026-12-24: every `<sup>` and `<sub>` of digits is
+   printed as `10³`, `m²`, `H₂O`, `mortality.¹²`). It moves `jats-8` and
+   `html-2`, so most stored papers re-derive on their next open; one with a
+   conversation, a citation or an appraisal mark keeps `103`. Check the
+   labelled quotes (`quotes.json`) and the test fixtures' expected texts. Then
+   **the maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+   tab's step 5): no review follow-up with code to write is left. **#189**
+   keeps one item: a 3xx from the export URL, unconfirmed (the retraction hand
+   check's first download would show it). **#195** keeps what needs a call or
+   has no use yet: an unreadable earlier run opened from the history shows the
+   error banner, not the tab's held-apart note; `check_shape` goes by today's
+   statements (due when a prompt version adds one); a second `open` resolving
+   before the first's automatic run (nothing reaches it today). That a newer
+   build's run reads *earlier prompt* stays (the maintainer's call,
+   2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
@@ -129,14 +136,11 @@ hand-off and phase 2's click-throughs) are in
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
-- **Decide bmlib #952**: the JATS and HTML readers print `10<sup>3</sup>` as
-  `103`, in what the reader sees and what the model is given, in at least 780
-  of 4,990 JATS articles surveyed (HTML not measured). Fixing it moves the
-  canonical text: a stored paper re-derives on its next open, but one with a
-  conversation, a citation or an appraisal mark keeps `103`.
-- **Confirm bmlib PR #953's rule goes one way** (your call of 2026-12-24 was
-  both ways): `10³` quoted for a paper's `103` stays cited, since our readers
-  usually lost the exponent (#952).
+- **Confirm in bmlib PR #955** that a charge counts as digits (`Ca²⁺`,
+  `SO₄²⁻`): your call named exponents, subscripts and citation marks.
+- **Decide bmlib #954**: may a quote leave out a superscript citation mark
+  (`mortality.¹²`), as it may a bracketed one? Today it is refused as a changed
+  number; since PR #955 the text shows which digits are raised.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).
