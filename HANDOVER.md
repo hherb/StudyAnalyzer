@@ -29,18 +29,19 @@ Each merged phase's full notes are in git history (this file before
     found**). It reads as a sentence when it ends on a full stop or opens with
     a capital the paper does not have there. The same quote with a comma
     dropped is refused too;
-  - a clause quoted without either sign is still cited (*did not* `<q>differ
-    significantly between the groups</q>`). **The cost: with its closing full
-    stop it is refused**, shown in the chat as *adds or drops a negation;
-    closest match 100.00 %*. So is one that ends on the answer's own full stop
-    where the paper's sentence goes on (American punctuation puts it inside
-    the quote marks). **Not measured**: how often a real answer does either.
-    Of the 121 quotes labelled before, 45 are exact matches and none of those
-    starts past a negation, so no earlier verdict changed;
-  - **new since the last pin** (`016230cf`; PR #951's review): a quote that
-    ends on an ellipsis is no whole sentence, so a long clause quoted from
-    past a *not* and ending in `…` or `...` is cited again (measured on both
-    pins at 0.98). Only the run tabs (PICO, PRISMA, Evidence weight,
+  - a clause quoted without either sign is still cited (*did not*
+    `<q>differ significantly between the groups</q>`). **The cost: with its
+    closing full stop it is refused**, shown in the chat as *adds or drops a
+    negation; closest match 100.00 %*. So is one that ends on the answer's own
+    full stop where the paper's sentence goes on (American punctuation puts it
+    inside the quote marks). **Not measured**: how often a real answer does
+    either. Of the 121 quotes labelled before, 45 are exact matches and none
+    of those starts past a negation, so no earlier verdict changed;
+  - **new since the last pin** (`016230cf`; PR #951's review): an ellipsis at
+    a quote's end no longer counts as its full stop, so a long clause quoted
+    from past a *not* and ending in `…` or `...` is cited again (measured on
+    both pins at 0.98); one that opens with a capital the paper lacks there is
+    still refused. Only the run tabs (PICO, PRISMA, Evidence weight,
     Transparency) were hit: the chat strips such an ellipsis first
     (`answer::clean_quote`);
   - the chat's note now reads *1 quote could not be cited from the paper* (it
@@ -144,11 +145,13 @@ hand-off and phase 2's click-throughs) are in
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
 - **Decide bmlib #952**: the JATS and HTML readers print `10<sup>3</sup>` as
-  `103`, in what the reader sees and what the model is given, in 780 of 4,990
-  articles surveyed. Fixing it moves the canonical text (stored papers
-  re-derive).
-- **Confirm bmlib PR #953's rule goes one way**: `10³` quoted for a paper's
-  `103` stays cited, since our readers usually lost the exponent (#952).
+  `103`, in what the reader sees and what the model is given, in at least 780
+  of 4,990 JATS articles surveyed (HTML not measured). Fixing it moves the
+  canonical text: a stored paper re-derives on its next open, but one with a
+  conversation, a citation or an appraisal mark keeps `103`.
+- **Confirm bmlib PR #953's rule goes one way** (your call of 2026-12-24 was
+  both ways): `10³` quoted for a paper's `103` stays cited, since our readers
+  usually lost the exponent (#952).
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).

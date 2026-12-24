@@ -91,17 +91,17 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   such quote): the paper's own *Prespecified ... were observed in either
   group.*, from just past its *No*, was an exact match and cited. It reads as
   a sentence when it ends on a full stop (an ellipsis is none) or opens with a
-  capital the paper lacks there; a clause without either (*did not* `<q>differ
-  significantly</q>`) is cited. The cost, accepted: that clause with a closing
-  full stop, the paper's or the answer's own, loses its citation, visibly
-  (`quotes.json` labels one such case `expected: false`). So the chat's note
-  says a quote could not be *cited from* the paper, not *found in* it (design
-  §6.3's example): the refused words may be the paper's own. Chinese and
-  Japanese have word lists of their own (the maintainer's call of 2026-12-23),
-  written from the languages and not yet measured on real papers; Thai, Lao,
-  Khmer and Myanmar refuse any changed letter. The cost, accepted: a quote
-  that respells a word (`tumor`) loses its citation, visibly. A reason bmlib
-  adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that stores
+  capital the paper lacks there; a clause without either (*did not*
+  `<q>differ significantly</q>`) is cited. The cost, accepted: that clause with
+  a closing full stop, the paper's or the answer's own, loses its citation,
+  visibly (`quotes.json` labels one such case `expected: false`). So the
+  chat's note says a quote could not be *cited from* the paper, not *found in*
+  it (design §6.3's example): the refused words may be the paper's own. Chinese
+  and Japanese have word lists of their own (the maintainer's call of
+  2026-12-23), written from the languages and not yet measured on real papers;
+  Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost, accepted: a
+  quote that respells a word (`tumor`) loses its citation, visibly. A reason
+  bmlib adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that stores
   it reads back as corrupt. A refused quote's reason is stored
   (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it
   too (`pico_parts.quotes_contradicted_json`).
