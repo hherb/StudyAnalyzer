@@ -22,23 +22,25 @@ pinned by revision, size and sha256).
 
 Open bmlib issues on landed items that phase 2 may meet: **#954** (a quote that
 leaves out a superscript citation mark is refused), **#529** (`find_passage`),
-**#560** (`assess_full_text` strictness) and **#561** (Rust's `chat()` retries
-nothing), all four maintainer decisions; **#956** (RoB 2 domain 5's second look
-drops a refused quote and its reason; fixed in bmlib PR #959, not yet merged, so
-not in our pin), **#958** (a refused reply that is asked for again leaves no
-trace, in every agent; Rust not logging it is a plain fix, what an app is told
-is a decision) and **#957** (a superscript citation mark directly after a phrase
-hides it from the extractors and the domain 5 checks; a fix is suggested, and
-needs bmlib's extractor sampler run before and after); #952 (an exponent in
-`<sup>` was run into its number) closed by bmlib PR #955, in our pin (`jats-8`,
-`html-2`); #528 (a quote that lost the paper's exponent was cited) closed by
-bmlib PR #953, in our pin; #950 (a quote that starts just past *No* was cited,
-the claim reversed) closed by bmlib PR #951, in our pin; #946 (a near-verbatim
-quote in a script without spaces was refused) and #949 (an article for *No* at a
-quote's start was cited) closed by bmlib PR #948, in our pin; #651 (the quote
-guard missed an arm swap and a spelled-out number) closed by bmlib PR #947, in
-our pin; #647 (PICO dropped a refused quote's reason) and #656 (the 2 M
-code-point HTML cap) closed by bmlib PRs #727 and #740, in our pin;
+**#560** (`assess_full_text` strictness), **#561** (Rust's `chat()` retries
+nothing) and **#960** (RoB 2 domain 5's second look: a quote that is in the
+paper beside `found: false` is not counted, so the measurement reads missing),
+all five maintainer decisions; **#958** (a refused reply that is asked for
+again leaves no trace, in every agent; Rust not logging it is a plain fix, what
+an app is told is a decision) and **#957** (a superscript citation mark directly
+after a phrase hides it from the extractors and the domain 5 checks; a fix is
+suggested, and needs bmlib's extractor sampler run before and after); #956 (RoB
+2 domain 5's second look dropped a refused quote and its reason) closed by bmlib
+PR #959, in our pin; #952 (an exponent in `<sup>` was run into its number)
+closed by bmlib PR #955, in our pin (`jats-8`, `html-2`); #528 (a quote that
+lost the paper's exponent was cited) closed by bmlib PR #953, in our pin; #950
+(a quote that starts just past *No* was cited, the claim reversed) closed by
+bmlib PR #951, in our pin; #946 (a near-verbatim quote in a script without
+spaces was refused) and #949 (an article for *No* at a quote's start was cited)
+closed by bmlib PR #948, in our pin; #651 (the quote guard missed an arm swap
+and a spelled-out number) closed by bmlib PR #947, in our pin; #647 (PICO
+dropped a refused quote's reason) and #656 (the 2 M code-point HTML cap) closed
+by bmlib PRs #727 and #740, in our pin;
 **#566**, **#567** (context window); #572 (closed by bmlib PR #715, in our
 pin); #577 (points 1–2) and #618 (both closed by bmlib PR #696, in
 our pin; #577 point 3 stays open) and #617 (closed by bmlib PR #692, Python only), all on PR #615's code,
