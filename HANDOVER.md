@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-25 (this session: bmlib PR #962, the plain half of
-bmlib #958; before it the re-pin to bmlib PR #959's merge, bmlib #956).
-Earlier sessions are in git history._
+_Last updated: 2026-12-26 (this session: the re-pin to bmlib PRs #961 and
+#962, bmlib #957 and the first half of #958; and the log file's fix, PR
+#233). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,25 +20,26 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0b384a3a`, bmlib
-  `main` at PR #959's merge. **New since the last pin** (`d2f3eccb`; bmlib
-  #956): a quote that the Evidence weight tab's second look (RoB 2 domain 5)
-  lost is kept. When the second look's reply is read (it says *found* and one
-  of its quotes is in the paper, or it says *not found*), its quotes not found
-  or contradicted, and the count of its unusable ones, are added to the
-  measurement's own, after the first look's. The tab lists them in the
-  measurement's one block of lost quotes, whichever look lost them. When the
-  last reply says *found* and none of its quotes is in the paper, the second
-  look fails, and its error (on D5 and beside the outcome's number) names each
-  quote and why. No code changed here: we do not call `read_second_look`.
-  **Not kept**: the quotes of an earlier reply that was asked for again (bmlib
-  #958); a quote that is in the paper beside *not found*, which is not counted
-  either, so the measurement reads missing (bmlib #960, older than this fix,
-  owed a decision). **Listed twice**: a quote both looks lost (nothing dedups).
-  **Not changed**: a run made before this pin, as runs are kept as made. **Not
-  seen on screen** (a hand check, `docs/HAND-CHECKS.md`).
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `8b7c326c`, bmlib
+  `main` at PR #962's merge. **New since the last pin** (`0b384a3a`):
+  - bmlib #957 (PR #961): a citation mark in raised digits hides no phrase from
+    the RoB 2 domain 5 checks, so a quote that dates a plan (`fixed in 2019¹²`)
+    now counts as one, and D5 may read milder on a text from JATS or HTML. A
+    run made before this pin keeps what it stored. **Not measured** on real
+    papers. We do not use bmlib's extractors, which changed too;
+  - bmlib #958, its first option (PR #962): a reply that is refused and asked
+    for again, and a failed RoB 2 domain, second look or escalation, are logged
+    at WARNING. No tab shows anything new. Those lines last in our log file
+    only once its fix is merged (*Next*, point 1).
 
-  From the pins before (bmlib #952, #528, #950; DECISIONS, *Quotes*):
+  From the pins before (bmlib #956, #952, #528, #950; DECISIONS, *Quotes*):
+  - a quote that the Evidence weight tab's second look (RoB 2 domain 5) lost is
+    kept with its reason, in the measurement's one block of lost quotes; a
+    second look that says *found* with none of its quotes in the paper fails,
+    and its error names each. **Not kept**: the quotes of an earlier reply that
+    was asked for again (bmlib #958), and a quote that is in the paper beside
+    *not found* (bmlib #960); both owed a decision. **Listed twice**: a quote
+    both looks lost. **Not seen on screen** (`docs/HAND-CHECKS.md`);
   - a `<sup>` or `<sub>` of digits in JATS or HTML is printed in Unicode's own
     characters (`10³`, `10⁻⁵`, `m²`, `H₂O`, a citation's `mortality.¹²`), for
     the reader and for the model (the maintainer's call of 2026-12-24). So the
@@ -49,11 +50,9 @@ Each merged phase's full notes are in git history (this file before
     converted**: a list (`1,2`), letters and decimals (`PM2.5`), MathML's
     `<msup>` (bmlib #174), and a PDF's raised digits, which reach the text as
     plain ones. **Open**: a quote that runs past a superscript citation mark
-    without it is refused as a changed number (bmlib #954, owed a decision); a
-    mark directly after a phrase (`controlled trial¹²`) hides the phrase from
-    the extractors and the RoB 2 domain 5 checks, as the plain digits did
-    (bmlib #957). **Not seen on screen**: how the paper pane draws the raised
-    and lowered digits (a hand check, `docs/HAND-CHECKS.md`);
+    without it is refused as a changed number (bmlib #954, owed a decision).
+    **Not seen on screen**: how the paper pane draws the raised and lowered
+    digits (a hand check, `docs/HAND-CHECKS.md`);
   - a quote that runs the paper's exponent into its number (`103` for `10³`) is
     refused, shown as *changes a number; closest match 100.00 %*. The reverse,
     `10³` for a text that reads `103` (a PDF's, a MathML power, a text stored
@@ -95,19 +94,20 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #959. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #962. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
 1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
-   step 5): no review follow-up with code to write is left. In bmlib, two PRs
-   are open, and **a re-pin is owed once each merges**: **PR #961** (**#957**,
-   another session's) and **PR #962** (the plain half of **#958**): Rust logs a
-   reply that is refused and asked for again, and a failed RoB 2 domain, second
-   look or escalation, at WARNING as Python does. Nothing a tab shows changes;
-   the lines reach our log file (`tauri-plugin-log`). What an app is told of
-   such a reply, and **#960**, need a decision (*Owed by the maintainer*).
+   step 5): no review follow-up with code to write is left. In bmlib,
+   another session has **#963** in hand (a stop given to the chat but not to
+   the agent reads as a failed request; we give it to the agent, so it does not
+   reach us). What an app is told of a refused reply (**#958**, options 2 and
+   3) and **#960** need a decision (*Owed by the maintainer*).
+   **PR #233** (open): the log file took TRACE, where the HTTP client writes
+   the provider's API key; it now takes none, and keeps 2 MB and three earlier
+   files instead of deleting itself at 40 kB.
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
@@ -149,6 +149,9 @@ PICO tabs, the appraisal, reviewers and export, the paper library, the
 hand-off and phase 2's click-throughs) are in
 [docs/HAND-CHECKS.md](docs/HAND-CHECKS.md). The decisions and sign-offs:
 
+- **After PR #233, delete old `StudyAnalyzer.log` files once** (they may hold
+  an API key; the one on the development Mac held no request on 2026-12-26),
+  and say if a release should carry the fix: v0.2.0 writes the key too.
 - **Edit the consent text** (`config::CONSENT_TEXT`, the design §5 draft)
   before the first real export, and bump `CONSENT_VERSION` with it (any
   change to the text does).
@@ -183,8 +186,8 @@ hand-off and phase 2's click-throughs) are in
   #560** how strict `assess_full_text` is (moves the shared fixture);
   **bmlib #561** should Rust's `chat()` retry as Python's SDKs do; **bmlib
   #958** should a refused reply that is asked for again be reported (every
-  refusal in the error, a discarded reply's lost quotes kept), beyond Rust
-  logging it as Python does; **bmlib #960** what a quote that is in the paper
+  refusal in the error, a discarded reply's lost quotes kept), beyond the log
+  line it now leaves; **bmlib #960** what a quote that is in the paper
   beside a second look's *not found* means (it counts, as in PICO; the reply
   is refused and asked for again; or the flag stands and the quote is kept for
   the reader). Today it is not counted and not kept, so the measurement reads

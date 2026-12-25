@@ -31,6 +31,6 @@
   own tests can too. See `docs/handoff-format.md`.
 - `rob2_algorithm.json`: bmlib's shared RoB 2 contract fixture, copied
   unchanged from bmlib at rev `3c3d8822f998b40ab0aebf16506983b5f10a0417`
-  (`tests/fixtures/rob2_algorithm.json`), still the same at `0b384a3a`.
+  (`tests/fixtures/rob2_algorithm.json`), still the same at `8b7c326c`.
   `appraisal.rs`'s `derived_follows_bmlib` reads it. Compare it when bmlib is
   re-pinned, and copy it again if it changed.
