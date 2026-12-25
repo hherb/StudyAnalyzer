@@ -487,6 +487,31 @@ mod tests {
         }
     }
 
+    /// A quote that runs the paper's exponent into its number is refused with
+    /// the reason (bmlib #528); one that keeps it is cited, and so is one that
+    /// has it where the paper's text lost it (`<sup>` in JATS, bmlib #952).
+    #[test]
+    fn quote_that_loses_an_exponent_is_refused_with_the_reason() {
+        for (printed, quoted, number, why) in [
+            ("10³", "103", None, Some("number")),
+            ("10³", "10³", Some(1), None),
+            ("103", "10³", Some(1), None),
+        ] {
+            let c = canonical_from_markdown(&format!(
+                "# Trial\n\n## Results\n\nThe viral load fell to {printed} copies per millilitre.\n"
+            ));
+            let quote = q(&format!("fell to {quoted} copies per millilitre"));
+            let l = locate(&[quote], &c, MIN_QUOTE_SIMILARITY).unwrap();
+            assert_eq!(l.quotes[0].number, number, "{quoted} for {printed}");
+            assert_eq!(l.quotes[0].similarity, 1.0, "{quoted} for {printed}");
+            assert_eq!(
+                l.quotes[0].contradiction.as_deref(),
+                why,
+                "{quoted} for {printed}"
+            );
+        }
+    }
+
     /// A located quote and a quote nothing came close to carry no contradiction.
     #[test]
     fn no_contradiction_without_a_refused_match() {

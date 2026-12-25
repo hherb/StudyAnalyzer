@@ -96,7 +96,10 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   a closing full stop, the paper's or the answer's own, loses its citation,
   visibly (`quotes.json` labels one such case `expected: false`). So the
   chat's note says a quote could not be *cited from* the paper, not *found in*
-  it (design §6.3's example): the refused words may be the paper's own. Chinese
+  it (design §6.3's example): the refused words may be the paper's own. **A
+  quote that runs the paper's exponent into its number is refused** (`103` for
+  `10³`, bmlib #528, reason `number`); the reverse is cited, since a paper's
+  text read from JATS has usually lost the exponent itself (bmlib #952). Chinese
   and Japanese have word lists of their own (the maintainer's call of
   2026-12-23), written from the languages and not yet measured on real papers;
   Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost, accepted: a

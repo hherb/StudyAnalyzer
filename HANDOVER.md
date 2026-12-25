@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #951's merge
-commit, with its review round; bmlib #528 fixed in bmlib PR #953). Earlier
+_Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #953's merge
+commit, bmlib #528; bmlib #952 decided and fixed in bmlib PR #955). Earlier
 sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -20,32 +20,22 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `a5250476`, bmlib
-  `main` at PR #951's merge. It holds bmlib #950, by the maintainer's call of
-  2026-12-23 (the issue's option 3):
-  - **a quote that starts just past a negation and reads as a whole sentence
-    is refused** (*Prespecified ... adverse events ... were observed in either
-    group.*, where the trial says *No prespecified ...*, **was cited as
-    found**). It reads as a sentence when it ends on a full stop or opens with
-    a capital the paper does not have there. The same quote with a comma
-    dropped is refused too;
-  - a clause quoted without either sign is still cited (*did not*
-    `<q>differ significantly between the groups</q>`). **The cost: with its
-    closing full stop it is refused**, shown in the chat as *adds or drops a
-    negation; closest match 100.00 %*. So is one that ends on the answer's own
-    full stop where the paper's sentence goes on (American punctuation puts it
-    inside the quote marks). **Not measured**: how often a real answer does
-    either. Of the 121 quotes labelled before, 45 are exact matches and none
-    of those starts past a negation, so no earlier verdict changed;
-  - **new since the last pin** (`016230cf`; PR #951's review): an ellipsis at
-    a quote's end no longer counts as its full stop, so a long clause quoted
-    from past a *not* and ending in `…` or `...` is cited again (measured on
-    both pins at 0.98); one that opens with a capital the paper lacks there is
-    still refused. Only the run tabs (PICO, PRISMA, Evidence weight,
-    Transparency) were hit: the chat strips such an ellipsis first
-    (`answer::clean_quote`);
-  - the chat's note now reads *1 quote could not be cited from the paper* (it
-    said *found in*, untrue of a verbatim quote the guard refuses);
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0d6a58eb`, bmlib
+  `main` at PR #953's merge. **New since the last pin** (`a5250476`; bmlib
+  #528): a quote that runs the paper's exponent into its number (`103` for
+  `10³`) is refused, shown as *changes a number; closest match 100.00 %*. The
+  reverse, `10³` for a text that reads `103`, is cited. So is `m2` for `m²` and
+  `10-3` for `10⁻³`. It sees only an exponent the paper's text kept: JATS's
+  `10<sup>3</sup>` still reads `103` at this pin (bmlib #952, fixed in PR #955).
+  **Not shown**: a quote refused in the Evidence weight tab's second look (RoB
+  2 domain 5) vanishes without its reason, for every refusal (bmlib #956).
+
+  From the pins before (bmlib #950, #951; DECISIONS, *Quotes*):
+  - a quote that starts just past a negation and reads as a whole sentence (a
+    closing full stop, or a capital the paper lacks there) is refused, even
+    verbatim. **The cost**: a clause quoted right (*did not* `<q>differ
+    significantly between the groups.</q>`) is refused for its full stop.
+    **Not measured**: how often a real answer does that;
   - **not covered**: a negation further off (*No such ...*), a quote that
     opens on a digit or on a word the paper capitalises too and has no full
     stop, and the same at a quote's end (*... increased* from *... increased
@@ -59,10 +49,10 @@ Each merged phase's full notes are in git history (this file before
   model that ignores `<q>` is not looked up in Chinese or Japanese (**#224**).
   A quote cited before keeps its stored citation: nothing re-checks one.
 
-  All 126 labelled quotes are judged as labelled (five are new, for #950; one
-  of them is the clause with its full stop, labelled as the cost). The highest
-  reject the guard does not name is 0.9764 again (a table row with a column
-  header inserted), under the 0.98 threshold.
+  All 126 labelled quotes are judged as labelled (one of them is that clause
+  with its full stop, labelled as the cost). The highest reject the guard does
+  not name is 0.9764 (a table row with a column header inserted), under the
+  0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
@@ -77,23 +67,27 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #951. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #953. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
-1. **Re-pin to bmlib PR #953's merge commit** once it is merged (#528: a quote
-   writing the paper's `10³` as `103` is refused as a changed number; no
-   labelled quote moves). Then **the maintainer's pick from ROADMAP**
-   (*Later*, or the Evidence weight tab's step 5): no review follow-up with
-   code to write is left. **#189** keeps one item: a 3xx from the export URL,
-   unconfirmed (the retraction hand check's first download would show it).
-   **#195** keeps what needs a call or has no use yet: an unreadable earlier
-   run opened from the history shows the error banner, not the tab's
-   held-apart note; `check_shape` goes by today's statements (due when a
-   prompt version adds one); a second `open` resolving before the first's
-   automatic run (nothing reaches it today). That a newer build's run reads
-   *earlier prompt* stays (the maintainer's call, 2026-12-11).
+1. **Re-pin to bmlib PR #955's merge commit** once it is merged (#952, the
+   maintainer's call of 2026-12-24: every `<sup>` and `<sub>` of digits is
+   printed as `10³`, `m²`, `H₂O`, `mortality.¹²`). It moves to `jats-8` and
+   `html-2`, so a stored text read from JATS or HTML re-derives on its next
+   open (a PDF's or Markdown's does not); one with a conversation, a citation
+   or an appraisal mark keeps `103`. Check the labelled quotes (`quotes.json`)
+   and the test fixtures' expected texts. Then **the maintainer's pick from
+   ROADMAP** (*Later*, or the Evidence weight tab's step 5): no review
+   follow-up with code to write is left. **#189** keeps one item: a 3xx from
+   the export URL, unconfirmed (the retraction hand check's first download
+   would show it). **#195** keeps what needs a call or has no use yet: an
+   unreadable earlier run opened from the history shows the error banner, not
+   the tab's held-apart note; `check_shape` goes by today's statements (due
+   when a prompt version adds one); a second `open` resolving before the
+   first's automatic run (nothing reaches it today). That a newer build's run
+   reads *earlier prompt* stays (the maintainer's call, 2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
@@ -144,14 +138,12 @@ hand-off and phase 2's click-throughs) are in
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
-- **Decide bmlib #952**: the JATS and HTML readers print `10<sup>3</sup>` as
-  `103`, in what the reader sees and what the model is given, in at least 780
-  of 4,990 JATS articles surveyed (HTML not measured). Fixing it moves the
-  canonical text: a stored paper re-derives on its next open, but one with a
-  conversation, a citation or an appraisal mark keeps `103`.
-- **Confirm bmlib PR #953's rule goes one way** (your call of 2026-12-24 was
-  both ways): `10³` quoted for a paper's `103` stays cited, since our readers
-  usually lost the exponent (#952).
+- **Confirm in bmlib PR #955** that a charge counts as digits (`Ca²⁺`,
+  `SO₄²⁻`): your call named exponents, subscripts and citation marks.
+- **Decide bmlib #954**: may a quote leave out a superscript citation mark
+  (`mortality.¹²`), as it may a bracketed one? Today a quote that runs past the
+  mark without it is refused as a changed number; once PR #955 is in, the text
+  shows which digits are raised.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).

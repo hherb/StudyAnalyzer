@@ -354,7 +354,8 @@ pub const FALLBACK_QUOTE_MIN_WORDS: usize =
 /// quote's very start or end; #949: an article added at the start is let by
 /// unless the paper's word there is a number, a negation or a direction), or
 /// starts just past a negation while it reads as a whole sentence (#950: even
-/// verbatim, the paper's "No" left out). So this value only has to part a
+/// verbatim, the paper's "No" left out), or runs an exponent into its number
+/// (#528: "103" for the paper's "10³"). So this value only has to part a
 /// dropped, doubled or added small word from what the guard does not see:
 /// longer words dropped or added ("significantly"). A dropped or added word
 /// passes in a sentence of about 25 characters per character of it, its space
