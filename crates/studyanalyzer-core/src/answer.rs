@@ -260,7 +260,7 @@ pub fn answer_pieces(answer: &str, quotes: &[NewQuote]) -> Vec<AnswerPiece> {
 mod tests {
     use super::*;
     use crate::config::MIN_QUOTE_SIMILARITY;
-    use bmlib::fulltext::canonical::canonical_from_markdown;
+    use bmlib::fulltext::canonical::{canonical_from_html, canonical_from_markdown};
 
     /// A small paper with the two sentences the tests quote.
     fn paper() -> CanonicalText {
@@ -489,7 +489,8 @@ mod tests {
 
     /// A quote that runs the paper's exponent into its number is refused with
     /// the reason (bmlib #528); one that keeps it is cited, and so is one that
-    /// has it where the paper's text lost it (`<sup>` in JATS, bmlib #952).
+    /// has it where the paper's text lost it (a PDF's raised digit, a MathML
+    /// power, a text stored before `jats-8` that something points into).
     #[test]
     fn quote_that_loses_an_exponent_is_refused_with_the_reason() {
         for (printed, quoted, number, why) in [
@@ -509,6 +510,25 @@ mod tests {
                 why,
                 "{quoted} for {printed}"
             );
+        }
+    }
+
+    /// A `<sup>` of digits reaches the paper's text as the exponent it is
+    /// (bmlib #952), so on a text read from HTML a quote that flattens it is
+    /// refused and one that keeps it is cited.
+    #[test]
+    fn markup_exponent_is_kept_in_the_text_and_guarded() {
+        let c = canonical_from_html(
+            "<h1>Trial</h1><h2>Results</h2>\
+             <p>The viral load fell to 10<sup>3</sup> copies per millilitre.</p>",
+        )
+        .unwrap();
+        assert!(c.text.contains("fell to 10³ copies"), "{}", c.text);
+        for (quoted, number, why) in [("103", None, Some("number")), ("10³", Some(1), None)] {
+            let quote = q(&format!("fell to {quoted} copies per millilitre"));
+            let l = locate(&[quote], &c, MIN_QUOTE_SIMILARITY).unwrap();
+            assert_eq!(l.quotes[0].number, number, "{quoted}");
+            assert_eq!(l.quotes[0].contradiction.as_deref(), why, "{quoted}");
         }
     }
 

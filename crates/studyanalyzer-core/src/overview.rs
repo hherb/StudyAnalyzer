@@ -598,6 +598,8 @@ mod tests {
             outcome_key("hba1c change", Some("12 weeks"))
         );
         assert_eq!(outcome_key("ﬁbrosis", None), outcome_key("fibrosis", None));
+        // A paper read from JATS prints the subscript (bmlib #952); a model may not.
+        assert_eq!(outcome_key("HbA₁c", None), outcome_key("HbA1c", None));
         assert_ne!(outcome_key("IL-6", None), outcome_key("IL-β", None));
         assert_eq!(outcome_key("x", None), outcome_key("x", Some("  ")));
         assert_ne!(outcome_key("x", None), outcome_key("x", Some("6 months")));

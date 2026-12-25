@@ -233,7 +233,8 @@ impl From<DbError> for OpenError {
 /// the converter has moved on, this version has not already failed on it
 /// (`failed_version`, the version of the last failed attempt), and nothing
 /// points into the stored text: the caller passes `has_dependents`, so a text
-/// with a conversation turn or a PICO citation is never re-derived.
+/// with a conversation turn, a citation of any tab or a mark of the reader's
+/// appraisal is never re-derived.
 pub fn needs_rederive(
     stored_version: &str,
     current_version: &str,

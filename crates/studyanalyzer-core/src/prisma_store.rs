@@ -917,7 +917,7 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredPrismaRun>, Stor
     )?;
     let parts = part_rows
         .iter()
-        .map(|p| part_from(p).map_err(&bad))
+        .map(|p| part_from(p).map_err(bad))
         .collect::<Result<Vec<_>, _>>()?;
     let item_rows = fetch_all(
         db,
@@ -930,7 +930,7 @@ pub fn run(db: &mut dyn Db, run_id: i64) -> Result<Option<StoredPrismaRun>, Stor
     )?;
     let mut items = item_rows
         .iter()
-        .map(|i| item_from(db, &text, i).map_err(&bad))
+        .map(|i| item_from(db, &text, i).map_err(bad))
         .collect::<Result<Vec<_>, _>>()?;
     let position = |id: &str| CHECKLIST.iter().position(|row| row.id == id);
     items.sort_by_key(|i| position(i.assessment.id));
