@@ -244,6 +244,16 @@ names another build.
         yet*;
   - [ ] at phone width the *Evidence | Paper* switch replaces the split;
   - [ ] a run with a failed D5 second look shows the note beside the number;
+  - [ ] bmlib #956 (a run made on the pin `0b384a3a` or later; an earlier
+        run keeps what it stored), on a trial whose D5 lists an *Other
+        measurement* that had a second look. Where it reads *A second look
+        found:* or *A second look found nothing more.*, a quote that look
+        lost is listed under the measurement's *Not found in the paper* or
+        *Contradicted by the paper* (with its reason), after the first
+        look's. Where the second look failed because none of its quotes was
+        found, the note on D5 and beside the number names each quote and
+        why. Note whether a quote both looks lost is listed twice (nothing
+        dedups), and whether that reads badly;
   - [ ] open a run after a simulated re-pin (edit its `algorithm_version` in
         SQL): it shows in full with the earlier-rules label and only
         *Re-run*.
