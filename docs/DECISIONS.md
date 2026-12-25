@@ -98,18 +98,18 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   chat's note says a quote could not be *cited from* the paper, not *found in*
   it (design §6.3's example): the refused words may be the paper's own. **A
   quote that runs the paper's exponent into its number is refused** (`103` for
-  `10³`, bmlib #528, reason `number`); the reverse is cited, since a PDF's
-  text has lost the exponent itself (JATS and HTML keep it: a `<sup>` or
-  `<sub>` of digits is printed as `10³`, `H₂O`; bmlib #952, `jats-8`,
-  `html-2`). Chinese
-  and Japanese have word lists of their own (the maintainer's call of
-  2026-12-23), written from the languages and not yet measured on real papers;
-  Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost, accepted: a
-  quote that respells a word (`tumor`) loses its citation, visibly. A reason
-  bmlib adds goes into `pico_store::CONTRADICTIONS` by hand, or a run that stores
-  it reads back as corrupt. A refused quote's reason is stored
-  (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it
-  too (`pico_parts.quotes_contradicted_json`).
+  `10³`, bmlib #528, reason `number`); the reverse is cited, since the paper's
+  text may have lost the exponent itself: a PDF's, a MathML power, and a JATS or
+  HTML text stored before `jats-8` or `html-2` that something points into (since
+  bmlib #952 a `<sup>` or `<sub>` of digits is otherwise printed as `10³`,
+  `H₂O`). Chinese and Japanese have word lists of their own (the maintainer's
+  call of 2026-12-23), written from the languages and not yet measured on real
+  papers; Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost,
+  accepted: a quote that respells a word (`tumor`) loses its citation, visibly.
+  A reason bmlib adds goes into `pico_store::CONTRADICTIONS` by hand, or a run
+  that stores it reads back as corrupt. A refused quote's reason is stored
+  (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it too
+  (`pico_parts.quotes_contradicted_json`).
 - **The Original tab's PDF beside JATS** (PR #105): a looked-up JATS paper
   keeps the PDF bmlib found with it (`sources.pdf_beside`,
   `save_pdf_beside`); `original_pdf` serves it; a failed one leaves a notice

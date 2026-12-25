@@ -489,7 +489,8 @@ mod tests {
 
     /// A quote that runs the paper's exponent into its number is refused with
     /// the reason (bmlib #528); one that keeps it is cited, and so is one that
-    /// has it where the paper's text lost it (a PDF's raised digit).
+    /// has it where the paper's text lost it (a PDF's raised digit, a MathML
+    /// power, a text stored before `jats-8` that something points into).
     #[test]
     fn quote_that_loses_an_exponent_is_refused_with_the_reason() {
         for (printed, quoted, number, why) in [
@@ -513,7 +514,8 @@ mod tests {
     }
 
     /// A `<sup>` of digits reaches the paper's text as the exponent it is
-    /// (bmlib #952), so a quote that flattens it is refused there too.
+    /// (bmlib #952), so on a text read from HTML a quote that flattens it is
+    /// refused and one that keeps it is cited.
     #[test]
     fn markup_exponent_is_kept_in_the_text_and_guarded() {
         let c = canonical_from_html(

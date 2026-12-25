@@ -10,10 +10,12 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
-- **Look over raised and lowered digits** (bmlib #952): open a paper read
-  from JATS that prints an exponent, a formula and a superscript citation mark
-  (`10⁻⁵`, `H₂O`, `mortality.¹²`). [ ] the paper pane draws each at a size
-  that reads, in light and dark; [ ] a highlight covers them; [ ] the model
+- **Look over raised and lowered digits** (bmlib #952): open a paper read from
+  JATS or HTML that prints an exponent, a formula and a superscript citation
+  mark (`10⁻⁵`, `H₂O`, `mortality.¹²`). Take one not opened before, or with
+  nothing pointing into it: a conversation, a citation or an appraisal mark
+  keeps the stored text, which reads `10-5`. [ ] the paper pane draws each at a
+  size that reads, in light and dark; [ ] a highlight covers them; [ ] the model
   quotes the exponent as printed and the quote is cited.
 - **Look over #202 point 4's note** (it needs a paired run whose counts
   cannot be read, which a click-through cannot arrange: the database is WAL,

@@ -25,23 +25,24 @@ Each merged phase's full notes are in git history (this file before
   JATS or HTML is printed in Unicode's own characters (`10³`, `10⁻⁵`, `m²`,
   `H₂O`, a citation's `mortality.¹²`), for the reader and for the model. So
   the exponent guard below now works on a text read from JATS or HTML too. The
-  converters are `jats-8` and `html-2`: such a stored text re-derives on its
-  next open, unless something points into it (below); that one keeps `103`,
-  and a quote of `10³` from it is still cited. **Not converted**: a list
-  (`1,2`), letters and decimals (`PM2.5`), MathML's `<msup>` (bmlib #174), and
-  a PDF's raised digits, which reach the text as plain ones. **Open**: a quote
-  that runs past a superscript citation mark without it is refused as a changed
-  number (bmlib #954, owed a decision); a mark directly after a phrase
+  converters are `jats-8` and `html-2`: a stored text read from JATS or HTML
+  re-derives on its next open, unless something points into it (below); that one
+  keeps `103`, and a quote of `10³` from it is still cited. **Not converted**: a
+  list (`1,2`), letters and decimals (`PM2.5`), MathML's `<msup>` (bmlib #174),
+  and a PDF's raised digits, which reach the text as plain ones. **Open**: a
+  quote that runs past a superscript citation mark without it is refused as a
+  changed number (bmlib #954, owed a decision); a mark directly after a phrase
   (`controlled trial¹²`) hides the phrase from the extractors and the RoB 2
-  domain 5 checks, as the plain digits did (bmlib #957). **Not seen on
-  screen**: how the paper pane draws the raised and lowered digits (a hand
-  check, `docs/HAND-CHECKS.md`).
+  domain 5 checks, as the plain digits did (bmlib #957). **Not seen on screen**:
+  how the paper pane draws the raised and lowered digits (a hand check,
+  `docs/HAND-CHECKS.md`).
 
-  From the pins before (bmlib #528, #950, #951; DECISIONS, *Quotes*):
-  - a quote that runs the paper's exponent into its number (`103` for `10³`)
-    is refused, shown as *changes a number; closest match 100.00 %*. The
-    reverse, `10³` for a text that reads `103` (a PDF's), is cited. So is `m2`
-    for `m²` and `10-3` for `10⁻³`. **Not shown**: a quote refused in the
+  From the pins before (bmlib #528, #950; DECISIONS, *Quotes*):
+  - a quote that runs the paper's exponent into its number (`103` for `10³`) is
+    refused, shown as *changes a number; closest match 100.00 %*. The reverse,
+    `10³` for a text that reads `103` (a PDF's, a MathML power, a text stored
+    before `jats-8` or `html-2` that something points into), is cited. So are
+    `m2` for `m²` and `10-3` for `10⁻³`. **Not shown**: a quote refused in the
     Evidence weight tab's second look (RoB 2 domain 5) vanishes without its
     reason, for every refusal (bmlib #956);
   - a quote that starts just past a negation and reads as a whole sentence (a
@@ -85,17 +86,17 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
-   tab's step 5): no review follow-up with code to write is left. In bmlib,
-   **#956** is a bug with no decision owed (re-pin once it is fixed). **#189**
-   keeps one item: a 3xx from
-   the export URL, unconfirmed (the retraction hand check's first download
-   would show it). **#195** keeps what needs a call or has no use yet: an
-   unreadable earlier run opened from the history shows the error banner, not
-   the tab's held-apart note; `check_shape` goes by today's statements (due
-   when a prompt version adds one); a second `open` resolving before the
-   first's automatic run (nothing reaches it today). That a newer build's run
-   reads *earlier prompt* stays (the maintainer's call, 2026-12-11).
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
+   step 5): no review follow-up with code to write is left. In bmlib, **#956**
+   is a bug with no decision owed and **#957** has a suggested fix (re-pin once
+   either is fixed). **#189** keeps one item: a 3xx from the export URL,
+   unconfirmed (the retraction hand check's first download would show it).
+   **#195** keeps what needs a call or has no use yet: an unreadable earlier run
+   opened from the history shows the error banner, not the tab's held-apart
+   note; `check_shape` goes by today's statements (due when a prompt version
+   adds one); a second `open` resolving before the first's automatic run
+   (nothing reaches it today). That a newer build's run reads *earlier prompt*
+   stays (the maintainer's call, 2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
