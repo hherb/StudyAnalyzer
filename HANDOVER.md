@@ -99,8 +99,8 @@ Each merged phase's full notes are in git history (this file before
 2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
    step 5): no review follow-up with code to write is left. In bmlib, **#957**
    has a suggested fix (it needs bmlib's live extractor sampler before and
-   after; re-pin once fixed). **#189** keeps one item: a 3xx from the export URL,
-   unconfirmed (the retraction hand check's first download would show it).
+   after; re-pin once fixed). **#189** keeps one item: a 3xx from the export
+   URL, unconfirmed (the retraction hand check's first download would show it).
    **#195** keeps what needs a call or has no use yet: an unreadable earlier run
    opened from the history shows the error banner, not the tab's held-apart
    note; `check_shape` goes by today's statements (due when a prompt version
