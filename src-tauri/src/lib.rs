@@ -22,14 +22,14 @@ use std::sync::Mutex;
 
 use bmlib::secrets::KeyBundle;
 use studyanalyzer_core::bookmark::Access;
-use studyanalyzer_core::config::{DB_FILE_NAME, KEYCHAIN_SERVICE};
+use studyanalyzer_core::config::{DB_FILE_NAME, KEYCHAIN_SERVICE, LOG_FILES_KEPT, LOG_FILE_BYTES};
 use studyanalyzer_core::library::{SettleFailed, Settled};
 use studyanalyzer_core::library_setting::{self, Resumed};
 use studyanalyzer_core::store::open_store;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use tauri_plugin_log::{Target, TargetKind};
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use crate::grants::GrantedFile;
 use crate::handoff::FILES_DROPPED_EVENT;
@@ -663,6 +663,21 @@ fn log_panics() {
     }));
 }
 
+/// Whether a record goes to the log: INFO and above from every crate, DEBUG
+/// from bmlib and this app only, and no TRACE.
+///
+/// The HTTP client (`ureq`) writes every request at TRACE as sent, the
+/// provider's API key in its header included, and a key must never reach a
+/// plain file. Its DEBUG names each URL.
+fn is_logged(record: &log::Metadata) -> bool {
+    /// The crates whose DEBUG is kept: `bmlib` logs under Python's dotted
+    /// names (`bmlib.quality.pico_agent`) and under its module paths.
+    const OURS: [&str; 3] = ["bmlib", "studyanalyzer_core", "studyanalyzer_lib"];
+    let krate = record.target().split(['.', ':']).next().unwrap_or_default();
+    record.level() <= log::Level::Info
+        || (record.level() == log::Level::Debug && OURS.contains(&krate))
+}
+
 /// Builds and runs the app with its plugins (single instance first, on
 /// desktop, so a second launch hands over before anything else runs).
 ///
@@ -682,6 +697,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_log::Builder::default()
+                .filter(is_logged)
+                .max_file_size(LOG_FILE_BYTES)
+                .rotation_strategy(RotationStrategy::KeepSome(LOG_FILES_KEPT))
                 .targets([
                     Target::new(TargetKind::Stdout),
                     Target::new(TargetKind::LogDir { file_name: None }),
@@ -733,6 +751,36 @@ fn handler_app() -> tauri::App<tauri::test::MockRuntime> {
 mod tests {
     use super::*;
     use studyanalyzer_core::store::StoreError;
+
+    /// The HTTP client traces each request's bytes, the API key's header
+    /// among them, so no other crate's TRACE or DEBUG reaches the log; ours
+    /// and bmlib's DEBUG does, and every warning.
+    #[test]
+    fn the_log_takes_no_request_bytes() {
+        let logged = |target: &str, level| {
+            is_logged(&log::Metadata::builder().target(target).level(level).build())
+        };
+        for target in [
+            "ureq_proto::util",
+            "ureq::run",
+            "tao::platform_impl",
+            "bmlibx",
+        ] {
+            assert!(!logged(target, log::Level::Trace), "{target}");
+            assert!(!logged(target, log::Level::Debug), "{target}");
+            assert!(logged(target, log::Level::Info), "{target}");
+        }
+        for target in [
+            "bmlib.quality.pico_agent",
+            "bmlib::http",
+            "studyanalyzer_lib",
+            "studyanalyzer_core::overview",
+        ] {
+            assert!(!logged(target, log::Level::Trace), "{target}");
+            assert!(logged(target, log::Level::Debug), "{target}");
+        }
+        assert!(logged("webview", log::Level::Error));
+    }
 
     /// Nothing to tell sends nothing; a settle failing partway sends what
     /// moved before it with the failure (#129).

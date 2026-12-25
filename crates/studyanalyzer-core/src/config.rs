@@ -167,6 +167,13 @@ pub const LINK_ORIGIN: &str = "a studyanalyzer:// link";
 /// The file name of the SQLite database inside the app's data directory.
 pub const DB_FILE_NAME: &str = "studyanalyzer.sqlite3";
 
+/// The size at which the log file is set aside and a new one begun. The log
+/// plugin's own default deletes the file at 40 kB, a run's warnings with it.
+pub const LOG_FILE_BYTES: u128 = 2 * 1024 * 1024;
+
+/// How many earlier log files are kept beside the current one.
+pub const LOG_FILES_KEPT: usize = 3;
+
 /// The settings key under which the contact email for retrieval is stored.
 pub const CONTACT_EMAIL_KEY: &str = "contact_email";
 
