@@ -10,6 +10,10 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
+- **Look over the log file** (macOS:
+  `~/Library/Logs/com.bmlibrarian.studyanalyzer/StudyAnalyzer.log`): ask a
+  cloud model one question, then search the lines written since for `TRACE`
+  and `ureq`. There are none, and the app's own lines are there.
 - **Look over raised and lowered digits** (bmlib #952): open a paper read from
   JATS or HTML that prints an exponent, a formula and a superscript citation
   mark (`10⁻⁵`, `H₂O`, `mortality.¹²`). Take one not opened before, or with

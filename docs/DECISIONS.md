@@ -63,6 +63,12 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
 
 ## Phase 2b: the Interrogator (plan `2026-11-02-phase2b-interrogator.md`)
 
+- **The log file** takes INFO and above from every crate, DEBUG from bmlib
+  and this app only, and no TRACE (`is_logged`, `src-tauri/src/lib.rs`): the
+  HTTP client traces each request as sent, the provider's API key in its
+  header included, and a key never goes in a plain file. Do not raise a
+  level for `ureq` or `ureq_proto`. A file is set aside at `LOG_FILE_BYTES`,
+  and `LOG_FILES_KEPT` earlier ones are kept.
 - **Dependents**: a text with a conversation turn or a PICO citation is
   never re-derived (`open::has_dependents`); a new analysis that stores
   spans adds its check there. Chunk sets are keyed by text id and only the
