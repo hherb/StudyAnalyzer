@@ -26,12 +26,12 @@ leaves out a superscript citation mark is refused), **#529** (`find_passage`),
 nothing) and **#960** (RoB 2 domain 5's second look: a quote that is in the
 paper beside `found: false` is not counted, so the measurement reads missing),
 all five maintainer decisions; **#958** (a refused reply that is asked for again
-leaves no trace, in every agent; Rust logging it is bmlib PR #962, open, what an
-app is told is a decision) and **#957** (a superscript citation mark directly
-after a phrase hides it from the extractors and the domain 5 checks; bmlib PR
-#961, open); #956 (RoB 2 domain 5's second look dropped a refused quote and its
-reason) closed by bmlib PR #959, in our pin; #952 (an exponent in `<sup>` was
-run into its number) closed by bmlib PR #955, in our pin (`jats-8`, `html-2`);
+leaves only a log line, in every agent; in Rust since bmlib PR #962, in our pin;
+what an app is told is a decision). #957 (a superscript citation mark directly
+after a phrase hid it from the extractors and the domain 5 checks) closed by
+bmlib PR #961, in our pin; #956 (RoB 2 domain 5's second look dropped a
+refused quote and its reason) closed by bmlib PR #959, in our pin; #952 (an
+exponent in `<sup>` was run into its number) closed by bmlib PR #955, in our pin (`jats-8`, `html-2`);
 #528 (a quote that lost the paper's exponent was cited) closed by bmlib PR #953,
 in our pin; #950
 (a quote that starts just past *No* was cited, the claim reversed) closed by
