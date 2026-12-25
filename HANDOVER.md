@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-25 (this session: the re-pin to bmlib PR #955's merge
-commit, bmlib #952). Earlier sessions are in git history._
+_Last updated: 2026-12-25 (this session: bmlib #956's fix, bmlib PR #959, open;
+before it the re-pin to bmlib PR #955's merge commit, bmlib #952). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -44,7 +45,8 @@ Each merged phase's full notes are in git history (this file before
     before `jats-8` or `html-2` that something points into), is cited. So are
     `m2` for `m²` and `10-3` for `10⁻³`. **Not shown**: a quote refused in the
     Evidence weight tab's second look (RoB 2 domain 5) vanishes without its
-    reason, for every refusal (bmlib #956);
+    reason, for every refusal (bmlib #956; fixed in bmlib PR #959, open, not in
+    our pin);
   - a quote that starts just past a negation and reads as a whole sentence (a
     closing full stop, or a capital the paper lacks there) is refused, even
     verbatim. **The cost**: a clause quoted right (*did not* `<q>differ
@@ -86,10 +88,18 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
-   step 5): no review follow-up with code to write is left. In bmlib, **#956**
-   is a bug with no decision owed and **#957** has a suggested fix (re-pin once
-   either is fixed). **#189** keeps one item: a 3xx from the export URL,
+1. **Re-pin once bmlib PR #959 is merged** (#956: a second look's quotes not
+   found, contradicted or unusable are kept on their measurement, and a look
+   with no quote found names each quote and why). No code changes here: we do
+   not call `read_second_look`, and the tab already shows a measurement's lost
+   quotes once. Add its hand check to `docs/HAND-CHECKS.md` with the re-pin.
+   **Still lost** (bmlib #958, filed by that PR's review, a decision): a reply
+   that is refused and asked for again leaves no trace when the next reply is
+   read, in every tab.
+2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
+   step 5): no review follow-up with code to write is left. In bmlib, **#957**
+   has a suggested fix (it needs bmlib's live extractor sampler before and
+   after; re-pin once fixed). **#189** keeps one item: a 3xx from the export URL,
    unconfirmed (the retraction hand check's first download would show it).
    **#195** keeps what needs a call or has no use yet: an unreadable earlier run
    opened from the history shows the error banner, not the tab's held-apart
@@ -97,26 +107,26 @@ Each merged phase's full notes are in git history (this file before
    adds one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier prompt*
    stays (the maintainer's call, 2026-12-11).
-2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
+3. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
    long-press lift).
-3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+4. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
    bmlib's reader).
-5. **What a page cut short should be** (**bmlib #605**, the maintainer's
+6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
+8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
    **#577** (point 3). #686 is in the pin (check the Windows key item's
    naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
    is never looked up; needs the maintainer's floor), **#70** (memory at the
