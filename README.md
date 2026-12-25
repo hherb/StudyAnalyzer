@@ -3,16 +3,16 @@
 **Read one biomedical paper closely, and question it with an AI model of your
 choice. Every answer points to the passage it comes from.**
 
-> **Status: early development.** The app opens a paper from a file, pasted
-> text or an identifier, finds its full text and shows it, and the
-> Interrogator answers questions about it. The PICO tab breaks it down into
-> population, intervention, comparison and outcome. There is no release to
-> download yet. The design is in
+> **Status: early development.** Everything under *What it does* is built,
+> but much of it has not been checked by hand yet. macOS builds for Apple
+> silicon are on the
+> [releases page](https://github.com/hherb/StudyAnalyzer/releases); on
+> anything else, build it from source. The design is in
 > [`docs/superpowers/specs/2026-10-21-studyanalyzer-design.md`](docs/superpowers/specs/2026-10-21-studyanalyzer-design.md).
 > See [ROADMAP.md](ROADMAP.md) for what is planned and [HANDOVER.md](HANDOVER.md)
 > for where work stands.
 
-## What it will do
+## What it does
 
 An abstract often does not say what you need to know about a study: who
 exactly was in it, what was compared, or whether there is anything about
@@ -30,8 +30,18 @@ you ask.
   answer says so.
 - **PICO.** A ready-made breakdown of population, intervention, comparison and
   outcome, plus study type and sample size. Each part is backed by passages
-  found in the paper, or marked as unsure or as not clearly stated. Further
-  analyses will follow, each in its own tab.
+  found in the paper, or marked as unsure or as not clearly stated.
+- **PRISMA 2020.** Checks a systematic review against the reporting
+  statement, item by item.
+- **Evidence weight.** Judges a randomised trial's risk of bias (RoB 2) and
+  how much weight its results carry. You can make your own appraisal before
+  you see the machine's, compare the two, and export yours.
+- **Transparency.** Whether the paper reports its funding, conflicts of
+  interest, data availability, author contributions and trial registration,
+  each with its quote.
+- **Overview.** A radar of the stored assessments, one shape per model, with
+  the paper's retraction status. It shows how far models agree with each
+  other and with your own appraisal.
 - **Gets the full text for you.** It uses the text a sending app passed along.
   Otherwise it retrieves the paper from open sources (Europe PMC, PubMed
   Central, Unpaywall and others). Failing that, you can open a PDF, JATS XML,

@@ -61,6 +61,24 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   is its own type (`AppraisalEdit<Utf16Span>`; only a `WebviewSpan` reads
   from JSON), converted in the command.
 
+## Releases
+
+- **The macOS download is signed ad hoc, without the entitlements**:
+
+  ```sh
+  pnpm tauri build --bundles app,dmg --config \
+    '{"bundle":{"macOS":{"signingIdentity":"-","entitlements":null}}}'
+  ```
+
+  Without `signingIdentity` only the binary is signed, not the bundle (v0.2.0
+  was built so), and `codesign --verify` fails on it. With
+  `Entitlements.plist` the app is sandboxed and its data moves to
+  `~/Library/Containers`, so a reader who upgrades finds no papers. A
+  sandboxed release (App Store, or Developer ID) needs that move solved first.
+- The version is in `Cargo.toml`, `package.json` and
+  `src-tauri/tauri.conf.json`; `cargo update --workspace --offline` carries it
+  to `Cargo.lock`. The tag goes on the merge commit.
+
 ## Phase 2b: the Interrogator (plan `2026-11-02-phase2b-interrogator.md`)
 
 - **The log file** takes INFO and above from every crate, DEBUG from bmlib
