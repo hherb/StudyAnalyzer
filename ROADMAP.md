@@ -20,13 +20,15 @@ PDF's text as extracted, so a table quote may fail to locate, §5.2),
 the embedder with our GGUF (`hherb/snowflake-arctic-embed-l-v2.0-gguf`,
 pinned by revision, size and sha256).
 
-Open bmlib issues on landed items that phase 2 may meet: **#952** (an exponent
-in `<sup>` is run into its number; decided 2026-12-24, fixed by bmlib PR #955,
-open), **#954** (a quote that leaves out a superscript citation mark is
-refused), **#529** (`find_passage`), **#560** (`assess_full_text` strictness)
-and **#561** (Rust's `chat()` retries nothing), the last four maintainer
-decisions; **#956** (RoB 2 domain 5's second look drops a refused quote and its
-reason; a bug to fix, no decision needed); #528 (a quote that lost the paper's
+Open bmlib issues on landed items that phase 2 may meet: **#954** (a quote
+that leaves out a superscript citation mark is refused), **#529**
+(`find_passage`), **#560** (`assess_full_text` strictness) and **#561** (Rust's
+`chat()` retries nothing), all four maintainer decisions; **#956** (RoB 2
+domain 5's second look drops a refused quote and its reason) and **#957** (a
+superscript citation mark directly after a phrase hides it from the extractors
+and the domain 5 checks), bugs to fix, no decision needed; #952 (an exponent in
+`<sup>` was run into its number) closed by bmlib PR #955, in our pin (`jats-8`,
+`html-2`); #528 (a quote that lost the paper's
 exponent was cited) closed by bmlib PR #953, in our pin; #950 (a quote that
 starts just past *No* was cited, the claim reversed) closed by bmlib PR #951, in
 our pin; #946 (a near-verbatim quote in a script without spaces was refused)

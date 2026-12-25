@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-24 (this session: the re-pin to bmlib PR #953's merge
-commit, bmlib #528; bmlib #952 decided and fixed in bmlib PR #955). Earlier
-sessions are in git history._
+_Last updated: 2026-12-25 (this session: the re-pin to bmlib PR #955's merge
+commit, bmlib #952). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,17 +19,31 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `0d6a58eb`, bmlib
-  `main` at PR #953's merge. **New since the last pin** (`a5250476`; bmlib
-  #528): a quote that runs the paper's exponent into its number (`103` for
-  `10³`) is refused, shown as *changes a number; closest match 100.00 %*. The
-  reverse, `10³` for a text that reads `103`, is cited. So is `m2` for `m²` and
-  `10-3` for `10⁻³`. It sees only an exponent the paper's text kept: JATS's
-  `10<sup>3</sup>` still reads `103` at this pin (bmlib #952, fixed in PR #955).
-  **Not shown**: a quote refused in the Evidence weight tab's second look (RoB
-  2 domain 5) vanishes without its reason, for every refusal (bmlib #956).
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `d2f3eccb`, bmlib
+  `main` at PR #955's merge. **New since the last pin** (`0d6a58eb`; bmlib
+  #952, the maintainer's call of 2026-12-24): a `<sup>` or `<sub>` of digits in
+  JATS or HTML is printed in Unicode's own characters (`10³`, `10⁻⁵`, `m²`,
+  `H₂O`, a citation's `mortality.¹²`), for the reader and for the model. So
+  the exponent guard below now works on a text read from JATS or HTML too. The
+  converters are `jats-8` and `html-2`: such a stored text re-derives on its
+  next open, unless something points into it (below); that one keeps `103`,
+  and a quote of `10³` from it is still cited. **Not converted**: a list
+  (`1,2`), letters and decimals (`PM2.5`), MathML's `<msup>` (bmlib #174), and
+  a PDF's raised digits, which reach the text as plain ones. **Open**: a quote
+  that runs past a superscript citation mark without it is refused as a changed
+  number (bmlib #954, owed a decision); a mark directly after a phrase
+  (`controlled trial¹²`) hides the phrase from the extractors and the RoB 2
+  domain 5 checks, as the plain digits did (bmlib #957). **Not seen on
+  screen**: how the paper pane draws the raised and lowered digits (a hand
+  check, `docs/HAND-CHECKS.md`).
 
-  From the pins before (bmlib #950, #951; DECISIONS, *Quotes*):
+  From the pins before (bmlib #528, #950, #951; DECISIONS, *Quotes*):
+  - a quote that runs the paper's exponent into its number (`103` for `10³`)
+    is refused, shown as *changes a number; closest match 100.00 %*. The
+    reverse, `10³` for a text that reads `103` (a PDF's), is cited. So is `m2`
+    for `m²` and `10-3` for `10⁻³`. **Not shown**: a quote refused in the
+    Evidence weight tab's second look (RoB 2 domain 5) vanishes without its
+    reason, for every refusal (bmlib #956);
   - a quote that starts just past a negation and reads as a whole sentence (a
     closing full stop, or a capital the paper lacks there) is refused, even
     verbatim. **The cost**: a clause quoted right (*did not* `<q>differ
@@ -55,10 +68,10 @@ Each merged phase's full notes are in git history (this file before
   0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
-- A stored text older than `pdf-9`, `jats-7` or `markdown-2` re-derives on
-  its next open unless something points into it (`open::has_dependents`: a
-  conversation turn, a citation of any tab, or a mark of the reader's
-  appraisal).
+- A stored text older than `pdf-9`, `jats-8`, `html-2` or `markdown-2`
+  re-derives on its next open unless something points into it
+  (`open::has_dependents`: a conversation turn, a citation of any tab, or a
+  mark of the reader's appraisal).
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`; the PRs in `git log`): phase 2 (2a–2d); phase 3, the
   shared paper library; the PRISMA 2020 tab (v0.2.0, PR #158, the first
@@ -67,20 +80,15 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #953. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #955. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
-1. **Re-pin to bmlib PR #955's merge commit** once it is merged (#952, the
-   maintainer's call of 2026-12-24: every `<sup>` and `<sub>` of digits is
-   printed as `10³`, `m²`, `H₂O`, `mortality.¹²`). It moves to `jats-8` and
-   `html-2`, so a stored text read from JATS or HTML re-derives on its next
-   open (a PDF's or Markdown's does not); one with a conversation, a citation
-   or an appraisal mark keeps `103`. Check the labelled quotes (`quotes.json`)
-   and the test fixtures' expected texts. Then **the maintainer's pick from
-   ROADMAP** (*Later*, or the Evidence weight tab's step 5): no review
-   follow-up with code to write is left. **#189** keeps one item: a 3xx from
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+   tab's step 5): no review follow-up with code to write is left. In bmlib,
+   **#956** is a bug with no decision owed (re-pin once it is fixed). **#189**
+   keeps one item: a 3xx from
    the export URL, unconfirmed (the retraction hand check's first download
    would show it). **#195** keeps what needs a call or has no use yet: an
    unreadable earlier run opened from the history shows the error banner, not
@@ -138,12 +146,13 @@ hand-off and phase 2's click-throughs) are in
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
 - **Approve the design**, or note what changes.
-- **Confirm in bmlib PR #955** that a charge counts as digits (`Ca²⁺`,
-  `SO₄²⁻`): your call named exponents, subscripts and citation marks.
+- **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
+  #955 is merged with it, in our pin; your call named exponents, subscripts
+  and citation marks.
 - **Decide bmlib #954**: may a quote leave out a superscript citation mark
   (`mortality.¹²`), as it may a bracketed one? Today a quote that runs past the
-  mark without it is refused as a changed number; once PR #955 is in, the text
-  shows which digits are raised.
+  mark without it is refused as a changed number; the text now shows which
+  digits are raised.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).
