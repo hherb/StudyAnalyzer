@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-25 (this session: the re-pin to bmlib PR #959's merge,
-bmlib #956). Earlier sessions are in git history._
+_Last updated: 2026-12-25 (this session: bmlib PR #962, the plain half of
+bmlib #958; before it the re-pin to bmlib PR #959's merge, bmlib #956).
+Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -100,18 +101,20 @@ Each merged phase's full notes are in git history (this file before
 ## Next
 
 1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
-   step 5): no review follow-up with code to write is left. In bmlib, **#957**
-   has a suggested fix (it needs bmlib's live extractor sampler before and
-   after; re-pin once fixed), and **#958** has a plain half: Rust does not log
-   a refused reply that is asked for again, as Python does (what an app is
-   told, and **#960**, need a decision: *Owed by the maintainer*). **#189**
-   keeps one item: a 3xx from the export URL, unconfirmed (the retraction hand
-   check's first download would show it). **#195** keeps what needs a call or
-   has no use yet: an unreadable earlier run opened from the history shows the
-   error banner, not the tab's held-apart note; `check_shape` goes by today's
-   statements (due when a prompt version adds one); a second `open` resolving
-   before the first's automatic run (nothing reaches it today). That a newer
-   build's run reads *earlier prompt* stays (the maintainer's call,
+   step 5): no review follow-up with code to write is left. In bmlib, two PRs
+   are open, and **a re-pin is owed once each merges**: **PR #961** (**#957**,
+   another session's) and **PR #962** (the plain half of **#958**): Rust logs a
+   reply that is refused and asked for again, and a failed RoB 2 domain, second
+   look or escalation, at WARNING as Python does. Nothing a tab shows changes;
+   the lines reach our log file (`tauri-plugin-log`). What an app is told of
+   such a reply, and **#960**, need a decision (*Owed by the maintainer*).
+   **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
+   retraction hand check's first download would show it). **#195** keeps what
+   needs a call or has no use yet: an unreadable earlier run opened from the
+   history shows the error banner, not the tab's held-apart note; `check_shape`
+   goes by today's statements (due when a prompt version adds one); a second
+   `open` resolving before the first's automatic run (nothing reaches it today).
+   That a newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
