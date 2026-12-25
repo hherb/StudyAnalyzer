@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-25 (this session: the re-pin to bmlib PR #955's merge
-commit, bmlib #952). Earlier sessions are in git history._
+_Last updated: 2026-12-25 (this session: bmlib #956's fix, bmlib PR #959, not
+yet merged). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -44,7 +44,8 @@ Each merged phase's full notes are in git history (this file before
     before `jats-8` or `html-2` that something points into), is cited. So are
     `m2` for `m²` and `10-3` for `10⁻³`. **Not shown**: a quote refused in the
     Evidence weight tab's second look (RoB 2 domain 5) vanishes without its
-    reason, for every refusal (bmlib #956);
+    reason, for every refusal (bmlib #956; fixed in bmlib PR #959, not yet
+    merged, so not in our pin);
   - a quote that starts just past a negation and reads as a whole sentence (a
     closing full stop, or a capital the paper lacks there) is refused, even
     verbatim. **The cost**: a clause quoted right (*did not* `<q>differ
@@ -86,37 +87,50 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
-   step 5): no review follow-up with code to write is left. In bmlib, **#956**
-   is a bug with no decision owed and **#957** has a suggested fix (re-pin once
-   either is fixed). **#189** keeps one item: a 3xx from the export URL,
-   unconfirmed (the retraction hand check's first download would show it).
+1. **Re-pin once bmlib PR #959 is merged** (#956). A second look that finds a
+   quote keeps its other quotes (not found, contradicted, unusable) on the
+   measurement; one that finds none fails with an error that names each quote
+   and why, and counts the unusable ones. No code changes here: we do not call
+   `read_second_look`, the tab already lists a measurement's lost quotes in one
+   block, whichever look lost them, and it shows the second look's error as
+   bmlib words it. With the re-pin: add the hand check to `docs/HAND-CHECKS.md`
+   (both paths, and whether a quote both looks lost is listed twice: nothing
+   dedups), and change *not yet merged, so not in our pin* to *closed by bmlib
+   PR #959, in our pin* in *State* above and in ROADMAP's *Phase 1*. **Still
+   lost** (bmlib #958, found by that fix's pre-PR review): a refused reply that
+   is asked for again leaves no trace, in every agent. Rust not logging it is a
+   plain fix; what an app is told needs a decision (*Owed by the maintainer*).
+2. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
+   step 5): no review follow-up with code to write is left. In bmlib, **#957**
+   has a suggested fix (it needs bmlib's live extractor sampler before and
+   after; re-pin once fixed). **#189** keeps one item: a 3xx from the export
+   URL, unconfirmed (the retraction hand check's first download would show it).
    **#195** keeps what needs a call or has no use yet: an unreadable earlier run
    opened from the history shows the error banner, not the tab's held-apart
    note; `check_shape` goes by today's statements (due when a prompt version
    adds one); a second `open` resolving before the first's automatic run
    (nothing reaches it today). That a newer build's run reads *earlier prompt*
    stays (the maintainer's call, 2026-12-11).
-2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
+3. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
    long-press lift).
-3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+4. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export; the **senior
    reviewer app** that reads the files is a project of its own (Python,
    bmlib's reader).
-5. **What a page cut short should be** (**bmlib #605**, the maintainer's
+6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+7. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
+8. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
    **#577** (point 3). #686 is in the pin (check the Windows key item's
    naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
    is never looked up; needs the maintainer's floor), **#70** (memory at the
@@ -162,7 +176,10 @@ hand-off and phase 2's click-throughs) are in
 - **Decide** (one line each; the issue holds the argument): **#20** MuPDF's
   licence and store distribution (blocks store submission only); **bmlib
   #560** how strict `assess_full_text` is (moves the shared fixture);
-  **bmlib #561** should Rust's `chat()` retry as Python's SDKs do.
+  **bmlib #561** should Rust's `chat()` retry as Python's SDKs do; **bmlib
+  #958** should a refused reply that is asked for again be reported (every
+  refusal in the error, a discarded reply's lost quotes kept), beyond Rust
+  logging it as Python does.
 - **Decide how large `num_ctx` is on Ollama**: 2b sends the running window,
   often the model's full 131072, so a large local model may fail to load or
   spill to CPU. Sizing it from the prompt estimate could undercount (CJK,
