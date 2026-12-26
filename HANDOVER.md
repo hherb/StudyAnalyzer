@@ -1,6 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-26 (this session: v0.3.0 prepared; PRs #233 and #234
+_Last updated: 2026-12-26 (this session: v0.3.0 released; PRs #233 to #235
 merged; bmlib #954, #958 and #960 decided). Earlier sessions are in git
 history._
 
@@ -86,10 +86,9 @@ Each merged phase's full notes are in git history (this file before
   re-derives on its next open unless something points into it
   (`open::has_dependents`: a conversation turn, a citation of any tab, or a
   mark of the reader's appraisal).
-- **v0.3.0** is prepared on `release/0.3.0`: all work since v0.2.0, with the
-  log file's fix. How it is built and why it is signed ad hoc without the
-  entitlements: DECISIONS, *Releases*. The tag and the GitHub release follow
-  the merge, on the maintainer's word.
+- **v0.3.0 is released** (2026-12-26, tag on PR #235's merge): all work since
+  v0.2.0, with the log file's fix and the draft consent text. How it is built
+  and why it is signed ad hoc without the entitlements: DECISIONS, *Releases*.
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`; the PRs in `git log`): phase 2 (2a–2d); phase 3, the
   shared paper library; the PRISMA 2020 tab (v0.2.0, PR #158, the first

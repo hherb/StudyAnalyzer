@@ -10,6 +10,11 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
+- **Open the released v0.3.0 as a reader would**: download the `.dmg` from the
+  releases page in a browser and copy the app to `/Applications`. [ ] macOS
+  blocks it as not notarised, not as *damaged*; [ ] *System Settings → Privacy
+  & Security → Open Anyway* opens it, as the release notes say; [ ] a paper
+  opened in an earlier unsandboxed build is still listed.
 - **Look over the log file** (macOS:
   `~/Library/Logs/com.bmlibrarian.studyanalyzer/StudyAnalyzer.log`): ask a
   cloud model one question, then search the lines written since for `TRACE`
