@@ -24,13 +24,13 @@ Open bmlib issues on landed items that phase 2 may meet: **#954** (a quote that
 leaves out a superscript citation mark is refused), **#529** (`find_passage`),
 **#560** (`assess_full_text` strictness), **#561** (Rust's `chat()` retries
 nothing) and **#960** (RoB 2 domain 5's second look: a quote that is in the
-paper beside `found: false` is not counted, so the measurement reads missing),
-all five maintainer decisions; **#958** (a refused reply that is asked for again
-leaves only a log line, in every agent; in Rust since bmlib PR #962, in our pin;
-what an app is told is a decision). #957 (a superscript citation mark directly
-after a phrase hid it from the extractors and the domain 5 checks) closed by
-bmlib PR #961, in our pin; #956 (RoB 2 domain 5's second look dropped a
-refused quote and its reason) closed by bmlib PR #959, in our pin; #952 (an
+paper beside `found: false` is not counted, so the measurement reads missing);
+#529, #560 and #561 are maintainer decisions; #954, #960 and **#958** (a refused
+reply that is asked for again leaves only a log line, in every agent) were
+decided on 2026-12-26 and are not started (HANDOVER, *Next*). #957 (a
+superscript citation mark directly after a phrase hid it from the extractors and
+the domain 5 checks) closed by bmlib PR #961, in our pin; #956 (RoB 2 domain 5's
+second look dropped a refused quote and its reason) closed by bmlib PR #959, in our pin; #952 (an
 exponent in `<sup>` was run into its number) closed by bmlib PR #955, in our pin (`jats-8`, `html-2`);
 #528 (a quote that lost the paper's exponent was cited) closed by bmlib PR #953,
 in our pin; #950

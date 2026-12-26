@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-26 (this session: the re-pin to bmlib PRs #961 and
-#962, bmlib #957 and the first half of #958; and the log file's fix, PR
-#233). Earlier sessions are in git history._
+_Last updated: 2026-12-26 (this session: v0.3.0 prepared; PRs #233 and #234
+merged; bmlib #954, #958 and #960 decided). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -29,8 +29,7 @@ Each merged phase's full notes are in git history (this file before
     papers. We do not use bmlib's extractors, which changed too;
   - bmlib #958, its first option (PR #962): a reply that is refused and asked
     for again, and a failed RoB 2 domain, second look or escalation, are logged
-    at WARNING. No tab shows anything new. Those lines last in our log file
-    only once its fix is merged (*Next*, point 1).
+    at WARNING. No tab shows anything new.
 
   From the pins before (bmlib #956, #952, #528, #950; DECISIONS, *Quotes*):
   - a quote that the Evidence weight tab's second look (RoB 2 domain 5) lost is
@@ -38,8 +37,8 @@ Each merged phase's full notes are in git history (this file before
     second look that says *found* with none of its quotes in the paper fails,
     and its error names each. **Not kept**: the quotes of an earlier reply that
     was asked for again (bmlib #958), and a quote that is in the paper beside
-    *not found* (bmlib #960); both owed a decision. **Listed twice**: a quote
-    both looks lost. **Not seen on screen** (`docs/HAND-CHECKS.md`);
+    *not found* (bmlib #960; decided, *Next*, point 1). **Listed twice**: a
+    quote both looks lost. **Not seen on screen** (`docs/HAND-CHECKS.md`);
   - a `<sup>` or `<sub>` of digits in JATS or HTML is printed in Unicode's own
     characters (`10³`, `10⁻⁵`, `m²`, `H₂O`, a citation's `mortality.¹²`), for
     the reader and for the model (the maintainer's call of 2026-12-24). So the
@@ -50,7 +49,8 @@ Each merged phase's full notes are in git history (this file before
     converted**: a list (`1,2`), letters and decimals (`PM2.5`), MathML's
     `<msup>` (bmlib #174), and a PDF's raised digits, which reach the text as
     plain ones. **Open**: a quote that runs past a superscript citation mark
-    without it is refused as a changed number (bmlib #954, owed a decision).
+    without it is refused as a changed number (bmlib #954; decided, *Next*,
+    point 1).
     **Not seen on screen**: how the paper pane draws the raised and lowered
     digits (a hand check, `docs/HAND-CHECKS.md`);
   - a quote that runs the paper's exponent into its number (`103` for `10³`) is
@@ -86,6 +86,10 @@ Each merged phase's full notes are in git history (this file before
   re-derives on its next open unless something points into it
   (`open::has_dependents`: a conversation turn, a citation of any tab, or a
   mark of the reader's appraisal).
+- **v0.3.0** is prepared on `release/0.3.0`: all work since v0.2.0, with the
+  log file's fix. How it is built and why it is signed ad hoc without the
+  entitlements: DECISIONS, *Releases*. The tag and the GitHub release follow
+  the merge, on the maintainer's word.
 - **Merged** (design and plan of each in `docs/superpowers/`, its calls in
   `docs/DECISIONS.md`; the PRs in `git log`): phase 2 (2a–2d); phase 3, the
   shared paper library; the PRISMA 2020 tab (v0.2.0, PR #158, the first
@@ -99,15 +103,24 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight tab's
-   step 5): no review follow-up with code to write is left. In bmlib,
-   another session has **#963** in hand (a stop given to the chat but not to
-   the agent reads as a failed request; we give it to the agent, so it does not
-   reach us). What an app is told of a refused reply (**#958**, options 2 and
-   3) and **#960** need a decision (*Owed by the maintainer*).
-   **PR #233** (open): the log file took TRACE, where the HTTP client writes
-   the provider's API key; it now takes none, and keeps 2 MB and three earlier
-   files instead of deleting itself at 40 kB.
+1. **Three bmlib fixes, decided by the maintainer on 2026-12-26**, not started:
+   one PR each, Rust and Python with shared fixtures, then a re-pin here.
+   - **#954**: `find_passage` lets a quote leave out a superscript citation
+     mark after a word or punctuation. Directly after a digit it stays refused
+     (`10³` as `10` cannot be told from `2010¹²` as `2010`), and so does a
+     unit (`m²` as `m`).
+   - **#960** (option 2): a RoB 2 domain 5 second look that says `found: false`
+     beside a quote that is in the paper contradicts itself, so it is refused
+     and asked for again; if it still does, the measurement is undecided and
+     its error names the quotes.
+   - **#958** (option 2): when the retry fails too, the final error names every
+     refusal's reason, not only the last. No new stored field; a discarded
+     reply's lost quotes are not kept (option 3, not chosen).
+
+   Another session has **#963** in hand (bmlib PR #964, open: a stop given to
+   the chat but not to the agent reads as a failed request; we give it to the
+   agent, so it does not reach us). After these: the maintainer's pick from
+   ROADMAP (*Later*, or the Evidence weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
@@ -149,9 +162,9 @@ PICO tabs, the appraisal, reviewers and export, the paper library, the
 hand-off and phase 2's click-throughs) are in
 [docs/HAND-CHECKS.md](docs/HAND-CHECKS.md). The decisions and sign-offs:
 
-- **After PR #233, delete old `StudyAnalyzer.log` files once** (they may hold
-  an API key; the one on the development Mac held no request on 2026-12-26),
-  and say if a release should carry the fix: v0.2.0 writes the key too.
+- **Delete old `StudyAnalyzer.log` files once** (written before PR #233, they
+  may hold an API key; the one on the development Mac held no request on
+  2026-12-26). v0.2.0 writes the key too; v0.3.0 carries the fix.
 - **Edit the consent text** (`config::CONSENT_TEXT`, the design §5 draft)
   before the first real export, and bump `CONSENT_VERSION` with it (any
   change to the text does).
@@ -172,10 +185,6 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
-- **Decide bmlib #954**: may a quote leave out a superscript citation mark
-  (`mortality.¹²`), as it may a bracketed one? Today a quote that runs past the
-  mark without it is refused as a changed number; the text now shows which
-  digits are raised.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).
@@ -184,14 +193,7 @@ hand-off and phase 2's click-throughs) are in
 - **Decide** (one line each; the issue holds the argument): **#20** MuPDF's
   licence and store distribution (blocks store submission only); **bmlib
   #560** how strict `assess_full_text` is (moves the shared fixture);
-  **bmlib #561** should Rust's `chat()` retry as Python's SDKs do; **bmlib
-  #958** should a refused reply that is asked for again be reported (every
-  refusal in the error, a discarded reply's lost quotes kept), beyond the log
-  line it now leaves; **bmlib #960** what a quote that is in the paper
-  beside a second look's *not found* means (it counts, as in PICO; the reply
-  is refused and asked for again; or the flag stands and the quote is kept for
-  the reader). Today it is not counted and not kept, so the measurement reads
-  missing and D5 may be too harsh.
+  **bmlib #561** should Rust's `chat()` retry as Python's SDKs do.
 - **Decide how large `num_ctx` is on Ollama**: 2b sends the running window,
   often the model's full 131072, so a large local model may fail to load or
   spill to CPU. Sizing it from the prompt estimate could undercount (CJK,
