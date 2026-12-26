@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-26 (this session: v0.3.0 released; PRs #233 to #235
-merged; bmlib #954, #958 and #960 decided). Earlier sessions are in git
-history._
+_Last updated: 2026-12-26 (this session: bmlib #954 built, bmlib PR #966,
+open; before it v0.3.0 released, PRs #233 to #236 merged). Earlier sessions
+are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -49,8 +49,8 @@ Each merged phase's full notes are in git history (this file before
     converted**: a list (`1,2`), letters and decimals (`PM2.5`), MathML's
     `<msup>` (bmlib #174), and a PDF's raised digits, which reach the text as
     plain ones. **Open**: a quote that runs past a superscript citation mark
-    without it is refused as a changed number (bmlib #954; decided, *Next*,
-    point 1).
+    without it is refused as a changed number (bmlib #954; its fix is open,
+    *Next*, point 1).
     **Not seen on screen**: how the paper pane draws the raised and lowered
     digits (a hand check, `docs/HAND-CHECKS.md`);
   - a quote that runs the paper's exponent into its number (`103` for `10³`) is
@@ -102,12 +102,15 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Three bmlib fixes, decided by the maintainer on 2026-12-26**, not started:
-   one PR each, Rust and Python with shared fixtures, then a re-pin here.
-   - **#954**: `find_passage` lets a quote leave out a superscript citation
-     mark after a word or punctuation. Directly after a digit it stays refused
-     (`10³` as `10` cannot be told from `2010¹²` as `2010`), and so does a
-     unit (`m²` as `m`).
+1. **Three bmlib fixes, decided by the maintainer on 2026-12-26**, one PR each,
+   Rust and Python with shared fixtures, then a re-pin here.
+   - **#954 is built**: bmlib **PR #966**, open. A quote may leave out a
+     superscript citation mark after punctuation or a word of four letters or
+     more. **To confirm on the PR**: a lone `²` or `³` after a word
+     (`mortality²`) or after a short word's full stop (`et al.²`) stays
+     refused, since `height²` and `lbs/in.²` look the same. **Once merged**:
+     re-pin, run the labelled quotes, and update *State* (its *Open* note on
+     #954). No quote cited before is refused by it.
    - **#960** (option 2): a RoB 2 domain 5 second look that says `found: false`
      beside a quote that is in the paper contradicts itself, so it is refused
      and asked for again; if it still does, the measurement is undecided and
@@ -116,10 +119,12 @@ Each merged phase's full notes are in git history (this file before
      refusal's reason, not only the last. No new stored field; a discarded
      reply's lost quotes are not kept (option 3, not chosen).
 
-   Another session has **#963** in hand (bmlib PR #964, open: a stop given to
-   the chat but not to the agent reads as a failed request; we give it to the
-   agent, so it does not reach us). After these: the maintainer's pick from
-   ROADMAP (*Later*, or the Evidence weight tab's step 5).
+   **#963** (a stop given to the chat but not to the agent) is merged as bmlib
+   PR #964, not in our pin; we give it to the agent, so it does not reach us.
+   Another session has bmlib **PR #965** open (more of #958's Rust log lines);
+   it touches the agents #958 and #960 change, so those two wait for it.
+   After these: the maintainer's pick from ROADMAP (*Later*, or the Evidence
+   weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
