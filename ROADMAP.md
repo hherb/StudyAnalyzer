@@ -21,13 +21,14 @@ the embedder with our GGUF (`hherb/snowflake-arctic-embed-l-v2.0-gguf`,
 pinned by revision, size and sha256).
 
 Open bmlib issues on landed items that phase 2 may meet: **#954** (a quote that
-leaves out a superscript citation mark is refused), **#529** (`find_passage`),
+leaves out a superscript citation mark is refused; fixed in bmlib PR #966,
+open), **#529** (`find_passage`),
 **#560** (`assess_full_text` strictness), **#561** (Rust's `chat()` retries
 nothing) and **#960** (RoB 2 domain 5's second look: a quote that is in the
 paper beside `found: false` is not counted, so the measurement reads missing);
 #529, #560 and #561 are maintainer decisions; #954, #960 and **#958** (a refused
 reply that is asked for again leaves only a log line, in every agent) were
-decided on 2026-12-26 and are not started (HANDOVER, *Next*). #957 (a
+decided on 2026-12-26; #958 and #960 are not started (HANDOVER, *Next*). #957 (a
 superscript citation mark directly after a phrase hid it from the extractors and
 the domain 5 checks) closed by bmlib PR #961, in our pin; #956 (RoB 2 domain 5's
 second look dropped a refused quote and its reason) closed by bmlib PR #959, in our pin; #952 (an
