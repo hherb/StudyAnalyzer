@@ -116,9 +116,11 @@ Each merged phase's full notes are in git history (this file before
      refusal's reason, not only the last. No new stored field; a discarded
      reply's lost quotes are not kept (option 3, not chosen).
 
-   Another session has **#963** in hand (bmlib PR #964, open: a stop given to
-   the chat but not to the agent reads as a failed request; we give it to the
-   agent, so it does not reach us). After these: the maintainer's pick from
+   **#963** (a stop given to the chat but not to the agent) is merged as bmlib
+   PR #964, not in our pin; we give it to the agent, so it does not reach us.
+   Another session has bmlib **PR #965** open (more of #958's Rust log lines);
+   it touches the agents #958 and #960 change, so those two wait for it.
+   After these: the maintainer's pick from
    ROADMAP (*Later*, or the Evidence weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
