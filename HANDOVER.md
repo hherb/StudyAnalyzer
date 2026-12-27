@@ -1,8 +1,9 @@
 # HANDOVER
 
-_Last updated: 2026-12-27 (this session: re-pinned to bmlib PR #967's merge,
-#960 and #958's second option; before it PR #238, the re-pin to #966, with
-bmlib #968 filed, and v0.3.0 released). Earlier sessions are in git history._
+_Last updated: 2026-12-27 (this session: recorded the maintainer's bmlib calls
+of that day, which the next re-pin brings; before it PR #239, the re-pin to
+bmlib PR #967's merge, and v0.3.0 released). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -108,6 +109,25 @@ Each merged phase's full notes are in git history (this file before
   0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
+- **Not in the pin yet** (the maintainer's bmlib calls of 2026-12-27; our
+  re-pin waits on both merges):
+  - **bmlib PR #969** (open, its CI green; #911, #865 point 1). PRISMA's
+    `Judgement` becomes `PrismaJudgement`, so the re-pin renames it in eleven
+    `use` lines (`grep -rn 'prisma2020_models::.*Judgement' crates src-tauri`);
+    RoB 2's `bmlib::quality::Judgement` keeps its name. The name is still the
+    maintainer's to confirm for the transparency agent, which holds the same
+    type. A library label holding U+061C, U+2028 or U+2029 is refused: no
+    change here, since `library.rs` already falls back to
+    `LIBRARY_LABEL_FALLBACK` with a log line when bmlib refuses a label. **The
+    cost** there is bmlib's: a record whose label holds one of the three is no
+    longer read;
+  - **bmlib #968**, decided: the search goes on to the fuzzy match when every
+    exact occurrence is passed over as a negation. Being built on bmlib's
+    branch `fix/negation-falls-through-968` in `~/src/bmlib` (two local `wip`
+    commits of 2026-12-27, not pushed, no PR; another session's, so check
+    `git worktree list` before touching it). At its re-pin, re-run the 126
+    labelled quotes: the one contrived quote refused since #966 should be
+    cited again.
 - A stored text older than `pdf-9`, `jats-8`, `html-2` or `markdown-2`
   re-derives on its next open unless something points into it
   (`open::has_dependents`: a conversation turn, a citation of any tab, or a
@@ -128,9 +148,10 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
-   tab's step 5). Nothing waits on bmlib: every fix decided on 2026-12-26
-   (#954, #960, #958's second option) is in our pin.
+1. **Re-pin** once bmlib PR #969 and #968's fix are merged (*State*, *Not in
+   the pin yet*: eleven renamed imports, then the labelled quotes). Until
+   then, **the maintainer's pick from ROADMAP** (*Later*, or the Evidence
+   weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
@@ -195,10 +216,8 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
-- **Decide bmlib #968** (PR #966 is merged; its CHANGELOGs say no quote
-  accepted before is rejected, and one contrived quote is): correct the
-  sentence, or let the fuzzy search run when every exact occurrence is passed
-  over as a negation, which changes #950's rule.
+- **Merge bmlib PR #969**, and confirm there that `PrismaJudgement` suits
+  the transparency agent's `StatementAssessment` too (bmlib's HANDOVER asks).
 - **Decide what is left of bmlib #958**: a refused reply when the request
   after it fails is only a log line (naming it needs a message an app would
   pin), and Python's `chat_json` retry lines carry the whole reply.

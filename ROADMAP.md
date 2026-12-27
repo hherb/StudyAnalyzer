@@ -22,12 +22,15 @@ pinned by revision, size and sha256).
 
 Open bmlib issues on landed items that phase 2 may meet: **#968** (a quote
 cited before bmlib PR #966 is refused when the paper repeats it past a *No* and
-a citation mark; contrived), **#529** (`find_passage`), **#560**
-(`assess_full_text` strictness), **#561** (Rust's `chat()` retries nothing) and
-**#958** (a refused reply that is asked for again: since bmlib PR #967, in our
-pin, the error names every refusal when all replies are refused; one followed
-by a failed request still leaves only a log line, and its quotes are not kept);
-all five are maintainer decisions. #960 (RoB 2 domain 5's second look: a quote
+a citation mark; contrived; decided 2026-12-27: the search goes on to the fuzzy
+match, being built in bmlib, not in our pin), **#529** (`find_passage`),
+**#560** (`assess_full_text` strictness), **#561** (Rust's `chat()` retries
+nothing) and **#958** (a refused reply that is asked for again: since bmlib PR
+#967, in our pin, the error names every refusal when all replies are refused;
+one followed by a failed request still leaves only a log line, and its quotes
+are not kept); the last four are maintainer decisions. bmlib PR #969 (open;
+#911: PRISMA's `Judgement` is renamed `PrismaJudgement`) needs the rename here
+at its re-pin. #960 (RoB 2 domain 5's second look: a quote
 that is in the paper beside `found: false` was not counted, so the measurement
 read missing) closed by bmlib PR #967, in our pin. #954 (a
 quote that left out a superscript citation mark was refused) closed by bmlib PR
