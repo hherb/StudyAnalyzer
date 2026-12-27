@@ -261,8 +261,11 @@ names another build.
         *Contradicted by the paper* (with its reason), after the first
         look's. Where the second look failed because none of its quotes was
         found, the note on D5 and beside the number names each quote and
-        why. Note whether a quote both looks lost is listed twice (nothing
-        dedups), and whether that reads badly;
+        why. Since bmlib #960 and #958 (the pin `2e032dba` or later) the note
+        may name two refusals (`2 replies could not be read: reply 1: …;
+        reply 2: …`) and a passage found beside `found: false`: note whether
+        so long a note reads badly. Note whether a quote both looks lost is
+        listed twice (nothing dedups), and whether that reads badly;
   - [ ] open a run after a simulated re-pin (edit its `algorithm_version` in
         SQL): it shows in full with the earlier-rules label and only
         *Re-run*.

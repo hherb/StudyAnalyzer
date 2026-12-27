@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-27 (this session: re-pinned to bmlib PR #966's merge,
-#954; bmlib #968 filed; before it v0.3.0 released, PRs #233 to #237 merged).
-Earlier sessions are in git history._
+_Last updated: 2026-12-27 (this session: re-pinned to bmlib PR #967's merge,
+#960 and #958's second option; before it PR #238, the re-pin to #966, with
+bmlib #968 filed, and v0.3.0 released). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,31 +20,44 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `dd475e72`, bmlib
-  `main` at PR #966's merge. **New since the last pin** (`8b7c326c`), with no
-  code change here:
-  - bmlib #954 (PR #966): a quote may leave out a superscript citation mark
-    (`mortality.¹²` quoted without its `¹²`) after punctuation, a closing quote
-    mark or bracket, a percent sign, or a word of four letters or more; a quote
-    that ends just before one is an exact match. **Still refused**, as a
-    changed number: raised digits after a digit (`10³`) or a shorter word (`m²`,
-    so also `RCT¹²`), and a lone `²` or `³` after any word, a closing bracket or
-    a short word's full stop (`mortality²`, `et al.²`, since `height²` and
-    `lbs/in.²` look the same). A mark still costs similarity, so a short quote
-    without it can fall under the threshold. **Not in our labelled quotes**: the
-    two fixture papers print no superscript mark; bmlib's `passage_match.json`
-    holds the cases. **One quote cited before is now refused** (**bmlib #968**,
-    filed this session, contrived): the paper prints the words twice, once just
-    past a *No* and ending at a mark, once a comma apart; the quote, opening
-    with a capital, is refused as a negation;
-  - bmlib #958, more of its first option (PR #965): Rust logs a field read as
-    unstated and a refused condensation, as Python does. No tab shows anything
-    new;
-  - bmlib #963 (PR #964): a stop given to the chat but not to the agent ends
-    the run. We give it to the agent, so nothing changes here.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `2e032dba`, bmlib
+  `main` at PR #967's merge. **New since the last pin** (`dd475e72`), with no
+  code change here (DECISIONS, *Evidence weight*):
+  - bmlib #960: a RoB 2 domain 5 second look that says `found: false` beside a
+    quote that is in the paper contradicts itself, so it is refused and asked
+    for again. Refused twice, the measurement is undecided where it read
+    missing (5.2 PY, D5 High), and the tab's note on D5 and beside the number,
+    the one any failed second look has, names the passage found, in the paper's
+    wording, and each quote lost. **The cost**: one more request, and a model
+    that always fills `quotes` leaves the measurement undecided. **Not
+    measured**: how often a real model does. A run made before this pin keeps
+    what it stored;
+  - bmlib #958, its second option: when every reply is refused, the error of
+    every tab's run (PICO, PRISMA, Transparency, Evidence weight) names each
+    refusal (`2 replies could not be read: reply 1: …; reply 2: …`); one and
+    the same reason twice is named once, as before. Nothing here compares a
+    whole message. **Not kept** (#958 stays open, a decision): a refused reply
+    when the request after it fails (the error is the request's own; the
+    refusal is a log line), and a refused reply's lost quotes (its third
+    option, not chosen). **Not seen on screen**: how the longer note reads
+    (`docs/HAND-CHECKS.md`).
 
-  From the pins before (bmlib #957, #956, #952, #528, #950; DECISIONS,
-  *Quotes*):
+  From the pins before (bmlib #954, #957, #956, #952, #528, #950; DECISIONS,
+  *Quotes*; #958's log lines and #963 changed nothing here):
+  - a quote may leave out a superscript citation mark (#954; `mortality.¹²`
+    quoted without its `¹²`) after punctuation, a closing quote mark or
+    bracket, a percent sign, or a word of four letters or more; a quote that
+    ends just before one is an exact match. **Still refused**, as a changed
+    number: raised digits after a digit (`10³`) or a shorter word (`m²`, so
+    also `RCT¹²`), and a lone `²` or `³` after any word, a closing bracket or a
+    short word's full stop (`mortality²`, `et al.²`, since `height²` and
+    `lbs/in.²` look the same). A mark still costs similarity, so a short quote
+    without it can fall under the threshold. **Not in our labelled quotes**:
+    the two fixture papers print no superscript mark; bmlib's
+    `passage_match.json` holds the cases. **One quote cited before is now
+    refused** (**bmlib #968**, contrived): the paper prints the words twice,
+    once just past a *No* and ending at a mark, once a comma apart; the quote,
+    opening with a capital, is refused as a negation;
   - a citation mark in raised digits hides no phrase from the RoB 2 domain 5
     checks (#957), so a quote that dates a plan (`fixed in 2019¹²`) counts as
     one, and D5 may read milder on a text from JATS or HTML. A run made before
@@ -53,10 +66,8 @@ Each merged phase's full notes are in git history (this file before
   - a quote that the Evidence weight tab's second look (RoB 2 domain 5) lost is
     kept with its reason, in the measurement's one block of lost quotes; a
     second look that says *found* with none of its quotes in the paper fails,
-    and its error names each. **Not kept**: the quotes of an earlier reply that
-    was asked for again (bmlib #958), and a quote that is in the paper beside
-    *not found* (bmlib #960; decided, *Next*, point 1). **Listed twice**: a
-    quote both looks lost. **Not seen on screen** (`docs/HAND-CHECKS.md`);
+    and its error names each. **Listed twice**: a quote both looks lost. **Not
+    seen on screen** (`docs/HAND-CHECKS.md`);
   - a `<sup>` or `<sub>` of digits in JATS or HTML is printed in Unicode's own
     characters (`10³`, `10⁻⁵`, `m²`, `H₂O`, a citation's `mortality.¹²`), for
     the reader and for the model (the maintainer's call of 2026-12-24). So the
@@ -112,27 +123,14 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to #966. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to #967. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
-1. **Re-pin once bmlib PR #967 is merged.** It is open, built by another
-   session, and holds the last two of the three bmlib fixes the maintainer
-   decided on 2026-12-26 (#954, the first, is in our pin):
-   - **#960** (option 2): a RoB 2 domain 5 second look that says `found: false`
-     beside a quote that is in the paper contradicts itself, so it is refused
-     and asked for again; if it still does, the measurement is undecided and
-     its error names the quotes.
-   - **#958** (option 2): when the retry fails too, the final error names every
-     refusal's reason, not only the last. No new stored field; a discarded
-     reply's lost quotes are not kept (option 3, not chosen).
-
-   At that re-pin: read PR #967's CHANGELOG entries for what the Evidence weight
-   tab must show of an undecided measurement and of the longer error, compare
-   `rob2_algorithm.json`, and update *State* (its *Not kept* note on #958 and
-   #960) and ROADMAP. After it: the maintainer's pick from ROADMAP (*Later*, or
-   the Evidence weight tab's step 5).
+1. **The maintainer's pick from ROADMAP** (*Later*, or the Evidence weight
+   tab's step 5). Nothing waits on bmlib: every fix decided on 2026-12-26
+   (#954, #960, #958's second option) is in our pin.
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
@@ -201,6 +199,9 @@ hand-off and phase 2's click-throughs) are in
   accepted before is rejected, and one contrived quote is): correct the
   sentence, or let the fuzzy search run when every exact occurrence is passed
   over as a negation, which changes #950's rule.
+- **Decide what is left of bmlib #958**: a refused reply when the request
+  after it fails is only a log line (naming it needs a message an app would
+  pin), and Python's `chat_json` retry lines carry the whole reply.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).
