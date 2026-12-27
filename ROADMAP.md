@@ -24,11 +24,12 @@ Open bmlib issues on landed items that phase 2 may meet: **#968** (a quote
 cited before bmlib PR #966 is refused when the paper repeats it past a *No* and
 a citation mark; contrived), **#529** (`find_passage`), **#560**
 (`assess_full_text` strictness), **#561** (Rust's `chat()` retries nothing) and
-**#960** (RoB 2 domain 5's second look: a quote that is in the paper beside
-`found: false` is not counted, so the measurement reads missing); #968, #529,
-#560 and #561 are maintainer decisions; #960 and **#958** (a refused reply that
-is asked for again leaves only a log line, in every agent) were decided on
-2026-12-26, and their fix is bmlib PR #967, open (HANDOVER, *Next*). #954 (a
+**#958** (a refused reply that is asked for again: since bmlib PR #967, in our
+pin, the error names every refusal when all replies are refused; one followed
+by a failed request still leaves only a log line, and its quotes are not kept);
+all five are maintainer decisions. #960 (RoB 2 domain 5's second look: a quote
+that is in the paper beside `found: false` was not counted, so the measurement
+read missing) closed by bmlib PR #967, in our pin. #954 (a
 quote that left out a superscript citation mark was refused) closed by bmlib PR
 #966, in our pin. #957 (a superscript citation mark directly after
 a phrase hid it from the extractors and the domain 5 checks) closed by bmlib PR

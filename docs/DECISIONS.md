@@ -301,6 +301,14 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   the new attempt. A failed design, outcomes or domain step holds no
   result. A failed escalation keeps its outcome's row (overall not assessed,
   with the ladder error) until it is set back.
+- **A second look that contradicts itself leaves its measurement undecided**
+  (bmlib #960, the maintainer's call of 2026-12-26): `found: false` beside a
+  quote that is in the paper is refused and asked for again, and refused twice
+  it is a failed second look like any other, with the same note
+  (`secondLookNote`: D5 may be more lenient). Before, the measurement read
+  missing (5.2 PY, High). An error that every reply's refusal made names each
+  (`reply 1: …; reply 2: …`, bmlib #958's second option), in every tab; it is
+  stored and shown as text, and nothing here compares a whole message.
 - **Stored results are read as text for the view** and turned into bmlib
   types only to hand them back to bmlib (an escalation, combining) on a run
   with the current versions. So an old run's view never depends on today's
