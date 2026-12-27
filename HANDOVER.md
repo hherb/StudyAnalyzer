@@ -1,6 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-26 (this session: bmlib #954 built, bmlib PR #966,
+_Last updated: 2026-12-27 (this session: bmlib #954 built, bmlib PR #966,
 open; before it v0.3.0 released, PRs #233 to #236 merged). Earlier sessions
 are in git history._
 
@@ -50,9 +50,8 @@ Each merged phase's full notes are in git history (this file before
     `<msup>` (bmlib #174), and a PDF's raised digits, which reach the text as
     plain ones. **Open**: a quote that runs past a superscript citation mark
     without it is refused as a changed number (bmlib #954; its fix is open,
-    *Next*, point 1).
-    **Not seen on screen**: how the paper pane draws the raised and lowered
-    digits (a hand check, `docs/HAND-CHECKS.md`);
+    *Next*, point 1). **Not seen on screen**: how the paper pane draws the
+    raised and lowered digits (a hand check, `docs/HAND-CHECKS.md`);
   - a quote that runs the paper's exponent into its number (`103` for `10³`) is
     refused, shown as *changes a number; closest match 100.00 %*. The reverse,
     `10³` for a text that reads `103` (a PDF's, a MathML power, a text stored
@@ -103,14 +102,16 @@ Each merged phase's full notes are in git history (this file before
 ## Next
 
 1. **Three bmlib fixes, decided by the maintainer on 2026-12-26**, one PR each,
-   Rust and Python with shared fixtures, then a re-pin here.
+   Rust and Python with shared fixtures, then a re-pin here. #954 is built;
+   #960 and #958's option 2 are not started and wait for bmlib PR #965 (below).
    - **#954 is built**: bmlib **PR #966**, open. A quote may leave out a
      superscript citation mark after punctuation or a word of four letters or
-     more. **To confirm on the PR**: a lone `²` or `³` after a word
-     (`mortality²`) or after a short word's full stop (`et al.²`) stays
-     refused, since `height²` and `lbs/in.²` look the same. **Once merged**:
-     re-pin, run the labelled quotes, and update *State* (its *Open* note on
-     #954). No quote cited before is refused by it.
+     more. After a digit (`10³`) or a shorter word (`m²`, so also `RCT¹²`) it
+     stays refused, and so does a lone `²` or `³` after any word, a closing
+     bracket or a short word's full stop. The maintainer has two things to look
+     at before it merges (*Owed by the maintainer*). **Once merged**: re-pin,
+     run the labelled quotes, and update *State* (its *Open* note on #954) and
+     ROADMAP's #954 entry.
    - **#960** (option 2): a RoB 2 domain 5 second look that says `found: false`
      beside a quote that is in the paper contradicts itself, so it is refused
      and asked for again; if it still does, the measurement is undecided and
@@ -121,10 +122,11 @@ Each merged phase's full notes are in git history (this file before
 
    **#963** (a stop given to the chat but not to the agent) is merged as bmlib
    PR #964, not in our pin; we give it to the agent, so it does not reach us.
-   Another session has bmlib **PR #965** open (more of #958's Rust log lines);
-   it touches the agents #958 and #960 change, so those two wait for it.
-   After these: the maintainer's pick from ROADMAP (*Later*, or the Evidence
-   weight tab's step 5).
+   Another session has bmlib **PR #965** open (more of #958's Rust log lines,
+   its option 1); it edits files that #958's option 2 changes too
+   (`full_text_agent.rs`, `pico_agent.rs`), so start #958 and #960 once it is
+   merged. After these: the maintainer's pick from ROADMAP (*Later*, or the
+   Evidence weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
    needs a call or has no use yet: an unreadable earlier run opened from the
@@ -189,6 +191,16 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
+- **Look at two things on bmlib PR #966** (#954) before it merges:
+  - confirm its cost: a quote that leaves out a lone `²` or `³` after a word
+    (`mortality²`) or a short word's full stop (`et al.²`) stays refused, since
+    `height²` and `lbs/in.²` look the same;
+  - its body says the change can never refuse a quote accepted before. It can,
+    in a contrived case (run with its Python matcher on 2026-12-27): the paper
+    has the sentence twice, once just past a *No* and ending at a mark
+    (`No serious … mortality¹²`), once without the *No* and a comma apart. The
+    quote of the second is cited today and refused there as a negation. Its
+    measurement (sentences of 4,420 articles) met no such quote.
 - **Decide bmlib #529** (`find_passage`: a quote whose seeds are all too
   common is rejected; not hit by plan 2b Task 4's measurement). It touches how
   citations get accepted (§6.3).
