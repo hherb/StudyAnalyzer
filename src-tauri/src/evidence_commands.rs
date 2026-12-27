@@ -19,7 +19,7 @@ use studyanalyzer_core::interrogate;
 use studyanalyzer_core::llm_settings;
 use studyanalyzer_core::pico;
 use studyanalyzer_core::reviewers::{self, ReviewerId};
-use studyanalyzer_core::store::{self, PaperId, StoreError};
+use studyanalyzer_core::store::{self, damage, PaperId, StoreError};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -117,14 +117,19 @@ pub async fn evidence<R: Runtime>(
 }
 
 /// The stored evidence run `run_id`, served to the reviewer appraising now
-/// ([`served`]), or `invalid_input` when there is none or it is hidden from
-/// them.
+/// ([`served`]); `invalid_input` when there is none or it is hidden from
+/// them, and `unreadable` with the reason when its rows are damaged
+/// ([`damage`]), so the tab says so in a note of its own, as it does for the
+/// newest run (#241).
 fn evidence_run_with(s: &AppState, run_id: i64) -> Result<EvidenceRunView, CommandError> {
     let mut db = s.connect()?;
     let reviewer = appraising(s, &mut db)?;
     evidence_view::evidence_run_view(&mut db, run_id, reviewer)
         .and_then(|view| served(&mut db, view, reviewer))
-        .map_err(|e| not_found_is_input(e, EVIDENCE_RUN_NOT_STORED))
+        .map_err(|e| match damage(e) {
+            Ok(why) => CommandError::new(ErrorKind::Unreadable, why),
+            Err(e) => not_found_is_input(e, EVIDENCE_RUN_NOT_STORED),
+        })
 }
 
 /// One stored evidence run (an earlier one, from the tab's list), recorded as
@@ -456,6 +461,28 @@ pub(crate) mod tests {
         assert_eq!(current.id, next);
         assert!(current.first_shown_at.is_some());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A stored run whose rows cannot be read is `unreadable`, with the
+    /// reason as its message (#241).
+    #[test]
+    fn a_damaged_run_is_unreadable() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        reviewer(&mut db);
+        let (_, run) = paper_with_evidence_run(&mut db, "m");
+        // SQLite does not enforce column types, so this is stored as text.
+        bmlib::db::execute(
+            &mut db,
+            "UPDATE evidence_runs SET rob2_prompt_version = 'x' WHERE id = ?",
+            &[bmlib::db::Value::from(run)],
+        )
+        .unwrap();
+        let e = evidence_run_with(&s, run).unwrap_err();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(e.kind, ErrorKind::Unreadable);
+        assert!(e.message.contains("rob2_prompt_version"), "{e:?}");
     }
 
     /// Beside the choice (no run shown, no appraisal open) the tab's opening

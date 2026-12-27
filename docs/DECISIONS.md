@@ -351,6 +351,19 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   view), `current` is null, and the earlier runs are still listed. The tab
   shows the error and offers a new run, but never starts one on its own. The
   run stays stored.
+- **An earlier run that cannot be read is a note too** (#241, as the
+  Transparency tab's, #195): `evidence_run` answers damage (`store::damage`)
+  with the error kind `unreadable`, and the tab says *That evidence weight
+  run cannot be read: …. It is kept.* until another run shows. The note is
+  above the tab's sides, not on the machine's alone: a click in the Overview
+  may leave a blind reviewer on the choice or their appraisal, where a note
+  on the machine's side would be out of sight. The Overview's click counts
+  such a run as opened, so the run shown before decides the side
+  (`opensMachineSide`): nothing new is shown to a blind reviewer.
+  `RunTab.serveRun` counts it as not served, so *Show the machine's verdict*
+  returns to the choice. The reason is the one the banner gave before, on
+  any side. `reloadEvidence`'s serve of a run sent by its id alone still
+  goes to the banner (the opening view read that run a moment earlier).
 - **Rows are read back as they were written**: outcome, D5 measurement and
   ladder-step positions must be 0, 1, 2…; a quote's contradiction is a name
   bmlib writes (any non-empty name on an earlier-rules run); and
@@ -872,8 +885,8 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   `unreadable` and reports nothing; the tab says *That transparency run
   cannot be read: …. It is kept.* above the run still shown, until another
   run shows. A failing database, and an `unreadable` that a later choice
-  overtook, still go to the banner. Only the Transparency command sends the
-  kind: the Evidence tab's history still answers with the banner (**#241**).
+  overtook, still go to the banner. The Evidence tab's command sends the
+  kind too (#241, *Evidence weight*); PICO and PRISMA do not.
 - **Unbacked facts** (no located quote) are flagged and never counted in
   `industry_ties`. **A registry ID its located quote does not print** is
   kept and said so (`RegistryIdView.id_in_quotes`, bmlib's

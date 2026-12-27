@@ -561,8 +561,9 @@
    * beside the choice), and only that view is shown (`serveRun`); a run sent
    * by its id alone is served by reading the view again (`reloadEvidence`),
    * so it becomes the current run; with neither, the first run starts as on
-   * opening. A serve that fails (reported) returns to the choice, so its
-   * button can try again rather than leave an empty machine side.
+   * opening. A serve that fails (reported), or whose run cannot be read (the
+   * tab's note), returns to the choice, so its button can try again rather
+   * than leave an empty machine side.
    */
   async function showMachine() {
     machineChosen = true;
@@ -853,6 +854,7 @@
           notice={evidence.notice}
           offer={evidence.view !== null && offerEvidenceRun(evidence.view, askable, evidence.running)}
           currentError={evidence.view?.current_error ?? null}
+          unreadable={evidence.unreadable}
           offerContinue={evidenceContinueOffered(evidence.shown, evidence.running)}
           earlier={(evidence.view?.earlier ?? []).filter((r) => r.id !== evidence.shown?.id)}
           busy={evidence.working || blindingWrite}

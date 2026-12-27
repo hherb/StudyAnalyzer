@@ -1,10 +1,10 @@
 # HANDOVER
 
-_Last updated: 2026-12-27 (this session: #195's unreadable earlier run is a
-note in the Transparency tab, and the maintainer's bmlib calls of that day,
-which the next re-pin brings, are recorded; before it PR #239, the re-pin to
-bmlib PR #967's merge, and v0.3.0 released). Earlier sessions are in git
-history._
+_Last updated: 2026-12-27 (this session: #241, an unreadable earlier run is
+a note in the Evidence tab too; before it PR #242, the same for the
+Transparency tab (#195), PR #240, the maintainer's bmlib calls of that day,
+which the next re-pin brings, and v0.3.0 released). Earlier sessions are in
+git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -157,11 +157,13 @@ Each merged phase's full notes are in git history (this file before
    retraction hand check's first download would show it). **#195** keeps what
    has no use yet: `check_shape` goes by today's statements (due when a prompt
    version adds one); a second `open` resolving before the first's automatic
-   run (nothing reaches it today). Its unreadable earlier run is done for the
-   Transparency tab (a note, the error kind `unreadable`; DECISIONS,
-   *Transparency*; **not seen on screen**, `docs/HAND-CHECKS.md`). The
-   Evidence tab's history still shows the banner (**#241**; its runs are
-   served under blinding, so it was left apart).
+   run (nothing reaches it today). Its unreadable earlier run is a note
+   (the error kind `unreadable`) in the Transparency tab and, with **#241**,
+   in the Evidence tab, where it sits above the tab's sides so a blind
+   reviewer sent there by the Overview sees it (the builder's call;
+   DECISIONS, *Transparency* and *Evidence weight*). **Not seen on screen**
+   (`docs/HAND-CHECKS.md`). PICO and PRISMA have no such note: a damaged run
+   of theirs fails the view (no issue; none was asked for).
    That a newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main

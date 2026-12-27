@@ -257,6 +257,12 @@ names another build.
         yet*;
   - [ ] at phone width the *Evidence | Paper* switch replaces the split;
   - [ ] a run with a failed D5 second look shows the note beside the number;
+  - [ ] #241: break an earlier run in SQL (`UPDATE evidence_runs SET
+        rob2_prompt_version = 'x' WHERE id = …`) and open it from *Earlier
+        runs*: no banner, the tab says *That evidence weight run cannot be
+        read: …. It is kept.* above the run still shown (check its spacing
+        under the side switch), and the note goes when another run is
+        opened;
   - [ ] bmlib #956 (a run made on the pin `0b384a3a` or later; an earlier
         run keeps what it stored), on a trial whose D5 lists an *Other
         measurement* that had a second look. Where it reads *A second look

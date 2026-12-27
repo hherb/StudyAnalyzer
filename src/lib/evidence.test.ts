@@ -14,6 +14,7 @@ import {
   continueCaption,
   continueOffered,
   currentErrorNote,
+  unreadableRunNote,
   designLine,
   earlierRulesNote,
   evidenceMarks,
@@ -287,6 +288,7 @@ describe("when a run starts or continues", () => {
     expect(currentErrorNote("evidence run 3: x")).toBe(
       "The latest evidence weight run cannot be read: evidence run 3: x. It is kept; a new run can be started.",
     );
+    expect(unreadableRunNote("damaged")).toBe("That evidence weight run cannot be read: damaged. It is kept.");
   });
 
   test("Continue only for an incomplete run while none goes, never under earlier rules", () => {
