@@ -301,12 +301,13 @@ export class RunTab<
   /**
    * Shows stored run `runId` only as served by its own view: the copy shown
    * before (one the opening view held, never recorded as shown) is dropped
-   * at once, and stays dropped if the serve fails (the failure is reported,
-   * and it resolves to false).
+   * at once, and stays dropped if the serve fails (the failure is reported)
+   * or the run is `unreadable` (the tab's note says so, #241); both resolve
+   * to false, as nothing was served.
    */
-  serveRun(runId: number): Promise<boolean> {
+  async serveRun(runId: number): Promise<boolean> {
     this.shown = null;
-    return this.openRun(runId);
+    return (await this.openRun(runId)) && this.unreadable === null;
   }
 
   /** Returns to the view's current run; resolves as `load` does. */

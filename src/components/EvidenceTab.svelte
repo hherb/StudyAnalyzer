@@ -43,6 +43,9 @@
    * `notice`: why a run did not start, or null; `settings` when Settings can fix it.
    * `offer`: the first run is offered (no readable run on the latest text, none going).
    * `currentError`: why the newest run on the latest text cannot be read, or null.
+   * `unreadable`: why the run last opened (from the history or the Overview) cannot
+   *   be read, or null; said on whichever side shows, since the Overview's click
+   *   may leave a blind reviewer on the choice or their appraisal (#241).
    * `offerContinue`: *Continue* is offered (`oncontinue` continues the run shown).
    * `earlier`: the paper's other runs; `onopen` shows one.
    * `busy`: a load is running; actions wait.
@@ -63,6 +66,7 @@
     designLine,
     currentErrorNote,
     earlierRulesNote,
+    unreadableRunNote,
     notCoveredLine,
     paperWeightLine,
     runningNote,
@@ -91,6 +95,7 @@
     notice,
     offer,
     currentError,
+    unreadable,
     offerContinue,
     earlier,
     busy,
@@ -127,6 +132,7 @@
     notice: PicoNotice | null;
     offer: boolean;
     currentError: string | null;
+    unreadable: string | null;
     offerContinue: boolean;
     earlier: EvidenceRunSummary[];
     busy: boolean;
@@ -202,6 +208,10 @@
 {/if}
 {#if !open && appraisal.view?.set_aside_at}
   <p class="aside-line">Your appraisal: {setAsideLine(appraisal.view.set_aside_at)}</p>
+{/if}
+
+{#if unreadable}
+  <p class="failed above">{unreadableRunNote(unreadable)}</p>
 {/if}
 
 {#if mode === "choice"}
@@ -448,6 +458,11 @@
   .failed {
     color: var(--err-ink);
     font-size: 0.85rem;
+  }
+  /* Outside `.body`, so it brings its own spacing, as `.aside-line` does. */
+  .failed.above {
+    margin: 0;
+    padding: 0.5rem 0.75rem 0;
   }
   .small {
     font-size: 0.8rem;

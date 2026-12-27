@@ -193,6 +193,11 @@ export function currentErrorNote(error: string): string {
   return `The latest evidence weight run cannot be read: ${error}. It is kept; a new run can be started.`;
 }
 
+/** What the tab says when a run opened from its history cannot be read: why, and that it is kept (#241). */
+export function unreadableRunNote(error: string): string {
+  return `That evidence weight run cannot be read: ${error}. It is kept.`;
+}
+
 /** The note on a D5 measurement whose second look failed, on D5 and beside the outcome's number. */
 export function secondLookNote(failure: NamedErrorView): string {
   return `The second look for “${failure.label}” failed: ${failure.error}. D5 may be more lenient than the paper warrants.`;

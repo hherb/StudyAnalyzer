@@ -526,8 +526,14 @@ describe("serving a run", () => {
     expect(t.shown?.id).toBe(1);
     const failing = tab({ loadRun: async () => Promise.reject(failure("storage")) });
     await failing.t.showRun({ id: 1, canonical_id: 2 });
-    await failing.t.serveRun(1);
+    expect(await failing.t.serveRun(1)).toBe(false);
     expect(failing.t.shown).toBeNull();
     expect(failing.reported).toEqual(["t run"]);
+    // An unreadable run is not served either: the note says why, nothing is reported (#241).
+    const damaged = tab({ loadRun: async () => Promise.reject(failure("unreadable")) });
+    await damaged.t.showRun({ id: 1, canonical_id: 2 });
+    expect(await damaged.t.serveRun(1)).toBe(false);
+    expect([damaged.t.shown, damaged.t.unreadable]).toEqual([null, "unreadable message"]);
+    expect(damaged.reported).toEqual([]);
   });
 });

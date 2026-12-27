@@ -485,6 +485,8 @@ export interface OverviewTargets {
  * already recorded shown to the reviewer also turns the tab to the machine's
  * side (`opensMachineSide`); one never shown, one that failed to open, or
  * any while the reviewer prompt shows, leaves a blind reviewer the choice.
+ * A run that cannot be read counts as opened: the tab's note says so on
+ * whichever side shows, and the run shown before decides the side (#241).
  */
 export async function openFromOverview(
   target: OverviewTarget,

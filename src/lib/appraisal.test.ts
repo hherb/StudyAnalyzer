@@ -856,8 +856,16 @@ describe("fix wave", () => {
     }
   });
 
-  /** The Evidence tab's `mode` side (its appraisal side by default), with no appraisal shown, as `damaged` and `unopenedId` leave it. */
-  function tabHtml(damaged: DamagedAppraisal | null, unopenedId: number | null, mode: TabMode = "appraisal"): string {
+  /**
+   * The Evidence tab's `mode` side (its appraisal side by default), with no appraisal shown, as `damaged` and
+   * `unopenedId` leave it; `unreadable` is why the run last opened cannot be read.
+   */
+  function tabHtml(
+    damaged: DamagedAppraisal | null,
+    unopenedId: number | null,
+    mode: TabMode = "appraisal",
+    unreadable: string | null = null,
+  ): string {
     const noop = () => {};
     const appraisal = new AppraisalTab({
       latestCanonicalId: () => 1,
@@ -886,6 +894,7 @@ describe("fix wave", () => {
         notice: null,
         offer: false,
         currentError: null,
+        unreadable,
         offerContinue: false,
         earlier: [],
         busy: false,
@@ -931,6 +940,13 @@ describe("fix wave", () => {
     const html = tabHtml(null, null, "choice");
     expect(html).toContain("Always show at once");
     expect(html).toContain("You can turn blinding back on in Settings → Reviewers.");
+  });
+
+  test("a run that cannot be read is said on every side, so a blind reviewer sent by the Overview sees it (#241)", () => {
+    for (const mode of ["choice", "appraisal", "machine"] as const) {
+      expect(tabHtml(null, null, mode, "damaged")).toContain("That evidence weight run cannot be read: damaged.");
+      expect(tabHtml(null, null, mode)).not.toContain("cannot be read");
+    }
   });
 
   test("a trial with no layout shows a placeholder in the picker, not a blank", () => {
