@@ -319,7 +319,11 @@ pub async fn pending_handoffs<R: Runtime>(
 /// contradicting its own identifiers, a cancel), so the row goes.
 fn keeps_row(e: &CommandError) -> bool {
     match e.kind {
-        ErrorKind::NeedsEmail | ErrorKind::Storage | ErrorKind::Internal => true,
+        // No open gives `Unreadable` today; were one to, the row is not at fault.
+        ErrorKind::NeedsEmail
+        | ErrorKind::Storage
+        | ErrorKind::Unreadable
+        | ErrorKind::Internal => true,
         ErrorKind::InvalidInput
         | ErrorKind::TooLarge
         | ErrorKind::UnsupportedFormat

@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-27 (this session: recorded the maintainer's bmlib calls
-of that day, which the next re-pin brings; before it PR #239, the re-pin to
+_Last updated: 2026-12-27 (this session: #195's unreadable earlier run is a
+note in the Transparency tab, and the maintainer's bmlib calls of that day,
+which the next re-pin brings, are recorded; before it PR #239, the re-pin to
 bmlib PR #967's merge, and v0.3.0 released). Earlier sessions are in git
 history._
 
@@ -154,10 +155,13 @@ Each merged phase's full notes are in git history (this file before
    weight tab's step 5).
    **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
    retraction hand check's first download would show it). **#195** keeps what
-   needs a call or has no use yet: an unreadable earlier run opened from the
-   history shows the error banner, not the tab's held-apart note; `check_shape`
-   goes by today's statements (due when a prompt version adds one); a second
-   `open` resolving before the first's automatic run (nothing reaches it today).
+   has no use yet: `check_shape` goes by today's statements (due when a prompt
+   version adds one); a second `open` resolving before the first's automatic
+   run (nothing reaches it today). Its unreadable earlier run is done for the
+   Transparency tab (a note, the error kind `unreadable`; DECISIONS,
+   *Transparency*; **not seen on screen**, `docs/HAND-CHECKS.md`). The
+   Evidence tab's history still shows the banner (**#241**; its runs are
+   served under blinding, so it was left apart).
    That a newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main

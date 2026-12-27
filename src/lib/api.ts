@@ -1470,6 +1470,7 @@ export const ERROR_KINDS = [
   "llm",
   "cancelled",
   "storage",
+  "unreadable",
   "internal",
 ] as const;
 /** What a rejected command carries. */

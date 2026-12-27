@@ -85,7 +85,11 @@ names another build.
   statements, the ties line, an ID the model missed; [ ] Stop on a long
   paper after its first step: the statements left read *Not final*, the ties
   line *Not complete*, then *Continue* finishes them; [ ] the Overview shows
-  the bar.
+  the bar; [ ] #195: break an earlier run in SQL (`UPDATE transparency_steps
+  SET status = 'done', reply_json = '{"statements": 1}' WHERE run_id = …`)
+  and open it from *Earlier runs*: no banner, the tab says *That
+  transparency run cannot be read: …. It is kept.* above the run still
+  shown, and the note goes when another run is opened.
 - **Hand check of the run progress bars**:
   - [ ] an Evidence run: *Step 1*, *Step 2* with a moving bar, then *n of m
         steps* filling; *about … left* once the third step begins;

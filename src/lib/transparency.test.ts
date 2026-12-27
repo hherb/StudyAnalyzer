@@ -7,6 +7,7 @@ import {
   citeKeys,
   continueOffered,
   currentErrorNote,
+  unreadableRunNote,
   dataLevelLabel,
   registryIdNote,
   runCaption,
@@ -157,6 +158,7 @@ describe("the run's lifecycle", () => {
     expect(currentErrorNote("damaged")).toBe(
       "The latest transparency run cannot be read: damaged. It is kept; a new run can be started.",
     );
+    expect(unreadableRunNote("damaged")).toBe("That transparency run cannot be read: damaged. It is kept.");
   });
 
   test("the caption names the model, the condensation, an older text and an earlier prompt", () => {

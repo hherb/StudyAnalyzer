@@ -71,6 +71,18 @@ impl From<DbError> for StoreError {
     }
 }
 
+/// Why a read failed, when it failed on damaged data: a row the readers
+/// refuse ([`StoreError::Corrupt`]) or a value of the wrong type
+/// ([`DbError::Column`], as SQLite does not enforce column types). Any other
+/// failure is given back.
+pub fn damage(e: StoreError) -> Result<String, StoreError> {
+    match e {
+        StoreError::Corrupt(why) => Ok(why),
+        StoreError::Db(e @ DbError::Column(_)) => Ok(e.to_string()),
+        e => Err(e),
+    }
+}
+
 /// The id of a stored paper (uuid v4 text). Only this crate builds one, from
 /// a row it read or wrote; code outside turns an id it was given into one with
 /// [`paper_by_id`], which checks the paper exists.
@@ -1448,6 +1460,20 @@ pub fn delete_setting(db: &mut dyn Db, key: &str) -> Result<(), StoreError> {
 mod tests {
     use super::*;
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_plain_text};
+
+    /// A refused row and a mistyped column are damage, with the reason; a
+    /// failing database and a missing row are given back.
+    #[test]
+    fn damage_is_a_refused_row_or_a_mistyped_column() {
+        assert_eq!(damage(StoreError::Corrupt("x".into())).unwrap(), "x");
+        let column = DbError::Column("n is text".into());
+        let why = column.to_string();
+        assert_eq!(damage(StoreError::Db(column)).unwrap(), why);
+        let backend = damage(StoreError::Db(DbError::Backend("disk".into())));
+        assert!(matches!(backend, Err(StoreError::Db(DbError::Backend(_)))));
+        let missing = damage(StoreError::NotFound("y".into()));
+        assert!(matches!(missing, Err(StoreError::NotFound(_))));
+    }
 
     /// Identifiers holding only the DOI `d`.
     fn doi(d: &str) -> Identifiers {

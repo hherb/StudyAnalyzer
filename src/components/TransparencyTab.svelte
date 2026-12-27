@@ -13,6 +13,7 @@
    * `run`: the run shown, or null when there is none; `readOnly` when it is an
    *   earlier one (`oncurrent` returns to the newest).
    * `currentError`: why the newest run on the latest text cannot be read, or null.
+   * `unreadable`: why the run last opened from the history cannot be read, or null.
    * `latestCanonicalId`: the paper's latest text, for the caption.
    * `current`: the citation in focus, or null; `oncite` is called when one is clicked.
    * `running` / `stopping`: a run is going / its stop was pressed.
@@ -50,6 +51,7 @@
     statementLabel,
     statementNote,
     tiesLine,
+    unreadableRunNote,
     type TransparencyCite,
   } from "../lib/transparency";
 
@@ -57,6 +59,7 @@
     run,
     readOnly,
     currentError,
+    unreadable,
     latestCanonicalId,
     current,
     oncite,
@@ -83,6 +86,7 @@
     run: TransparencyRunView | null;
     readOnly: boolean;
     currentError: string | null;
+    unreadable: string | null;
     latestCanonicalId: number;
     current: TransparencyCite | null;
     oncite: (cite: TransparencyCite) => void;
@@ -155,6 +159,9 @@
   {/if}
   {#if currentError && !readOnly}
     <p class="failed">{currentErrorNote(currentError)}</p>
+  {/if}
+  {#if unreadable}
+    <p class="failed">{unreadableRunNote(unreadable)}</p>
   {/if}
   {#if offer && !blocked && !needsModel}
     <button class="primary" onclick={onrun} disabled={!idle}>Assess transparency</button>

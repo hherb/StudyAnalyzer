@@ -9,7 +9,7 @@ use studyanalyzer_core::config::{NO_FULL_TEXT_YET, RETRY_BASE_DELAY};
 use studyanalyzer_core::interrogate;
 use studyanalyzer_core::llm_settings;
 use studyanalyzer_core::pico;
-use studyanalyzer_core::store::{PaperId, StoreError};
+use studyanalyzer_core::store::{damage, PaperId, StoreError};
 use studyanalyzer_core::transparency::{self, TransparencyContext, TransparencyEvent};
 use studyanalyzer_core::transparency_store;
 use studyanalyzer_core::transparency_view::{self, TransparencyRunView, TransparencyView};
@@ -56,10 +56,16 @@ pub async fn transparency<R: Runtime>(
     blocking(app, move |s| transparency_with(s, &paper_id)).await
 }
 
-/// The stored run `run_id`, or `invalid_input` when there is none.
+/// The stored run `run_id`; `invalid_input` when there is none, and
+/// `unreadable` with the reason when its rows are damaged ([`damage`]), so
+/// the tab says so in a note of its own, as it does for the newest run (#195).
 fn transparency_run_with(s: &AppState, run_id: i64) -> Result<TransparencyRunView, CommandError> {
-    transparency_view::transparency_run_view(&mut s.connect()?, run_id)
-        .map_err(|e| not_found_is_input(e, TRANSPARENCY_RUN_NOT_STORED))
+    transparency_view::transparency_run_view(&mut s.connect()?, run_id).map_err(|e| {
+        match damage(e) {
+            Ok(why) => CommandError::new(ErrorKind::Unreadable, why),
+            Err(e) => not_found_is_input(e, TRANSPARENCY_RUN_NOT_STORED),
+        }
+    })
 }
 
 /// One stored transparency run (an earlier one, from the tab's list).
@@ -336,5 +342,26 @@ mod tests {
         );
         assert_eq!(view.current.unwrap().id, run);
         assert_eq!(served.id, run);
+    }
+
+    /// A stored run whose reply cannot be read is `unreadable`, with the
+    /// reason as its message (#195).
+    #[test]
+    fn a_damaged_run_is_unreadable() {
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let (_, run) = paper_with_run(&mut db, "m");
+        bmlib::db::execute(
+            &mut db,
+            "UPDATE transparency_steps SET status = 'done', reply_json = '{\"statements\": 1}'
+             WHERE run_id = ?",
+            &[bmlib::db::Value::from(run)],
+        )
+        .unwrap();
+        let e = transparency_run_with(&s, run).unwrap_err();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(e.kind, ErrorKind::Unreadable);
+        assert!(e.message.contains("its reply cannot be read"), "{e:?}");
     }
 }

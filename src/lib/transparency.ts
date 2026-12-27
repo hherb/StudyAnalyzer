@@ -153,6 +153,11 @@ export function currentErrorNote(error: string): string {
   return `The latest transparency run cannot be read: ${error}. It is kept; a new run can be started.`;
 }
 
+/** What the tab says when a run opened from its history cannot be read: why, and that it is kept (#195). */
+export function unreadableRunNote(error: string): string {
+  return `That transparency run cannot be read: ${error}. It is kept.`;
+}
+
 /**
  * What the tab says while a run goes: the step begun, how far a condensation
  * has got (PICO's words), or that the stop was pressed. `event` is null

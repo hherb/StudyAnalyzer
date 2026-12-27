@@ -865,6 +865,15 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   (`TransparencyView.current_error`, as the Evidence tab's, #165): the tab
   says why, starts no run of its own and still offers one. The stored
   format is bmlib's, so a later bmlib may refuse an old reply.
+- **An earlier run that cannot be read is a note too** (#195, the
+  maintainer's call of 2026-12-27): `transparency_run` answers damage
+  (`store::damage`: `Corrupt`, or a wrong-typed value) with the error kind
+  `unreadable`, its message the reason. `RunTab.showRun` keeps it as
+  `unreadable` and reports nothing; the tab says *That transparency run
+  cannot be read: …. It is kept.* above the run still shown, until another
+  run shows. A failing database, and an `unreadable` that a later choice
+  overtook, still go to the banner. Only the Transparency command sends the
+  kind: the Evidence tab's history still answers with the banner (**#241**).
 - **Unbacked facts** (no located quote) are flagged and never counted in
   `industry_ties`. **A registry ID its located quote does not print** is
   kept and said so (`RegistryIdView.id_in_quotes`, bmlib's

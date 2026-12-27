@@ -11,7 +11,7 @@
 
 use std::collections::HashSet;
 
-use bmlib::db::{transaction_with, Db, DbError};
+use bmlib::db::{transaction_with, Db};
 use serde::Serialize;
 
 use crate::appraisal_rows::{appraisal, AppraisalState, StoredAppraisal};
@@ -28,7 +28,7 @@ use crate::overview::{
 use crate::prisma_view::prisma_run_view;
 use crate::retraction::RetractionView;
 use crate::reviewers::ReviewerId;
-use crate::store::{latest_canonical_id, PaperId, StoreError};
+use crate::store::{damage, latest_canonical_id, PaperId, StoreError};
 use crate::transparency_view::{transparency_run_view, TransparencyRunView};
 
 /// Something said under the radars about a model's run that draws no shape,
@@ -319,18 +319,6 @@ fn read_view(
         retraction,
         transparency,
     })
-}
-
-/// Why a read failed, when it failed on damaged data: a row the readers
-/// refuse ([`StoreError::Corrupt`]) or a value of the wrong type
-/// ([`DbError::Column`], as SQLite does not enforce column types). Any other
-/// failure is given back.
-fn damage(e: StoreError) -> Result<String, StoreError> {
-    match e {
-        StoreError::Corrupt(why) => Ok(why),
-        StoreError::Db(e @ DbError::Column(_)) => Ok(e.to_string()),
-        e => Err(e),
-    }
 }
 
 /// Each model's newest run on canonical text `canonical_id` in reviewer
