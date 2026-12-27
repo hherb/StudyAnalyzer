@@ -126,10 +126,17 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   text may have lost the exponent itself: a PDF's, a MathML power, and a JATS or
   HTML text stored before `jats-8` or `html-2` that something points into (since
   bmlib #952 a `<sup>` or `<sub>` of digits is otherwise printed as `10³`,
-  `H₂O`). Chinese and Japanese have word lists of their own (the maintainer's
-  call of 2026-12-23), written from the languages and not yet measured on real
-  papers; Thai, Lao, Khmer and Myanmar refuse any changed letter. The cost,
-  accepted: a quote that respells a word (`tumor`) loses its citation, visibly.
+  `H₂O`). **A quote may leave out a superscript citation mark** (`mortality.¹²`
+  without its `¹²`; bmlib #954, the maintainer's call of 2026-12-26), after
+  punctuation, a closing quote mark or bracket, a percent sign, or a word of
+  four letters or more. Where the text cannot tell a mark from a value it stays
+  refused as a changed number: after a digit or a shorter word (`10³`, `m²`, so
+  `RCT¹²` too), and a lone `²` or `³` after any word (`height²`, so
+  `mortality²` too). Chinese and Japanese have word lists of their own (the
+  maintainer's call of 2026-12-23), written from the languages and not yet
+  measured on real papers; Thai, Lao, Khmer and Myanmar refuse any changed
+  letter. The cost, accepted: a quote that respells a word (`tumor`) loses its
+  citation, visibly.
   A reason bmlib adds goes into `pico_store::CONTRADICTIONS` by hand, or a run
   that stores it reads back as corrupt. A refused quote's reason is stored
   (`quotes.contradiction`) and shown (`contradictionNote`); PICO keeps it too
