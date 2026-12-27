@@ -56,6 +56,8 @@ export class RunTab<
   shown = $state<R | null>(null);
   /** The text the shown run was made on, when it is not the latest. */
   text = $state<api.PaperView | null>(null);
+  /** Why the run last asked to show cannot be read (it is damaged, #195); null once a run shows. */
+  unreadable = $state<string | null>(null);
   /** The citation in focus; null for none. */
   current = $state<C | null>(null);
   /** Whether a run is going. */
@@ -107,25 +109,37 @@ export class RunTab<
    * Shows `run` (or the run it resolves to) with the text its spans point
    * into, fetching that text if it is an older one. A later call wins: if
    * another run was asked to show while either was fetched, this one is
-   * dropped.
+   * dropped. A run Rust calls `unreadable` leaves the run shown as it is and
+   * sets `unreadable` to the reason, for the tab's note (#195); any other
+   * failure, and an `unreadable` a later call overtook, is thrown.
    */
   async showRun(pending: R | null | Promise<R | null>): Promise<void> {
     const mine = ++this.showCount;
-    const run = await pending;
+    let run: R | null;
+    try {
+      run = await pending;
+    } catch (e) {
+      const err = api.toCommandError(e);
+      if (err.kind !== "unreadable" || mine !== this.showCount) throw e;
+      this.unreadable = err.message;
+      return;
+    }
     const text =
       run && run.canonical_id !== this.opts.latestCanonicalId() ? await this.opts.paperAt(run.canonical_id) : null;
     if (mine !== this.showCount) return;
     this.shown = run;
     this.text = text;
     this.current = null;
+    this.unreadable = null;
   }
 
   /**
    * Forgets the view and the run shown (`view`, `shown`, `text`, `current`,
-   * `notice`, `progress` become null), and drops a run or a view still being
-   * fetched when it arrives. It leaves `running`, `stopping` and `working`
-   * alone: it is only called when `idle`, after the reviewer changed.
-   * `attempted` stays so the tab still auto-runs at most once per mount.
+   * `unreadable`, `notice`, `progress` become null), and drops a run or a
+   * view still being fetched when it arrives. It leaves `running`, `stopping`
+   * and `working` alone: it is only called when `idle`, after the reviewer
+   * changed. `attempted` stays so the tab still auto-runs at most once per
+   * mount.
    */
   reset(): void {
     this.showCount++;
@@ -134,6 +148,7 @@ export class RunTab<
     this.shown = null;
     this.text = null;
     this.current = null;
+    this.unreadable = null;
     this.notice = null;
     this.progress = null;
   }
@@ -275,7 +290,10 @@ export class RunTab<
     }
   }
 
-  /** Shows stored run `runId` from the history; resolves as `load` does. */
+  /**
+   * Shows stored run `runId` from the history; resolves as `load` does. An
+   * `unreadable` run is no failure: the tab says so (`showRun`).
+   */
   openRun(runId: number): Promise<boolean> {
     return this.load(`${this.opts.names.view} run`, async () => this.showRun(this.opts.loadRun(runId)));
   }

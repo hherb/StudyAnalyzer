@@ -291,6 +291,36 @@ describe("a run", () => {
     expect(t.shown?.id).toBe(1);
   });
 
+  test("an unreadable run from the history is a note, never a report; the run shown stays, and the next shown clears it", async () => {
+    const loadRun = vi.fn(async (id: number): Promise<Run> => ({ id, canonical_id: 2 }));
+    const { t, reported } = tab({ loadRun });
+    await t.run(false);
+    loadRun.mockRejectedValueOnce(failure("unreadable"));
+    expect(await t.openRun(7)).toBe(true);
+    expect([t.shown?.id, t.unreadable]).toEqual([1, "unreadable message"]);
+    expect(reported).toEqual([]);
+    await t.openRun(9);
+    expect([t.shown?.id, t.unreadable]).toEqual([9, null]);
+    loadRun.mockRejectedValueOnce(failure("unreadable"));
+    await t.openRun(7);
+    t.reset();
+    expect(t.unreadable).toBeNull();
+  });
+
+  test("an unreadable run that a later choice overtook is reported, not noted", async () => {
+    let fail: (e: CommandError) => void = () => {};
+    const loadRun = () => new Promise<Run>((_, reject) => (fail = reject));
+    const { t, reported } = tab({ loadRun });
+    await t.run(false);
+    const older = t.openRun(7);
+    await settle();
+    await t.toCurrent();
+    fail(failure("unreadable"));
+    expect(await older).toBe(false);
+    expect([t.shown?.id, t.unreadable]).toEqual([1, null]);
+    expect(reported).toEqual(["t run"]);
+  });
+
   test("a stopped or failed Continue of an earlier run with reload-on-end keeps that run shown", async () => {
     for (const kind of ["cancelled", "llm"] as const) {
       const start = vi

@@ -777,6 +777,7 @@
           run={transparency.shown}
           readOnly={transparency.readOnly}
           currentError={transparency.view?.current_error ?? null}
+          unreadable={transparency.unreadable}
           latestCanonicalId={transparency.view?.canonical_id ?? view.canonical_id}
           current={transparency.current}
           oncite={(cite) => {

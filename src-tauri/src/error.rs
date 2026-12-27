@@ -55,6 +55,9 @@ pub enum ErrorKind {
     Cancelled,
     /// The database failed, or the shared paper library cannot give a file.
     Storage,
+    /// A stored run asked for is damaged and cannot be shown; it is kept. The
+    /// message is why, for the tab's own note (no banner).
+    Unreadable,
     /// The app failed in a way the user cannot fix.
     Internal,
 }
@@ -76,6 +79,7 @@ impl ErrorKind {
             ErrorKind::Llm => "llm",
             ErrorKind::Cancelled => "cancelled",
             ErrorKind::Storage => "storage",
+            ErrorKind::Unreadable => "unreadable",
             ErrorKind::Internal => "internal",
         }
     }
@@ -104,7 +108,7 @@ impl CommandError {
     pub fn new(kind: ErrorKind, message: String) -> Self {
         let name = kind.as_str();
         match kind {
-            ErrorKind::Storage | ErrorKind::Internal | ErrorKind::Llm => {
+            ErrorKind::Storage | ErrorKind::Unreadable | ErrorKind::Internal | ErrorKind::Llm => {
                 log::error!("command failed ({name}): {message}")
             }
             ErrorKind::Cancelled => log::info!("command cancelled: {message}"),

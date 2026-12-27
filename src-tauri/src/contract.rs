@@ -107,7 +107,7 @@ const BARE_PAPER: &str = "Just a body.\n";
 /// Every error kind, kept by hand. [`every_kind_is_listed`] stops compiling
 /// when `ErrorKind` gains one, to send its author here; add it here and to
 /// `ERROR_KINDS` in `api.ts`.
-const EVERY_KIND: [ErrorKind; 13] = [
+const EVERY_KIND: [ErrorKind; 14] = [
     ErrorKind::InvalidInput,
     ErrorKind::TooLarge,
     ErrorKind::UnsupportedFormat,
@@ -120,6 +120,7 @@ const EVERY_KIND: [ErrorKind; 13] = [
     ErrorKind::Llm,
     ErrorKind::Cancelled,
     ErrorKind::Storage,
+    ErrorKind::Unreadable,
     ErrorKind::Internal,
 ];
 
@@ -139,6 +140,7 @@ fn every_kind_is_listed(kind: ErrorKind) {
         | ErrorKind::Llm
         | ErrorKind::Cancelled
         | ErrorKind::Storage
+        | ErrorKind::Unreadable
         | ErrorKind::Internal => {}
     }
 }
