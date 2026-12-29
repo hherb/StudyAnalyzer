@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2026-12-29 (this session: the re-pin to bmlib 0.15.0; before
-it the agreement view was designed and approved, no code). Earlier sessions
-are in git history._
+_Last updated: 2026-12-29 (this session: step 1 of the agreement view, in
+bmlib; before it the re-pin to bmlib 0.15.0). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -124,9 +124,10 @@ Each merged phase's full notes are in git history (this file before
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - **The agreement view is designed** and approved (2026-12-29;
-  `docs/superpowers/specs/2026-12-28-agreement-view-design.md`), not
-  started: agreement between humans, machines, and humans and machines, to
-  find systematic problems in either. Other reviewers come in only by their
+  `docs/superpowers/specs/2026-12-28-agreement-view-design.md`), and its
+  step 1 is built in bmlib (PR #981, open); nothing here uses it yet. It is
+  agreement between humans, machines, and humans and machines, to find
+  systematic problems in either. Other reviewers come in only by their
   exported appraisal file; no senior role; opening the screen marks the
   imported papers for the reviewer, whose later appraisal of one is not
   blind. It amends the reviewers design (§2, §4.3: import and an agreement
@@ -151,13 +152,13 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The agreement view, step 1** (the design's §11): bmlib's
-   `quality::agreement`, Rust and Python with a shared fixture, with the
-   outcome key moved from our `overview.rs` and a new table of which
-   answer to each signalling question points to risk (the maintainer
-   checks that table by hand). It starts with a plan, in bmlib, in a
-   worktree. Steps 2 and 3 (import, the screen with its mark) follow here
-   on the re-pin after it.
+1. **The agreement view, step 2: import** (the design's §6 and §11), with
+   its own plan, once bmlib PRs #980 and #981 are merged, in that order, and
+   the pin moved. Step 1 is built there (plan
+   `2026-12-29-agreement-1-bmlib.md`; how to use it: bmlib's
+   `docs/manual/agreement.md`). The re-pin also drops `overview.rs`'s own
+   `outcome_key` for bmlib's, which keeps a combining mark in its word where
+   ours splits on some. Step 3, the screen with its mark, follows.
 2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export
    URL, unconfirmed (the retraction hand check's first download would show
    it). **#195** keeps what has no use yet: `check_shape` goes by today's
@@ -224,6 +225,13 @@ hand-off and phase 2's click-throughs) are in
   `docs/HAND-CHECKS.md` (PR #219's review): step 4 still files
   click-throughs in HANDOVER's *Owed by the maintainer*. Left to you, as
   these are the agent's own instructions.
+- **Check the risk-direction table** (bmlib PR #981, `risk_answer`): *No*
+  points to risk for 1.1, 1.2, 2.5, 2.6, 3.1, 3.2 and 5.1, *Yes* for the
+  other 15, read from the colours of the RoB 2 guidance (pages 17, 28, 29,
+  45, 54, 63 and 64).
+- **Decide on a bmlib 0.15.1** (bmlib #979): a fresh install of
+  `bmlib[html]` 0.15.0 gets markupever 1.0.0 and cannot convert HTML.
+  PR #980 fixes `main`. Python only; StudyAnalyzer is not affected.
 - **Approve the design**, or note what changes.
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
