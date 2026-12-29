@@ -49,6 +49,8 @@ phase adds named reviewers and keeps each one blind on a shared device.
   2026-12-04). Nothing in StudyAnalyzer reads another person's file.
 - The agreement and conformance measures between raters, and any view of
   them (EW §7). They are the senior reviewer app's.
+  *Amended 2026-12-28:* both are now designed for StudyAnalyzer, in
+  [the agreement design](2026-12-28-agreement-view-design.md) (§10 there).
 - The senior reviewer app itself.
 - Logins, passwords or accounts. A reviewer is a name on the device (EW §6).
 - One person across devices. The pseudonymous ID is per reviewer per
@@ -142,6 +144,10 @@ APP §3's rules, read with *this reviewer*:
 - **Another reviewer's appraisal is never shown in the app**, in any
   state, not even after both have revealed. It leaves the device only in
   its own reviewer's export.
+  *Amended 2026-12-28:* it is never shown in the Evidence tab, compare
+  or the Overview; the Agreement screen shows it, and only from a file
+  that reviewer exported
+  ([the agreement design](2026-12-28-agreement-view-design.md), §9, §10).
 - **The run picker** (*runs ▾*) and `evidence_view` list a run only if it
   is unpaired and shown to this reviewer, or paired with one of this
   reviewer's revealed appraisals. A run paired with another reviewer's

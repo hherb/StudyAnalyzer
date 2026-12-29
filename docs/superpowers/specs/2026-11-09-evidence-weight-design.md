@@ -61,6 +61,8 @@ using it and the data stops coming.
   as one more tool on the same frame (§9).
 - An agreement view inside the app. The export format is documented so the
   first analyses can be done outside (§8).
+  *Amended 2026-12-28:* now designed, in
+  [the agreement design](2026-12-28-agreement-view-design.md).
 - Automatic study-type routing without the reader's confirmation. The
   classifier that could do it needs labelled papers, which this tab produces.
 - Checking trial registries. Outcome switching is judged from what the paper
