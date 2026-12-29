@@ -1,10 +1,9 @@
 # HANDOVER
 
-_Last updated: 2026-12-27 (this session: #241, an unreadable earlier run is
-a note in the Evidence tab too; before it PR #242, the same for the
-Transparency tab (#195), PR #240, the maintainer's bmlib calls of that day,
-which the next re-pin brings, and v0.3.0 released). Earlier sessions are in
-git history._
+_Last updated: 2026-12-29 (this session: the agreement view is designed and
+approved, no code; before it #241 and #195, an unreadable earlier run is a
+note in the Evidence and Transparency tabs, and v0.3.0 released). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -110,25 +109,38 @@ Each merged phase's full notes are in git history (this file before
   0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
-- **Not in the pin yet** (the maintainer's bmlib calls of 2026-12-27; our
-  re-pin waits on both merges):
-  - **bmlib PR #969** (open, its CI green; #911, #865 point 1). PRISMA's
-    `Judgement` becomes `PrismaJudgement`, so the re-pin renames it in eleven
-    `use` lines (`grep -rn 'prisma2020_models::.*Judgement' crates src-tauri`);
-    RoB 2's `bmlib::quality::Judgement` keeps its name. The name is still the
-    maintainer's to confirm for the transparency agent, which holds the same
-    type. A library label holding U+061C, U+2028 or U+2029 is refused: no
-    change here, since `library.rs` already falls back to
-    `LIBRARY_LABEL_FALLBACK` with a log line when bmlib refuses a label. **The
-    cost** there is bmlib's: a record whose label holds one of the three is no
-    longer read;
-  - **bmlib #968**, decided: the search goes on to the fuzzy match when every
-    exact occurrence is passed over as a negation. Being built on bmlib's
-    branch `fix/negation-falls-through-968` in `~/src/bmlib` (two local `wip`
-    commits of 2026-12-27, not pushed, no PR; another session's, so check
-    `git worktree list` before touching it). At its re-pin, re-run the 126
-    labelled quotes: the one contrived quote refused since #966 should be
-    cited again.
+- **Not in the pin yet, all merged** (bmlib `main` is `50355658`, the
+  release of 0.15.0 and crate 0.6.0; the re-pin is due, *Next* 1). What each
+  owes us is in bmlib's HANDOVER (*Owed downstream*); none was read against
+  our code this session:
+  - **bmlib PR #969** (#911, #865 point 1). PRISMA's `Judgement` is
+    `PrismaJudgement`, so the re-pin renames it in eleven `use` lines
+    (`grep -rn 'prisma2020_models::.*Judgement' crates src-tauri`); the
+    transparency agent's is now its own `StatementJudgement`, renamed here
+    too; RoB 2's `bmlib::quality::Judgement` keeps its name. A library label
+    holding U+061C, U+2028 or U+2029 is refused: no change here, since
+    `library.rs` already falls back to `LIBRARY_LABEL_FALLBACK` with a log
+    line when bmlib refuses a label. **The cost** there is bmlib's: a record
+    whose label holds one of the three is no longer read;
+  - **bmlib PR #970** (#968, closed): the search goes on to the fuzzy match
+    when every exact occurrence is passed over as a negation. At the re-pin,
+    re-run the 126 labelled quotes: the one contrived quote refused since
+    #966 should be cited again. A lost exponent (#528) follows the same
+    rule (bmlib's call, for the maintainer to confirm there);
+  - **bmlib PR #973** (#971): a near-verbatim quote is tested past an
+    opening article its window left out, so a near match may now be refused
+    as a negation;
+  - **bmlib PR #974** (#865): a library record that held a bidi control is
+    a scan problem, and a blank title is a gap. Check what `library.rs`
+    shows for either.
+- **The agreement view is designed** and approved (2026-12-29;
+  `docs/superpowers/specs/2026-12-28-agreement-view-design.md`), not
+  started: agreement between humans, machines, and humans and machines, to
+  find systematic problems in either. Other reviewers come in only by their
+  exported appraisal file; no senior role; opening the screen marks the
+  imported papers for the reviewer, whose later appraisal of one is not
+  blind. It amends the reviewers design (§2, §4.3: import and an agreement
+  view are now in StudyAnalyzer) and needs no senior reviewer app.
 - A stored text older than `pdf-9`, `jats-8`, `html-2` or `markdown-2`
   re-derives on its next open unless something points into it
   (`open::has_dependents`: a conversation turn, a citation of any tab, or a
@@ -149,15 +161,22 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Re-pin** once bmlib PR #969 and #968's fix are merged (*State*, *Not in
-   the pin yet*: eleven renamed imports, then the labelled quotes). Until
-   then, **the maintainer's pick from ROADMAP** (*Later*, or the Evidence
-   weight tab's step 5).
-   **#189** keeps one item: a 3xx from the export URL, unconfirmed (the
-   retraction hand check's first download would show it). **#195** keeps what
-   has no use yet: `check_shape` goes by today's statements (due when a prompt
-   version adds one); a second `open` resolving before the first's automatic
-   run (nothing reaches it today). Its unreadable earlier run is a note
+1. **Re-pin** to bmlib `50355658` (*State*, *Not in the pin yet*: the
+   renamed imports, then the labelled quotes, then what #973 and #974
+   change here).
+2. **The agreement view, step 1** (the design's §11): bmlib's
+   `quality::agreement`, Rust and Python with a shared fixture, with the
+   outcome key moved from our `overview.rs` and a new table of which
+   answer to each signalling question points to risk (the maintainer
+   checks that table by hand). It starts with a plan, in bmlib, in a
+   worktree. Steps 2 and 3 (import, the screen with its mark) follow here
+   on the re-pin after it.
+3. **Open follow-ups.** **#189** keeps one item: a 3xx from the export
+   URL, unconfirmed (the retraction hand check's first download would show
+   it). **#195** keeps what has no use yet: `check_shape` goes by today's
+   statements (due when a prompt version adds one); a second `open`
+   resolving before the first's automatic run (nothing reaches it today).
+   Its unreadable earlier run is a note
    (the error kind `unreadable`) in the Transparency tab and, with **#241**,
    in the Evidence tab, where it sits above the tab's sides so a blind
    reviewer sent there by the Overview sees it (the builder's call;
@@ -166,26 +185,26 @@ Each merged phase's full notes are in git history (this file before
    of theirs fails the view (no issue; none was asked for).
    That a newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
-2. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
+4. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
    a phone: it likely catches only the first word (`touchend` at the
    long-press lift).
-3. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
+5. **Phase 3 steps 3 and 4** (MedicalFactChecker on macOS, lite PRs #787,
    #793, #804, #805; *Open in StudyAnalyzer*, lite PR #809) are merged in
    bmlibrarian_lite; their click-throughs are owed in lite's HANDOVER, with
    leftovers lite #796, #797, #799, #803. Lite's desktop (#789) and Android
    (#790) follow. The paper card's *Open in StudyAnalyzer* button is left
    for later (the maintainer's call).
-4. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
-   bumping `CONSENT_VERSION`, before the first real export; the **senior
-   reviewer app** that reads the files is a project of its own (Python,
-   bmlib's reader).
-5. **What a page cut short should be** (**bmlib #605**, the maintainer's
+6. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
+   bumping `CONSENT_VERSION`, before the first real export. The files are
+   now read by StudyAnalyzer's own agreement view (item 2); the separate
+   senior reviewer app is no longer planned.
+7. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).
-6. **#31**: of its two Dependabot alerts only `glib` is left (waits on
+8. **#31**: of its two Dependabot alerts only `glib` is left (waits on
    Tauri 3); GitHub withdrew the one on `deepmerge`. The newer `vite` and
    `cookie` alerts were fixed in PR #214.
-7. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
+9. **Open issues.** bmlib's are in ROADMAP (*Phase 1*); the nearest is
    **#577** (point 3). #686 is in the pin (check the Windows key item's
    naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
    is never looked up; needs the maintainer's floor), **#70** (memory at the
@@ -222,8 +241,9 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
-- **Merge bmlib PR #969**, and confirm there that `PrismaJudgement` suits
-  the transparency agent's `StatementAssessment` too (bmlib's HANDOVER asks).
+- **Confirm bmlib's calls in PRs #970 and #973** (bmlib's HANDOVER lists
+  them: a lost exponent follows #968's rule; #971's rule is confined to a
+  window that left the quote's article out).
 - **Decide what is left of bmlib #958**: a refused reply when the request
   after it fails is only a log line (naming it needs a message an app would
   pin), and Python's `chat_json` retry lines carry the whole reply.

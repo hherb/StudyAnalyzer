@@ -20,17 +20,20 @@ PDF's text as extracted, so a table quote may fail to locate, §5.2),
 the embedder with our GGUF (`hherb/snowflake-arctic-embed-l-v2.0-gguf`,
 pinned by revision, size and sha256).
 
-Open bmlib issues on landed items that phase 2 may meet: **#968** (a quote
-cited before bmlib PR #966 is refused when the paper repeats it past a *No* and
-a citation mark; contrived; decided 2026-12-27: the search goes on to the fuzzy
-match, being built in bmlib, not in our pin), **#529** (`find_passage`),
+Open bmlib issues on landed items that phase 2 may meet: **#529**
+(`find_passage`),
 **#560** (`assess_full_text` strictness), **#561** (Rust's `chat()` retries
 nothing) and **#958** (a refused reply that is asked for again: since bmlib PR
 #967, in our pin, the error names every refusal when all replies are refused;
 one followed by a failed request still leaves only a log line, and its quotes
-are not kept); the last four are maintainer decisions. bmlib PR #969 (open;
-#911: PRISMA's `Judgement` is renamed `PrismaJudgement`) needs the rename here
-at its re-pin. #960 (RoB 2 domain 5's second look: a quote
+are not kept); all four are maintainer decisions. Merged and not in our pin
+yet (the re-pin to bmlib 0.15.0 is due): bmlib PR #969 (#911: PRISMA's
+`Judgement` is `PrismaJudgement`, the transparency agent's
+`StatementJudgement`; both need the rename here), PR #970 (#968: a quote
+whose every exact occurrence is passed over as a negation is looked for
+near-verbatim elsewhere), PR #973 (#971: a near-verbatim quote is tested
+past an opening article) and PR #974 (#865: a record that held a bidi
+control, a blank title). #960 (RoB 2 domain 5's second look: a quote
 that is in the paper beside `found: false` was not counted, so the measurement
 read missing) closed by bmlib PR #967, in our pin. #954 (a
 quote that left out a superscript citation mark was refused) closed by bmlib PR
@@ -173,12 +176,22 @@ in `2026-12-04-evidence-reviewers-export-design.md`: 4a bmlib's format
 (merged, bmlib PR #827), 4b reviewers and per-reviewer blinding (merged,
 PR #175), 4c consent and export on the re-pinned bmlib (merged, PR #178;
 its follow-ups #176, #177, #179 and #180 in PR #181, #177 point 4 in PR
-#182, #183 in PR #184). The senior reviewer app that reads the files is
-a project of its own, not started. Marking a sentence by touch (which
-likely catches only the first word) needs a device check in the main
-design's phase 4. Then (5) later: the agreement view, ROBINS-I and other
-tools, registry checks, and a study-type classifier trained on the
-collected labels.
+#182, #183 in PR #184). Marking a sentence by touch (which likely catches
+only the first word) needs a device check in the main design's phase 4.
+
+Step 5, **the agreement view**, is designed in
+`2026-12-28-agreement-view-design.md` (approved 2026-12-29) and not
+started: how far humans agree with humans, machines with machines and
+machines with humans, per signalling question, domain and overall verdict,
+with the direction of each difference. Other reviewers come in only by
+their exported file, so StudyAnalyzer imports appraisal files after all
+and the separate senior reviewer app is dropped. Four steps, each its own
+PR and plan: bmlib's `quality::agreement` (Rust and Python); the import;
+the screen, which marks the imported papers as seen for its reader; and,
+later if wanted, the list of papers behind a count.
+
+Then later: ROBINS-I and other tools, registry checks, and a study-type
+classifier trained on the collected labels.
 
 ## Phase 4: iPhone/iPad, then Android
 
