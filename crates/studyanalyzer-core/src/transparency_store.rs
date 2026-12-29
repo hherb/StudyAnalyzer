@@ -13,8 +13,8 @@
 
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Row, Value};
 use bmlib::fulltext::canonical::CanonicalText;
-use bmlib::quality::prisma2020_models::Judgement;
 use bmlib::quality::transparency_agent::TRANSPARENCY_PROMPT_VERSION;
+use bmlib::quality::transparency_models::StatementJudgement;
 use bmlib::quality::transparency_models::{Quoted, Statement, TransparencyReply};
 use serde::Serialize;
 
@@ -329,7 +329,7 @@ fn rechecks_due(reply: &TransparencyReply) -> Vec<Statement> {
             reply
                 .statements
                 .iter()
-                .any(|a| a.statement == *s && a.judgement == Judgement::NotReported)
+                .any(|a| a.statement == *s && a.judgement == StatementJudgement::NotReported)
         })
         .collect()
 }
@@ -609,7 +609,7 @@ pub(crate) mod tests {
     /// `statement` judged `judgement`, backed by `citations`.
     pub(crate) fn judged(
         statement: Statement,
-        judgement: Judgement,
+        judgement: StatementJudgement,
         citations: Vec<PicoCitation>,
     ) -> StatementAssessment {
         StatementAssessment {
@@ -635,7 +635,7 @@ pub(crate) mod tests {
     }
 
     /// A reply judging all five statements `judgement`, sent whole.
-    fn whole(judgement: Judgement) -> TransparencyReply {
+    fn whole(judgement: StatementJudgement) -> TransparencyReply {
         reply(
             Statement::ALL
                 .iter()
@@ -646,7 +646,7 @@ pub(crate) mod tests {
 
     /// A reply judging all five statements `not_reported`, condensed.
     fn condensed_nothing() -> TransparencyReply {
-        let mut r = whole(Judgement::NotReported);
+        let mut r = whole(StatementJudgement::NotReported);
         r.condensed_from_chars = Some(9000);
         r
     }
@@ -699,7 +699,7 @@ pub(crate) mod tests {
         let mut c = open_memory_store().unwrap();
         let (p, cid, id) = new_run(&mut c);
         let step = only_pending(&mut c, id);
-        let mut r = whole(Judgement::Reported);
+        let mut r = whole(StatementJudgement::Reported);
         r.statements[0].quoted.citations = vec![cite(&mut c, &p, cid, "Para two.")];
         r.funders = vec![Funder {
             name: "Pfizer".into(),
@@ -733,7 +733,7 @@ pub(crate) mod tests {
         let (_, _, id) = new_run(&mut c);
         let step = only_pending(&mut c, id);
         let mut r = condensed_nothing();
-        r.statements[1].judgement = Judgement::Reported;
+        r.statements[1].judgement = StatementJudgement::Reported;
         save_step(&mut c, step.id, &r).unwrap();
         let pending = pending_steps(&mut c, id).unwrap();
         let asked: Vec<_> = pending.iter().map(|s| s.statement).collect();
@@ -794,7 +794,7 @@ pub(crate) mod tests {
                 message: "down".into()
             })
         );
-        save_step(&mut c, step.id, &whole(Judgement::Reported)).unwrap();
+        save_step(&mut c, step.id, &whole(StatementJudgement::Reported)).unwrap();
         let stored = run(&mut c, id).unwrap().unwrap();
         assert_eq!(
             (stored.steps[0].status, &stored.steps[0].error),
@@ -834,7 +834,7 @@ pub(crate) mod tests {
         };
         add(&mut c, "recheck", Some("funding"));
         assert!(corrupt(&mut c, id).ends_with("it has re-checks, but its question is not done"));
-        let mut partial = whole(Judgement::Reported);
+        let mut partial = whole(StatementJudgement::Reported);
         partial.statements.pop();
         save_step(&mut c, step.id, &partial).unwrap();
         let last = Statement::ALL[Statement::ALL.len() - 1].as_str();
@@ -849,7 +849,7 @@ pub(crate) mod tests {
             &mut c,
             "UPDATE transparency_steps SET reply_json = ?",
             &[Value::from(
-                whole(Judgement::Reported).to_json().to_string(),
+                whole(StatementJudgement::Reported).to_json().to_string(),
             )],
         )
         .unwrap();
@@ -947,7 +947,11 @@ pub(crate) mod tests {
         save_step(&mut c, step.id, &condensed_nothing()).unwrap();
         let pending = pending_steps(&mut c, id).unwrap();
         let (first, second) = (&pending[0], &pending[1]);
-        let own = judged(first.statement.unwrap(), Judgement::Reported, vec![]);
+        let own = judged(
+            first.statement.unwrap(),
+            StatementJudgement::Reported,
+            vec![],
+        );
         save_step(&mut c, first.id, &reply(vec![own.clone()])).unwrap();
         assert!(run(&mut c, id).is_ok(), "its own statement is all it asked");
         save_step(&mut c, second.id, &reply(vec![own])).unwrap();
@@ -982,7 +986,7 @@ pub(crate) mod tests {
         let step = only_pending(&mut c, id);
         let mut r = reply(vec![judged(
             Statement::Funding,
-            Judgement::NotReported,
+            StatementJudgement::NotReported,
             vec![],
         )]);
         save_step(&mut c, step.id, &r).unwrap();
@@ -1029,7 +1033,7 @@ pub(crate) mod tests {
         for place in places {
             let mut c = open_memory_store().unwrap();
             let (p, cid, id) = new_run(&mut c);
-            let mut r = whole(Judgement::Reported);
+            let mut r = whole(StatementJudgement::Reported);
             let quoted = quoted(&mut c, &p, cid);
             place(&mut r, quoted);
             let step = only_pending(&mut c, id);

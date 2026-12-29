@@ -591,7 +591,7 @@ fn pico() -> (PicoView, PicoRunView, PicoRunView, PicoView) {
 /// still pending. The view on it (the first run `earlier`), the incomplete
 /// run's own view and the not-suitable run's. Times are pinned.
 fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
-    use bmlib::quality::prisma2020_models::{Judgement, Suitability};
+    use bmlib::quality::prisma2020_models::{PrismaJudgement, Suitability};
     use bmlib::quality::{ItemAssessment, PartAssessment, PartPlan, PicoCitation};
     let mut db = open_memory_store().unwrap();
     let p = create_paper(&mut db, &Default::default(), Some("Trial 😀")).unwrap();
@@ -660,8 +660,8 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
         quotes_contradicted: vec![],
         quotes_dropped: 0,
     };
-    let mut unbacked = item("2", Judgement::NotReported, vec![]);
-    unbacked.model_judgement = Judgement::Reported;
+    let mut unbacked = item("2", PrismaJudgement::NotReported, vec![]);
+    unbacked.model_judgement = PrismaJudgement::Reported;
     unbacked.unbacked = true;
     unbacked.quotes_not_found = vec!["q".into()];
     unbacked.quotes_contradicted = vec![bmlib::quality::PicoContradictedQuote {
@@ -670,7 +670,7 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
     }];
     unbacked.quotes_dropped = 1;
     let reply = PartAssessment {
-        items: vec![item("1", Judgement::Reported, cited), unbacked],
+        items: vec![item("1", PrismaJudgement::Reported, cited), unbacked],
         missing: vec![],
         unasked: vec!["99".into()],
         condensed_from_chars: Some(9000),
@@ -701,7 +701,7 @@ fn prisma() -> (PrismaView, PrismaRunView, PrismaRunView) {
 /// pending. The view (the failed run `earlier`) and the run's own view.
 /// Times are pinned.
 fn transparency() -> (TransparencyView, TransparencyRunView) {
-    use bmlib::quality::prisma2020_models::Judgement;
+    use bmlib::quality::transparency_models::StatementJudgement;
     use bmlib::quality::transparency_models::{
         Conflict, DataLevel, Funder, Quoted, RegistryId, Statement, StatementAssessment,
         TransparencyReply,
@@ -756,10 +756,10 @@ fn transparency() -> (TransparencyView, TransparencyRunView) {
     };
     let mut statements: Vec<_> = Statement::ALL
         .iter()
-        .map(|s| judged(*s, Judgement::NotReported, &Quoted::default()))
+        .map(|s| judged(*s, StatementJudgement::NotReported, &Quoted::default()))
         .collect();
     statements[2].data_level = Some(DataLevel::OnRequest);
-    statements[4].model_judgement = Judgement::Reported;
+    statements[4].model_judgement = StatementJudgement::Reported;
     statements[4].unbacked = true;
     statements[4].quoted = lost.clone();
     let question = TransparencyReply {
@@ -781,7 +781,11 @@ fn transparency() -> (TransparencyView, TransparencyRunView) {
     save_step(&mut db, step, &question).unwrap();
     let recheck = pending_transparency_steps(&mut db, run).unwrap()[0].id;
     let funding = TransparencyReply {
-        statements: vec![judged(Statement::Funding, Judgement::Reported, &cited)],
+        statements: vec![judged(
+            Statement::Funding,
+            StatementJudgement::Reported,
+            &cited,
+        )],
         funders: vec![
             Funder {
                 name: "Acme Pharma".into(),

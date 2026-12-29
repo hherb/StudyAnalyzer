@@ -1941,7 +1941,7 @@ export interface ListedPaper {
 export interface LibraryListing {
   /** Every paper folder, ordered by name. */
   papers: ListedPaper[];
-  /** What the library scan found odd and did not use, each in the `Debug` form of bmlib's `Problem`. */
+  /** What the library scan found odd, each in the `Debug` form of bmlib's `Problem`. */
   problems: string[];
 }
 

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use bmlib::db::Db;
 use bmlib::fulltext::canonical::TextSpan;
 use bmlib::quality::prisma2020_checklist::{item as checklist_item, CHECKLIST, KEY_ITEMS};
-use bmlib::quality::prisma2020_models::Judgement;
+use bmlib::quality::prisma2020_models::PrismaJudgement;
 use bmlib::quality::PartPlan;
 use serde::Serialize;
 
@@ -28,12 +28,12 @@ pub const NOT_ASSESSED: &str = "not_assessed";
 /// Every judgement string, in the order the checklist's legend lists them.
 /// Each section's `counts` has exactly these keys plus [`NOT_ASSESSED`],
 /// zeros included, so the frontend never meets a missing key.
-const JUDGEMENTS: [Judgement; 5] = [
-    Judgement::Reported,
-    Judgement::PartlyReported,
-    Judgement::NotReported,
-    Judgement::ReportedElsewhere,
-    Judgement::NotApplicable,
+const JUDGEMENTS: [PrismaJudgement; 5] = [
+    PrismaJudgement::Reported,
+    PrismaJudgement::PartlyReported,
+    PrismaJudgement::NotReported,
+    PrismaJudgement::ReportedElsewhere,
+    PrismaJudgement::NotApplicable,
 ];
 
 /// A quote of an item that was located in the paper.
@@ -321,10 +321,10 @@ fn key_gaps(items: &[PrismaItemView], complete: bool) -> KeyGapsView {
     KeyGapsView {
         items: KEY_ITEMS.iter().map(|id| (*id).to_string()).collect(),
         gaps: count(&[
-            Judgement::NotReported.as_str(),
-            Judgement::PartlyReported.as_str(),
+            PrismaJudgement::NotReported.as_str(),
+            PrismaJudgement::PartlyReported.as_str(),
         ]),
-        elsewhere: count(&[Judgement::ReportedElsewhere.as_str()]),
+        elsewhere: count(&[PrismaJudgement::ReportedElsewhere.as_str()]),
         total: KEY_ITEMS.len(),
         complete,
     }
@@ -568,7 +568,7 @@ mod tests {
     /// Item `id` shown `judgement`, with `citations`.
     fn assessed(
         id: &'static str,
-        judgement: Judgement,
+        judgement: PrismaJudgement,
         cites: Vec<PicoCitation>,
     ) -> ItemAssessment {
         ItemAssessment {
@@ -665,8 +665,8 @@ mod tests {
         let first = pending(&mut db, run)[0];
         let a = reply(
             vec![
-                assessed("1", Judgement::Reported, vec![]),
-                assessed("2", Judgement::NotApplicable, vec![]),
+                assessed("1", PrismaJudgement::Reported, vec![]),
+                assessed("2", PrismaJudgement::NotApplicable, vec![]),
             ],
             &[],
         );
@@ -698,7 +698,7 @@ mod tests {
         let ids: [&'static str; 10] = KEY_ITEMS;
         let run = new_run(&mut db, &p, cid, &[&ids]);
         let part = pending(&mut db, run)[0];
-        use Judgement::*;
+        use PrismaJudgement::*;
         let shown = [
             NotReported,
             NotReported,
@@ -742,8 +742,8 @@ mod tests {
         };
         let ok = reply(
             vec![
-                assessed("5", Judgement::Reported, vec![]),
-                assessed("6", Judgement::Reported, vec![]),
+                assessed("5", PrismaJudgement::Reported, vec![]),
+                assessed("6", PrismaJudgement::Reported, vec![]),
             ],
             &["check note", "part note"],
         );
@@ -804,7 +804,10 @@ mod tests {
         };
         let run = new_run(&mut db, &p, cid, &[&["1"]]);
         let part = pending(&mut db, run)[0];
-        let a = reply(vec![assessed("1", Judgement::Reported, vec![cite])], &[]);
+        let a = reply(
+            vec![assessed("1", PrismaJudgement::Reported, vec![cite])],
+            &[],
+        );
         save_part(&mut db, part, &a).unwrap();
         let c = &prisma_run_view(&mut db, run).unwrap().items[0].citations[0];
         let units: Vec<u16> = t.text.encode_utf16().collect();
@@ -840,7 +843,10 @@ mod tests {
         };
         let run = new_run(&mut db, &p, old, &[&["1"]]);
         let part = pending(&mut db, run)[0];
-        let a = reply(vec![assessed("1", Judgement::Reported, vec![cite])], &[]);
+        let a = reply(
+            vec![assessed("1", PrismaJudgement::Reported, vec![cite])],
+            &[],
+        );
         save_part(&mut db, part, &a).unwrap();
         let new = add_text(&mut db, &p, "# T\n\nAnother text.\n");
         let v = prisma_view(&mut db, &p).unwrap();
@@ -871,8 +877,8 @@ mod tests {
         let part = pending(&mut db, run)[0];
         let gaps = reply(
             vec![
-                assessed("7", Judgement::NotReported, vec![]),
-                assessed("11", Judgement::NotReported, vec![]),
+                assessed("7", PrismaJudgement::NotReported, vec![]),
+                assessed("11", PrismaJudgement::NotReported, vec![]),
             ],
             &[],
         );
@@ -880,10 +886,10 @@ mod tests {
         let [seven, eleven] = pending(&mut db, run)[..] else {
             panic!("not two re-checks");
         };
-        let mut condensed = reply(vec![assessed("7", Judgement::Reported, vec![])], &[]);
+        let mut condensed = reply(vec![assessed("7", PrismaJudgement::Reported, vec![])], &[]);
         condensed.condensed_from_chars = Some(300);
         save_part(&mut db, seven, &as_condensed(&condensed)).unwrap();
-        let whole = reply(vec![assessed("11", Judgement::Reported, vec![])], &[]);
+        let whole = reply(vec![assessed("11", PrismaJudgement::Reported, vec![])], &[]);
         save_part(&mut db, eleven, &whole).unwrap();
         let v = prisma_run_view(&mut db, run).unwrap();
         let get = |id: &str| v.items.iter().find(|i| i.id == id).unwrap();
@@ -903,13 +909,13 @@ mod tests {
         let [first, second] = pending(&mut db, run)[..] else {
             panic!("not two parts")
         };
-        let mut a = reply(vec![assessed("6", Judgement::Reported, vec![])], &[]);
+        let mut a = reply(vec![assessed("6", PrismaJudgement::Reported, vec![])], &[]);
         a.missing = vec!["5", "7"];
         a.unasked = vec!["99".into(), "4".into()];
         save_part(&mut db, first, &a).unwrap();
         split_part(&mut db, second, [&["10a"], &["10b"]]).unwrap();
         let reask = pending(&mut db, run)[0];
-        let mut b = reply(vec![assessed("7", Judgement::Reported, vec![])], &[]);
+        let mut b = reply(vec![assessed("7", PrismaJudgement::Reported, vec![])], &[]);
         b.missing = vec!["5"];
         b.unasked = vec!["4".into(), "3".into()];
         save_part(&mut db, reask, &b).unwrap();
@@ -923,7 +929,7 @@ mod tests {
         save_part(
             &mut db,
             part,
-            &reply(vec![assessed("1", Judgement::Reported, vec![])], &[]),
+            &reply(vec![assessed("1", PrismaJudgement::Reported, vec![])], &[]),
         )
         .unwrap();
         let v = prisma_run_view(&mut db, plain).unwrap();

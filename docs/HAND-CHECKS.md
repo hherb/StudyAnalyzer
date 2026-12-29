@@ -376,6 +376,11 @@ names another build.
   could not account for every record)* and *Remove paper* asks with *… other
   apps may use it too.* A paper also kept by StudyAnalyzer on another Mac
   names that Mac in the list.
+- **A disguised title** (the re-pin to bmlib 0.15.0): in a test library, set
+  the `title` in every `records/*.json` of one paper folder to `"\u202e"`.
+  *Show the library's papers* names the paper by its folder and still says
+  who uses it, and the note under the list says *The library scan also found
+  N odd things:* with a `BidiControl` for each record.
 - **Click-through of PR #144** (`pnpm dev`, a library set): rename the
   library folder, paste a new paper (it waits), quit; rename the folder
   back, relaunch: the status line says *1 file moved into the paper

@@ -517,7 +517,7 @@ mod tests {
     use crate::transparency_store::tests::{judged, reply};
     use crate::transparency_store::{create_run, fail_step, pending_steps, save_step};
     use bmlib::fulltext::canonical::canonical_from_markdown;
-    use bmlib::quality::prisma2020_models::Judgement;
+    use bmlib::quality::transparency_models::StatementJudgement;
     use bmlib::quality::transparency_models::{Conflict, Funder, RegistryId};
     use bmlib::quality::PicoCitation;
     use rusqlite::Connection;
@@ -564,8 +564,8 @@ mod tests {
             Statement::ALL
                 .iter()
                 .map(|s| match s {
-                    Statement::Funding => judged(*s, Judgement::NotReported, vec![]),
-                    _ => judged(*s, Judgement::Reported, vec![reg.clone()]),
+                    Statement::Funding => judged(*s, StatementJudgement::NotReported, vec![]),
+                    _ => judged(*s, StatementJudgement::Reported, vec![reg.clone()]),
                 })
                 .collect(),
         );
@@ -617,7 +617,7 @@ mod tests {
         let funded = cite(&mut c, &p, "Funded by Pfizer.");
         let mut r = reply(vec![judged(
             Statement::Funding,
-            Judgement::Reported,
+            StatementJudgement::Reported,
             vec![funded.clone()],
         )]);
         r.condensed_from_chars = Some(9000);
@@ -650,7 +650,7 @@ mod tests {
         let step = pending_steps(&mut c, id).unwrap()[0].id;
         let mut r = reply(vec![judged(
             Statement::Funding,
-            Judgement::NotReported,
+            StatementJudgement::NotReported,
             vec![],
         )]);
         r.condensed_from_chars = Some(9000);
@@ -674,7 +674,7 @@ mod tests {
         let mut nothing = reply(
             Statement::ALL
                 .iter()
-                .map(|s| judged(*s, Judgement::NotReported, vec![]))
+                .map(|s| judged(*s, StatementJudgement::NotReported, vec![]))
                 .collect(),
         );
         nothing.condensed_from_chars = Some(9000);
@@ -692,7 +692,7 @@ mod tests {
         let also = cite(&mut c, &p, "See also ISRCTN12345678.");
         let mut r = reply(vec![judged(
             Statement::Registration,
-            Judgement::Reported,
+            StatementJudgement::Reported,
             vec![also.clone()],
         )]);
         r.registry_ids = vec![RegistryId {
@@ -718,7 +718,7 @@ mod tests {
         let r = reply(
             Statement::ALL
                 .iter()
-                .map(|s| judged(*s, Judgement::Reported, vec![beyond.clone()]))
+                .map(|s| judged(*s, StatementJudgement::Reported, vec![beyond.clone()]))
                 .collect(),
         );
         save_step(&mut c, step, &r).unwrap();
@@ -769,7 +769,7 @@ mod tests {
         let mut r = reply(
             Statement::ALL
                 .iter()
-                .map(|s| judged(*s, Judgement::Reported, vec![reg.clone()]))
+                .map(|s| judged(*s, StatementJudgement::Reported, vec![reg.clone()]))
                 .collect(),
         );
         let named = |id: &str, quoted| RegistryId {
