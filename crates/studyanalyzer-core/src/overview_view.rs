@@ -603,8 +603,8 @@ mod tests {
     use crate::store::open_memory_store;
     use crate::transparency_store::tests::{judged as stated, reply as statements};
     use bmlib::db::{execute, Value};
-    use bmlib::quality::prisma2020_models::{Judgement as Reporting, Suitability};
-    use bmlib::quality::transparency_models::Statement;
+    use bmlib::quality::prisma2020_models::{PrismaJudgement, Suitability};
+    use bmlib::quality::transparency_models::{Statement, StatementJudgement};
     use bmlib::quality::{
         Domain, ItemAssessment, Judgement, PartAssessment, PartPlan, StudyDesign,
     };
@@ -663,7 +663,7 @@ mod tests {
         let run = prisma_create_run(&mut c, &p, cid, "p1", None, true, &plan).unwrap();
         let part = pending_parts(&mut c, run).unwrap()[0].id;
         let reply = PartAssessment {
-            items: vec![item("1", Reporting::Reported)],
+            items: vec![item("1", PrismaJudgement::Reported)],
             missing: vec![],
             unasked: vec![],
             condensed_from_chars: None,
@@ -687,12 +687,12 @@ mod tests {
 
     /// Funding and author contributions reported, conflicts partly, data
     /// not, registration not applicable: a share of 2.5 / 4.
-    const DISCLOSED: [Reporting; 5] = [
-        Reporting::Reported,
-        Reporting::PartlyReported,
-        Reporting::NotReported,
-        Reporting::Reported,
-        Reporting::NotApplicable,
+    const DISCLOSED: [StatementJudgement; 5] = [
+        StatementJudgement::Reported,
+        StatementJudgement::PartlyReported,
+        StatementJudgement::NotReported,
+        StatementJudgement::Reported,
+        StatementJudgement::NotApplicable,
     ];
     /// [`DISCLOSED`]'s value on the transparency axis.
     const DISCLOSED_SHARE: AxisValue = AxisValue::Share { share: 0.625 };
@@ -704,7 +704,7 @@ mod tests {
         p: &PaperId,
         cid: i64,
         model: &str,
-        judgements: Option<[Reporting; 5]>,
+        judgements: Option<[StatementJudgement; 5]>,
     ) -> i64 {
         let run = crate::transparency_store::create_run(c, p, cid, model).unwrap();
         if let Some(judgements) = judgements {
@@ -1401,7 +1401,7 @@ mod tests {
     }
 
     /// Item `id` judged `judgement`.
-    fn item(id: &'static str, judgement: Reporting) -> ItemAssessment {
+    fn item(id: &'static str, judgement: PrismaJudgement) -> ItemAssessment {
         ItemAssessment {
             id,
             model_judgement: judgement,
@@ -1428,7 +1428,7 @@ mod tests {
         let forced = prisma_create_run(&mut c, &p, cid, "p1", None, true, &plan).unwrap();
         let part = pending_parts(&mut c, forced).unwrap()[0].id;
         let reply = PartAssessment {
-            items: vec![item("1", Reporting::Reported)],
+            items: vec![item("1", PrismaJudgement::Reported)],
             missing: vec![],
             unasked: vec![],
             condensed_from_chars: None,

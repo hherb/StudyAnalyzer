@@ -2734,7 +2734,7 @@ mod tests {
     fn text_with_prisma_citations_not_rederived() {
         use crate::prisma_store::{create_run, pending_parts, save_part};
         use bmlib::fulltext::canonical::TextSpan;
-        use bmlib::quality::prisma2020_models::Judgement;
+        use bmlib::quality::prisma2020_models::PrismaJudgement;
         use bmlib::quality::{ItemAssessment, PartAssessment, PartPlan, PicoCitation};
         let mut c = open_memory_store().unwrap();
         let src = FakeSource::new(vec![]);
@@ -2753,8 +2753,8 @@ mod tests {
             .unwrap();
         let item = ItemAssessment {
             id: "1",
-            model_judgement: Judgement::Reported,
-            judgement: Judgement::Reported,
+            model_judgement: PrismaJudgement::Reported,
+            judgement: PrismaJudgement::Reported,
             unbacked: false,
             explanation: "e".into(),
             citations: vec![PicoCitation {
@@ -2790,7 +2790,7 @@ mod tests {
     fn text_with_transparency_citations_not_rederived() {
         use crate::transparency_store::{create_run, pending_steps, save_step};
         use bmlib::fulltext::canonical::TextSpan;
-        use bmlib::quality::prisma2020_models::Judgement;
+        use bmlib::quality::transparency_models::StatementJudgement;
         use bmlib::quality::transparency_models::{
             Quoted, Statement, StatementAssessment, TransparencyReply,
         };
@@ -2809,8 +2809,8 @@ mod tests {
             .unwrap();
         let funding = StatementAssessment {
             statement: Statement::Funding,
-            model_judgement: Judgement::Reported,
-            judgement: Judgement::Reported,
+            model_judgement: StatementJudgement::Reported,
+            judgement: StatementJudgement::Reported,
             unbacked: false,
             explanation: "e".into(),
             data_level: None,

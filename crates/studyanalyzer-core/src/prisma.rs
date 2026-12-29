@@ -622,7 +622,7 @@ mod tests {
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::llm::LLMMessage;
     use bmlib::quality::part_query;
-    use bmlib::quality::prisma2020_models::Judgement;
+    use bmlib::quality::prisma2020_models::PrismaJudgement;
     use bmlib::quality::SUITABILITY_CONDENSE_QUERY;
     use rusqlite::Connection;
     use serde_json::{json, Value};
@@ -1492,11 +1492,11 @@ mod tests {
             .count();
         assert_eq!(rechecks, 1);
         let seven = shown(&run, "7");
-        assert_eq!(seven.assessment.judgement, Judgement::Reported);
+        assert_eq!(seven.assessment.judgement, PrismaJudgement::Reported);
         assert_eq!(
             seven.recheck,
             Some(Recheck {
-                first_judgement: Judgement::NotReported,
+                first_judgement: PrismaJudgement::NotReported,
                 part_id: recheck_id
             })
         );
@@ -1683,11 +1683,11 @@ mod tests {
             .iter()
             .any(|p| p.contains(&format!("Needed: {query}\n"))));
         let seven = shown(&run, "7");
-        assert_eq!(seven.assessment.judgement, Judgement::NotReported);
+        assert_eq!(seven.assessment.judgement, PrismaJudgement::NotReported);
         assert_eq!(
             seven.recheck,
             Some(Recheck {
-                first_judgement: Judgement::NotReported,
+                first_judgement: PrismaJudgement::NotReported,
                 part_id: rechecks[0].id
             })
         );
@@ -1700,11 +1700,11 @@ mod tests {
     fn recheck_keeps_first_judgement() {
         let (run, _, _) = condensed_run("not_reported", "reported", None);
         let seven = shown(&run, "7");
-        assert_eq!(seven.assessment.judgement, Judgement::Reported);
+        assert_eq!(seven.assessment.judgement, PrismaJudgement::Reported);
         assert_eq!(seven.assessment.citations[0].text, SEARCHED);
         assert_eq!(
             seven.recheck.map(|r| r.first_judgement),
-            Some(Judgement::NotReported)
+            Some(PrismaJudgement::NotReported)
         );
         assert!(seven.condensed);
     }
@@ -1738,7 +1738,7 @@ mod tests {
         let run = stored(&mut c, id);
         assert!(run.parts.iter().all(|p| p.kind == PartKind::Plan));
         let eight = shown(&run, "8");
-        assert_eq!(eight.assessment.judgement, Judgement::NotReported);
+        assert_eq!(eight.assessment.judgement, PrismaJudgement::NotReported);
         assert!(eight.condensed && eight.recheck.is_none());
     }
 
@@ -1766,7 +1766,7 @@ mod tests {
         assert!(run.items.iter().all(|i| !i.condensed));
         assert_eq!(
             shown(&run, "7").assessment.judgement,
-            Judgement::NotReported
+            PrismaJudgement::NotReported
         );
         assert_eq!(run.status, RunStatus::Complete);
     }

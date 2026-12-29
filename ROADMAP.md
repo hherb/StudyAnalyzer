@@ -26,13 +26,12 @@ Open bmlib issues on landed items that phase 2 may meet: **#529**
 nothing) and **#958** (a refused reply that is asked for again: since bmlib PR
 #967, in our pin, the error names every refusal when all replies are refused;
 one followed by a failed request still leaves only a log line, and its quotes
-are not kept); all four are maintainer decisions. Merged and not in our pin
-yet (the re-pin to bmlib 0.15.0 is due): bmlib PR #969 (#911: PRISMA's
-`Judgement` is `PrismaJudgement`, the transparency agent's
-`StatementJudgement`; both need the rename here), PR #970 (#968: a quote
-whose every exact occurrence is passed over as a negation is looked for
-near-verbatim elsewhere), PR #973 (#971: a near-verbatim quote is tested
-past an opening article) and PR #974 (#865: a record that held a bidi
+are not kept); all four are maintainer decisions. In our pin since
+the re-pin to bmlib 0.15.0: bmlib PR #969 (#911: PRISMA's `Judgement` is
+`PrismaJudgement`, the transparency agent's `StatementJudgement`), PR #970
+(#968: a quote whose every exact occurrence is passed over as a negation is
+looked for near-verbatim elsewhere), PR #973 (#971: a near-verbatim quote is
+tested past an opening article) and PR #974 (#865: a record that held a bidi
 control, a blank title). #960 (RoB 2 domain 5's second look: a quote
 that is in the paper beside `found: false` was not counted, so the measurement
 read missing) closed by bmlib PR #967, in our pin. #954 (a

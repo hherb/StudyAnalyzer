@@ -506,10 +506,10 @@ pub(crate) mod tests {
     use bmlib::agents::{ChatJsonError, ChatJsonOutcome};
     use bmlib::fulltext::canonical::{assess_full_text, canonical_from_markdown};
     use bmlib::llm::LLMMessage;
-    use bmlib::quality::prisma2020_models::Judgement;
     use bmlib::quality::transparency_agent::{
         EMPTY_DIGEST_EXPLANATION, TRANSPARENCY_CONDENSE_QUERY,
     };
+    use bmlib::quality::transparency_models::StatementJudgement;
     use rusqlite::Connection;
     use serde_json::{json, Value};
     use std::sync::atomic::Ordering;
@@ -924,7 +924,7 @@ pub(crate) mod tests {
         assert_eq!(run.status(), RunStatus::Complete);
         // The quote is the run's own text's: on the newer one it is not found.
         let funding = &run.steps[0].reply.as_ref().unwrap().statements[0];
-        assert_eq!(funding.judgement, Judgement::Reported);
+        assert_eq!(funding.judgement, StatementJudgement::Reported);
         assert_eq!(funding.quoted.citations.len(), 1);
         assert_eq!(run.steps[0].error, None);
         let mut ctx = context(&mut c, &mut chat, &model, WIDE, Arc::default());
@@ -1040,7 +1040,11 @@ pub(crate) mod tests {
         let funding = &run.steps[0].reply.as_ref().unwrap().statements[0];
         assert_eq!(
             (funding.judgement, funding.model_judgement, funding.unbacked),
-            (Judgement::NotReported, Judgement::Reported, true)
+            (
+                StatementJudgement::NotReported,
+                StatementJudgement::Reported,
+                true
+            )
         );
         assert_eq!(funding.quoted.quotes_not_found, vec![lost.to_string()]);
         assert!(funding.quoted.citations.is_empty());

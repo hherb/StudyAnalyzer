@@ -153,5 +153,5 @@ export function removeQuestion(what: string, usedBy: string[], usedHere: boolean
 /** What the scan found odd, as one line under the list, or null when nothing was. */
 export function problemsNote(problems: string[]): string | null {
   if (problems.length === 0) return null;
-  return `The library scan also found ${count(problems.length, "thing")} it did not use: ${problems.join("; ")}.`;
+  return `The library scan also found ${count(problems.length, "odd thing")}: ${problems.join("; ")}.`;
 }

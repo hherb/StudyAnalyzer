@@ -1046,7 +1046,10 @@ Plans `docs/superpowers/plans/2026-11-1{3,4}-library-*.md`, each with an
   records' (`ListedPaper.used_by`), `users_unknown` when the scan could not
   read one; `LibraryPapers.svelte` with an in-page confirmation. A reopen
   brings a library source's bytes back only when the library does not hold
-  the file whole (`library::holds`, PR #125).
+  the file whole (`library::holds`, PR #125). A record that held a bidi
+  control (bmlib #865's `BidiControl`) is read and used, so it is listed as
+  odd and leaves the users known; a blank recorded title is no title, and the
+  folder's name is shown.
 - **Settle reports** (PR #144): what a settle tells before the webview
   listens is held (`SettleInbox` in `lib.rs`, merged) and handed over by
   `library_settle_listening`, which App calls once subscribed; Settings

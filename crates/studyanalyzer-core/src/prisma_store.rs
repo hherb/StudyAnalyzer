@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Row, Value};
 use bmlib::fulltext::canonical::{CanonicalText, TextSpan};
 use bmlib::quality::prisma2020_checklist::{item as checklist_item, CHECKLIST, KEY_ITEMS};
-use bmlib::quality::prisma2020_models::{read_suitability, Judgement};
+use bmlib::quality::prisma2020_models::{read_suitability, PrismaJudgement};
 use bmlib::quality::{ItemAssessment, PartAssessment, PartPlan, Suitability};
 use serde::Serialize;
 
@@ -166,7 +166,7 @@ pub struct StoredPrismaPart {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Recheck {
     /// The judgement shown before the first re-check.
-    pub first_judgement: Judgement,
+    pub first_judgement: PrismaJudgement,
     /// The latest re-check part (its condensation says how the shown answer
     /// was judged).
     pub part_id: i64,
@@ -642,7 +642,7 @@ pub fn save_part(
             }
         } else if condensed {
             for item in &assessment.items {
-                if KEY_ITEMS.contains(&item.id) && item.judgement == Judgement::NotReported {
+                if KEY_ITEMS.contains(&item.id) && item.judgement == PrismaJudgement::NotReported {
                     insert_part(tx, part.run_id, PartKind::Recheck, &[item.id])?;
                 }
             }
@@ -1055,8 +1055,8 @@ fn run_status_of(name: &str) -> Result<RunStatus, String> {
 }
 
 /// A stored judgement read back by its name.
-fn judgement_of(name: &str) -> Result<Judgement, String> {
-    Judgement::parse(name).ok_or_else(|| format!("unknown judgement {name:?}"))
+fn judgement_of(name: &str) -> Result<PrismaJudgement, String> {
+    PrismaJudgement::parse(name).ok_or_else(|| format!("unknown judgement {name:?}"))
 }
 
 /// One item row and its citations, each span checked against `text` and its
@@ -1223,7 +1223,7 @@ pub(crate) mod tests {
     /// Item `id` judged `judgement`, backed by `citations`.
     fn assessed(
         id: &'static str,
-        judgement: Judgement,
+        judgement: PrismaJudgement,
         citations: Vec<PicoCitation>,
     ) -> ItemAssessment {
         ItemAssessment {
@@ -1311,14 +1311,14 @@ pub(crate) mod tests {
         };
         let reported = assessed(
             "1",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![
                 cite(&mut c, &p, cid, "Para two."),
                 cite(&mut c, &p, cid, "Para"),
             ],
         );
-        let mut unbacked = assessed("2", Judgement::NotReported, vec![]);
-        unbacked.model_judgement = Judgement::Reported;
+        let mut unbacked = assessed("2", PrismaJudgement::NotReported, vec![]);
+        unbacked.model_judgement = PrismaJudgement::Reported;
         unbacked.unbacked = true;
         unbacked.quotes_not_found = vec!["Nowhere.".into()];
         unbacked.quotes_contradicted = vec![PicoContradictedQuote {
@@ -1333,7 +1333,7 @@ pub(crate) mod tests {
         save_part(&mut c, first, &as_condensed(&condensed)).unwrap();
         let elsewhere = assessed(
             "3",
-            Judgement::ReportedElsewhere,
+            PrismaJudgement::ReportedElsewhere,
             vec![cite(&mut c, &p, cid, "Para one.")],
         );
         save_part(
@@ -1579,16 +1579,16 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["6", "7", "11", "13d"]]);
         let part = pending_ids(&mut c, id)[0];
-        let mut unbacked = assessed("11", Judgement::NotReported, vec![]);
-        unbacked.model_judgement = Judgement::Reported;
+        let mut unbacked = assessed("11", PrismaJudgement::NotReported, vec![]);
+        unbacked.model_judgement = PrismaJudgement::Reported;
         unbacked.unbacked = true;
         let items = vec![
-            assessed("6", Judgement::NotReported, vec![]),
-            assessed("7", Judgement::NotReported, vec![]),
+            assessed("6", PrismaJudgement::NotReported, vec![]),
+            assessed("7", PrismaJudgement::NotReported, vec![]),
             unbacked,
             assessed(
                 "13d",
-                Judgement::Reported,
+                PrismaJudgement::Reported,
                 vec![cite(&mut c, &p, cid, "Para")],
             ),
         ];
@@ -1616,8 +1616,8 @@ pub(crate) mod tests {
         let id = new_run(&mut c, &p, cid, &[&["7", "11"]]);
         let part = pending_ids(&mut c, id)[0];
         let items = vec![
-            assessed("7", Judgement::NotReported, vec![]),
-            assessed("11", Judgement::NotReported, vec![]),
+            assessed("7", PrismaJudgement::NotReported, vec![]),
+            assessed("11", PrismaJudgement::NotReported, vec![]),
         ];
         save_part(&mut c, part, &assessment(items, &[])).unwrap();
         assert!(pending_parts(&mut c, id).unwrap().is_empty());
@@ -1636,7 +1636,7 @@ pub(crate) mod tests {
         let part = pending_ids(&mut c, id)[0];
         let first = assessed(
             "7",
-            Judgement::NotReported,
+            PrismaJudgement::NotReported,
             vec![cite(&mut c, &p, cid, "Para")],
         );
         save_part(&mut c, part, &as_condensed(&assessment(vec![first], &[]))).unwrap();
@@ -1645,7 +1645,7 @@ pub(crate) mod tests {
         };
         let mut found = assessed(
             "7",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![cite(&mut c, &p, cid, "Para two.")],
         );
         found.explanation = "found".into();
@@ -1663,7 +1663,7 @@ pub(crate) mod tests {
         assert_eq!(
             shown.recheck,
             Some(Recheck {
-                first_judgement: Judgement::NotReported,
+                first_judgement: PrismaJudgement::NotReported,
                 part_id: recheck
             })
         );
@@ -1680,7 +1680,7 @@ pub(crate) mod tests {
         // A second re-check cannot arise in a run; stored by hand, it still
         // keeps the first judgement, and its gap adds no third.
         let again = insert_part(&mut c, id, PartKind::Recheck, &["7"]).unwrap();
-        let gap = assessed("7", Judgement::NotReported, vec![]);
+        let gap = assessed("7", PrismaJudgement::NotReported, vec![]);
         save_part(
             &mut c,
             again,
@@ -1693,7 +1693,7 @@ pub(crate) mod tests {
         assert_eq!(
             shown.recheck,
             Some(Recheck {
-                first_judgement: Judgement::NotReported,
+                first_judgement: PrismaJudgement::NotReported,
                 part_id: again
             })
         );
@@ -1736,7 +1736,7 @@ pub(crate) mod tests {
         let part = pending_ids(&mut c, id)[0];
         let mut first = assessed(
             "7",
-            Judgement::NotReported,
+            PrismaJudgement::NotReported,
             vec![cite(&mut c, &p, cid, "Para")],
         );
         first.explanation = "first".into();
@@ -1749,7 +1749,7 @@ pub(crate) mod tests {
         let recheck = pending_ids(&mut c, id)[0];
         let mut second = assessed(
             "7",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![cite(&mut c, &p, cid, "Para two.")],
         );
         second.explanation = "second".into();
@@ -1780,7 +1780,7 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["7"]]);
         let recheck = insert_part(&mut c, id, PartKind::Recheck, &["7"]).unwrap();
-        let a = assessment(vec![assessed("7", Judgement::Reported, vec![])], &[]);
+        let a = assessment(vec![assessed("7", PrismaJudgement::Reported, vec![])], &[]);
         assert!(matches!(
             save_part(&mut c, recheck, &as_condensed(&a)),
             Err(StoreError::NotFound(_))
@@ -1799,13 +1799,13 @@ pub(crate) mod tests {
             panic!("not two parts");
         };
         assert!(!finish_run(&mut c, id).unwrap(), "parts pending");
-        let one = assessed("1", Judgement::NotReported, vec![]);
+        let one = assessed("1", PrismaJudgement::NotReported, vec![]);
         save_part(&mut c, first, &assessment(vec![one], &[])).unwrap();
         fail_part(&mut c, second, "request_failed", "timed out").unwrap();
         assert!(!finish_run(&mut c, id).unwrap(), "a part failed");
         assert_eq!(stored(&mut c, id).status, RunStatus::Incomplete);
         assert_eq!(reset_failed(&mut c, id).unwrap(), 1);
-        let two = assessed("2", Judgement::NotReported, vec![]);
+        let two = assessed("2", PrismaJudgement::NotReported, vec![]);
         save_part(&mut c, second, &assessment(vec![two], &[])).unwrap();
         assert!(finish_run(&mut c, id).unwrap());
         assert_eq!(stored(&mut c, id).status, RunStatus::Complete);
@@ -1853,7 +1853,7 @@ pub(crate) mod tests {
             ]
         );
         assert_eq!(reset_failed(&mut c, id).unwrap(), 0);
-        let reported = assessed("1", Judgement::Reported, vec![]);
+        let reported = assessed("1", PrismaJudgement::Reported, vec![]);
         save_part(&mut c, ids[0], &assessment(vec![reported], &[])).unwrap();
         let saved = stored(&mut c, id).parts.remove(0);
         assert_eq!(
@@ -1871,7 +1871,10 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["1"]]);
         let part = pending_ids(&mut c, id)[0];
-        let a = assessment(vec![assessed("1", Judgement::NotReported, vec![])], &[]);
+        let a = assessment(
+            vec![assessed("1", PrismaJudgement::NotReported, vec![])],
+            &[],
+        );
         save_part(&mut c, part, &a).unwrap();
         assert!(matches!(
             fail_part(&mut c, part, "k", "m"),
@@ -1906,8 +1909,8 @@ pub(crate) mod tests {
         let mut outside = cite(&mut c, &p, cid, "Para");
         outside.end = 9999;
         let bad = [
-            assessed("2", Judgement::NotReported, vec![]),
-            assessed("1", Judgement::Reported, vec![outside]),
+            assessed("2", PrismaJudgement::NotReported, vec![]),
+            assessed("1", PrismaJudgement::Reported, vec![outside]),
         ];
         for item in bad {
             assert!(matches!(
@@ -1916,7 +1919,7 @@ pub(crate) mod tests {
             ));
         }
         assert_eq!(count(&mut c, "prisma_items"), 0);
-        let one = assessed("1", Judgement::NotReported, vec![]);
+        let one = assessed("1", PrismaJudgement::NotReported, vec![]);
         save_part(&mut c, first, &assessment(vec![one.clone()], &[])).unwrap();
         let missing = insert_part(&mut c, id, PartKind::Missing, &["1"]).unwrap();
         assert!(matches!(
@@ -1962,7 +1965,10 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["5", "6", "7"]]);
         let part = pending_ids(&mut c, id)[0];
-        let mut a = assessment(vec![assessed("6", Judgement::NotReported, vec![])], &[]);
+        let mut a = assessment(
+            vec![assessed("6", PrismaJudgement::NotReported, vec![])],
+            &[],
+        );
         a.missing = vec!["7", "5"];
         save_part(&mut c, part, &a).unwrap();
         let pending = pending_parts(&mut c, id).unwrap();
@@ -1986,7 +1992,7 @@ pub(crate) mod tests {
         a.missing = vec!["7", "8", "13d"];
         save_part(&mut c, part, &a).unwrap();
         let reask = pending_ids(&mut c, id)[0];
-        let mut again = assessment(vec![assessed("8", Judgement::Reported, vec![])], &[]);
+        let mut again = assessment(vec![assessed("8", PrismaJudgement::Reported, vec![])], &[]);
         again.missing = vec!["7", "13d"];
         save_part(&mut c, reask, &again).unwrap();
         assert!(pending_parts(&mut c, id).unwrap().is_empty());
@@ -2013,8 +2019,8 @@ pub(crate) mod tests {
         assert_eq!(pending[0].item_ids, owned(&["7", "13d"]));
         let last = assessment(
             vec![
-                assessed("7", Judgement::NotReported, vec![]),
-                assessed("13d", Judgement::NotReported, vec![]),
+                assessed("7", PrismaJudgement::NotReported, vec![]),
+                assessed("13d", PrismaJudgement::NotReported, vec![]),
             ],
             &[],
         );
@@ -2030,7 +2036,7 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["7"]]);
         let part = pending_ids(&mut c, id)[0];
-        let first = assessed("7", Judgement::NotReported, vec![]);
+        let first = assessed("7", PrismaJudgement::NotReported, vec![]);
         save_part(
             &mut c,
             part,
@@ -2073,7 +2079,7 @@ pub(crate) mod tests {
         let (p, cid) = paper_with_text(&mut c);
         let id = new_run(&mut c, &p, cid, &[&["1", "2"], &["3"]]);
         let part = pending_ids(&mut c, id)[0];
-        let one = || assessed("1", Judgement::NotReported, vec![]);
+        let one = || assessed("1", PrismaJudgement::NotReported, vec![]);
         let cases: Vec<(Vec<ItemAssessment>, Vec<&'static str>)> = vec![
             (vec![one()], vec![]),
             (vec![], vec!["1"]),
@@ -2125,14 +2131,14 @@ pub(crate) mod tests {
         let part = pending_ids(&mut c, id)[0];
         let one = assessed(
             "1",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![cite(&mut c, &p, cid, "Para")],
         );
         save_part(&mut c, part, &assessment(vec![one], &[])).unwrap();
         let recheck = insert_part(&mut c, id, PartKind::Recheck, &["1"]).unwrap();
         let again = assessed(
             "1",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![cite(&mut c, &p, cid, "Para")],
         );
         save_part(&mut c, recheck, &assessment(vec![again], &[])).unwrap();
@@ -2164,12 +2170,12 @@ pub(crate) mod tests {
         let [first, second] = pending_ids(&mut c, id)[..] else {
             panic!("not two parts");
         };
-        let uncited = assessed("1", Judgement::NotReported, vec![]);
+        let uncited = assessed("1", PrismaJudgement::NotReported, vec![]);
         save_part(&mut c, first, &assessment(vec![uncited], &[])).unwrap();
         assert!(!has_citations(&mut c, cid).unwrap());
         let cited = assessed(
             "2",
-            Judgement::Reported,
+            PrismaJudgement::Reported,
             vec![cite(&mut c, &p, cid, "Para")],
         );
         save_part(&mut c, second, &assessment(vec![cited], &[])).unwrap();
@@ -2190,7 +2196,7 @@ pub(crate) mod tests {
         run_migrations(&mut c, migrations()).unwrap();
         let id = new_run(&mut c, &p, cid, &[&["1"]]);
         let part = pending_ids(&mut c, id)[0];
-        let one = assessed("1", Judgement::Reported, vec![]);
+        let one = assessed("1", PrismaJudgement::Reported, vec![]);
         save_part(&mut c, part, &assessment(vec![one], &[])).unwrap();
         assert!(finish_run(&mut c, id).unwrap());
         let got = stored(&mut c, id);
@@ -2293,7 +2299,7 @@ pub(crate) mod tests {
             let part = pending_ids(&mut c, id)[0];
             let one = assessed(
                 "1",
-                Judgement::Reported,
+                PrismaJudgement::Reported,
                 vec![cite(&mut c, &p, cid, "Para")],
             );
             save_part(&mut c, part, &assessment(vec![one], &["n"])).unwrap();

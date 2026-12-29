@@ -185,6 +185,6 @@ describe("the manual clear", () => {
 
   test("scan problems are one line, or none", () => {
     expect(problemsNote([])).toBeNull();
-    expect(problemsNote(["A", "B"])).toBe("The library scan also found 2 things it did not use: A; B.");
+    expect(problemsNote(["A", "B"])).toBe("The library scan also found 2 odd things: A; B.");
   });
 });

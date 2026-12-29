@@ -54,10 +54,10 @@ pub struct ListedPaper {
 pub struct Listing {
     /// Every paper folder, ordered by name.
     pub papers: Vec<ListedPaper>,
-    /// Each thing the scan found odd and did not use (a record it cannot
-    /// read, a file no record lists…), in the `Debug` form of bmlib's
-    /// `Problem` (shortcut: it has no wording yet, shown as is while
-    /// developing; give each kind a sentence before a release).
+    /// Each thing the scan found odd (a record it cannot read, a file no
+    /// record lists, a title that held a bidi control…), in the `Debug` form
+    /// of bmlib's `Problem` (shortcut: it has no wording yet, shown as is
+    /// while developing; give each kind a sentence before a release).
     pub problems: Vec<String>,
 }
 
@@ -101,6 +101,8 @@ fn unread_records(problem: &Problem) -> Option<&str> {
         | Problem::MisnamedRecord { folder, .. } => Some(folder),
         Problem::LeftoverTemp { .. }
         | Problem::ConflictingIds { .. }
+        // The record is read and used, a space for each control.
+        | Problem::BidiControl { .. }
         | Problem::UnrecordedFile { .. }
         | Problem::StrayEntry { .. }
         | Problem::BadFolderName { .. }
@@ -121,7 +123,12 @@ fn is_here(lib: &LibraryAt, r: &Record) -> bool {
 /// when some of its records could not be read) and each file on disk with
 /// its size and users.
 fn listed(lib: &LibraryAt, folder: &PaperFolder, users_unknown: bool) -> ListedPaper {
-    let title = folder.records.iter().find_map(|r| r.paper.title.clone());
+    // A blank title is no title (bmlib #865): the list then shows the folder's name.
+    let title = folder
+        .records
+        .iter()
+        .filter_map(|r| r.paper.title.clone())
+        .find(|t| !t.trim().is_empty());
     // One record per installation, so two with one label are both named.
     let used_by = folder
         .records
@@ -426,6 +433,33 @@ mod tests {
         assert!(
             paper.files.iter().all(|f| f.used_by.is_empty()),
             "{paper:?}"
+        );
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    /// A record whose title held a bidi control is read and used: the scan
+    /// names it, its users stay known, and a title left blank is no title.
+    #[test]
+    fn a_bidi_title_is_named_and_a_blank_one_dropped() {
+        let (mut db, root, _) = shared();
+        let folder = list(&mut db, LABEL, None).unwrap().papers[0].folder.clone();
+        let records = root.join(PAPERS_DIR).join(&folder).join("records");
+        for entry in std::fs::read_dir(&records).unwrap() {
+            let path = entry.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains("Trial 7"), "{text}");
+            std::fs::write(&path, text.replace("Trial 7", "\u{202e}")).unwrap();
+        }
+        let listing = list(&mut db, LABEL, None).unwrap();
+        let paper = &listing.papers[0];
+        assert_eq!(paper.title, None);
+        assert_eq!(paper.used_by, vec![OTHER.to_string()]);
+        assert!(paper.used_here && !paper.users_unknown, "{paper:?}");
+        assert_eq!(listing.problems.len(), 2, "{:?}", listing.problems);
+        assert!(
+            listing.problems.iter().all(|p| p.contains("BidiControl")),
+            "{:?}",
+            listing.problems
         );
         std::fs::remove_dir_all(root).ok();
     }
