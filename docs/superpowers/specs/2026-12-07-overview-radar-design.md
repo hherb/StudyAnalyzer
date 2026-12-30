@@ -141,10 +141,11 @@ there is one, otherwise the newest Evidence weight run. Another run's
 outcome is the same outcome when its **name and timepoint, normalised,
 are equal** (normalised: Unicode NFKC, lower case, the symbols
 `< > ≤ ≥ = + − ± %` kept as words of their own, every other
-non-alphanumeric character a space, whitespace collapsed; two absent
-timepoints are equal). That is strict on
-purpose (*my call*): a near miss shows as a mismatch, never as a silent
-wrong pairing; loosen it only when use shows the need.
+character that is no letter, digit or combining mark a space, whitespace
+collapsed; two absent timepoints are equal; since 2026-12-30 this is
+bmlib's `outcome_key`). That is strict on purpose (*my call*): a near miss
+shows as a mismatch, never as a silent wrong pairing; loosen it only when
+use shows the need.
 
 A run whose outcomes do not all match is marked under the radar: *‹model›
 chose other primary outcomes: ‹names›*. Its unmatched outcomes are listed,

@@ -12,6 +12,7 @@
 use std::collections::HashSet;
 
 use bmlib::db::{transaction_with, Db};
+use bmlib::quality::agreement::{outcome_key, OutcomeKey};
 use serde::Serialize;
 
 use crate::appraisal_rows::{appraisal, AppraisalState, StoredAppraisal};
@@ -21,9 +22,9 @@ use crate::evidence_store::{
 };
 use crate::evidence_view::{read_run_view, EvidenceRunView, OutcomeView};
 use crate::overview::{
-    appraisal_values, outcome_key, prisma_axes, prisma_values, retraction_axis, run_values,
-    transparency_axis, transparency_value, trial_axes, AxisValue, OutcomeKey, OverviewRadar,
-    OverviewShape, RadarOutcome, RadarTab, ShapeSource,
+    appraisal_values, prisma_axes, prisma_values, retraction_axis, run_values, transparency_axis,
+    transparency_value, trial_axes, AxisValue, OverviewRadar, OverviewShape, RadarOutcome,
+    RadarTab, ShapeSource,
 };
 use crate::prisma_view::prisma_run_view;
 use crate::retraction::RetractionView;
@@ -371,7 +372,7 @@ fn radar_outcome(name: &str, timepoint: Option<&str>) -> RadarOutcome {
     }
 }
 
-/// The matching key of a run's outcome.
+/// The matching key of a run's outcome, by bmlib's rule (§4.3).
 fn key_of(o: &OutcomeView) -> OutcomeKey {
     outcome_key(&o.name, o.timepoint.as_deref())
 }
@@ -585,7 +586,7 @@ fn prisma_radar(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::appraisal_store::tests::{answer_low, input, proposed};
     use crate::appraisal_store::{confirm, edit, save, start_appraisal, AppraisalEdit};
@@ -627,7 +628,7 @@ mod tests {
     }
 
     /// The paper-level retraction view the tests pass: clear.
-    fn clear() -> RetractionView {
+    pub(crate) fn clear() -> RetractionView {
         RetractionView {
             value: AxisValue::Category {
                 value: "clear".into(),

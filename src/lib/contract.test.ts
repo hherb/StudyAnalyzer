@@ -49,6 +49,8 @@ import {
   type EvidenceRunView,
   type EvidenceView,
   type ExportOutcome,
+  type ImportedFile,
+  type ImportOutcome,
   type Reviewer,
   type ReviewersView,
   type FactView,
@@ -226,6 +228,10 @@ const keysMatch: [
   SameKeys<typeof fixture.export_nothing_new, Extract<ExportOutcome, { status: "nothing_new" }>>,
   SameKeys<typeof fixture.export_cancelled, Extract<ExportOutcome, { status: "cancelled" }>>,
   SameKeys<typeof fixture.export_written, Extract<ExportOutcome, { status: "written" }>>,
+  SameKeys<typeof fixture.imported_file, ImportedFile>,
+  SameKeys<typeof fixture.import_imported, Extract<ImportOutcome, { status: "imported" }>>,
+  SameKeys<typeof fixture.import_already, Extract<ImportOutcome, { status: "already_imported" }>>,
+  SameKeys<typeof fixture.import_not_imported, Extract<ImportOutcome, { status: "not_imported" }>>,
   SameKeys<NonNullable<typeof fixture.evidence_view.current>, EvidenceRunView>,
   SameKeys<(typeof fixture.evidence_view.earlier)[number], EvidenceRunSummary>,
   SameKeys<typeof fixture.evidence_run_assessed, EvidenceRunView>,
@@ -301,6 +307,7 @@ const keysMatch: [
   SameKeys<typeof fixture.library_listing_empty, LibraryListing>,
 ] = [
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+  true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
@@ -496,6 +503,12 @@ describe("the Rust↔TS contract", () => {
     const outcomes = [fixture.export_nothing_new, fixture.export_cancelled, fixture.export_written];
     expect(outcomes.map((o) => o.status)).toEqual(tags);
     expect(exportNotice(fixture.export_written as ExportOutcome)).toEqual(expect.any(String));
+  });
+
+  test("the import outcomes carry the tags the frontend branches on", () => {
+    const tags: ImportOutcome["status"][] = ["imported", "already_imported", "not_imported"];
+    const outcomes = [fixture.import_imported, fixture.import_already, fixture.import_not_imported];
+    expect(outcomes.map((o) => o.status)).toEqual(tags);
   });
 
   test("the source kinds are Rust's names", () => {
@@ -824,6 +837,9 @@ describe("the Rust↔TS contract", () => {
       api.giveConsent(true),
       api.withdrawConsent(),
       api.exportAppraisals(false),
+      api.importedAppraisals(),
+      api.importAppraisals(),
+      api.removeImportedAppraisals(1),
       api.appraisal(1, 0),
       api.startAppraisal("p1"),
       api.confirmAppraisal(1, { design: "rct", rct_layout: "parallel", outcomes: [] }),

@@ -366,7 +366,7 @@ dependencies = [
 [[package]]
 name = "bmlib"
 version = "0.6.0"
-source = "git+https://github.com/hherb/bmlib?rev=50355658#50355658feb60fafb6fa90f186dff0046beae30c"
+source = "git+https://github.com/hherb/bmlib?rev=48853101#48853101e63f972e6ab047a0e56dca6e3c03f003"
 dependencies = [
  "chrono",
  "csv",
@@ -4130,7 +4130,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "unicode-normalization",
  "url",
  "uuid",
 ]

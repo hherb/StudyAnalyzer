@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-29 (this session: step 1 of the agreement view, in
-bmlib; before it the re-pin to bmlib 0.15.0). Earlier sessions are in git
+_Last updated: 2026-12-30 (this session: step 2 of the agreement view, the
+import, and the re-pin to bmlib 0.15.1). Earlier sessions are in git
 history._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -20,9 +20,14 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `50355658`, bmlib
-  `main` at the release of 0.15.0 and crate 0.6.0 (PR #975's merge). **New
-  since the last pin** (`2e032dba`):
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `48853101`, bmlib
+  `main` after the release of 0.15.1 (PR #982's merge). **New since the last
+  pin** (`50355658`): `quality::agreement` and `risk_answer` (PR #981). The
+  Overview matches outcomes by bmlib's `outcome_key`, which keeps a combining
+  mark in its word where ours split at some. The rest of 0.15.1 (bmlib-ffi,
+  Python's markupever cap) changes nothing here.
+
+  From the pin before that (0.15.0, `50355658`):
   - bmlib #911: PRISMA's judgement type is `PrismaJudgement` and the
     transparency agent's `StatementJudgement`, renamed here; RoB 2's
     `Judgement` keeps its name. The stored and served words are the same;
@@ -42,7 +47,7 @@ Each merged phase's full notes are in git history (this file before
     U+2028 or U+2029 is no longer read (the clear then says *other users
     unknown*); our own label falls back to the app's name.
 
-  From the pins before (DECISIONS, *Quotes* and *Evidence weight*; #958's log
+  From the earlier pins (DECISIONS, *Quotes* and *Evidence weight*; #958's log
   lines and #963 changed nothing here):
   - bmlib #960: a RoB 2 domain 5 second look that says `found: false` beside a
     quote that is in the paper contradicts itself, so it is refused and asked
@@ -123,9 +128,13 @@ Each merged phase's full notes are in git history (this file before
   0.98 threshold.
 
   What each pin brought: `git log -p Cargo.toml` and this file's history.
-- **The agreement view is designed** and approved (2026-12-29;
-  `docs/superpowers/specs/2026-12-28-agreement-view-design.md`), and its
-  step 1 is built in bmlib (PR #981, open); nothing here uses it yet. It is
+- **The agreement view** (design
+  `docs/superpowers/specs/2026-12-28-agreement-view-design.md`, approved
+  2026-12-29) has its measure (step 1, bmlib PR #981) and its import (step 2:
+  Settings → *Reviewers* → *Imported appraisals*). **Nothing reads the
+  imported files yet**: the screen is step 3, so a release before it would
+  offer an import with no use. **Seen only in a browser with a mocked
+  backend**; the dialog is a hand check (`docs/HAND-CHECKS.md`). It is
   agreement between humans, machines, and humans and machines, to find
   systematic problems in either. Other reviewers come in only by their
   exported appraisal file; no senior role; opening the screen marks the
@@ -147,31 +156,36 @@ Each merged phase's full notes are in git history (this file before
   re-judged; the RoB 2 guidance PDF in `docs/smokescreens/private/` is CC
   BY-NC-ND and never committed); the Overview's radars, retraction and
   transparency axes; run progress bars; the Transparency tab; the reviews'
-  follow-ups (#189 to #206); and the re-pins to bmlib up to 0.15.0. Their
+  follow-ups (#189 to #206); and the re-pins to bmlib up to 0.15.1. Their
   hand checks are owed (`docs/HAND-CHECKS.md`).
 
 ## Next
 
-1. **The agreement view, step 2: import** (the design's §6 and §11), with
-   its own plan, once bmlib PRs #980 and #981 are merged, in that order, and
-   the pin moved. Step 1 is built there (plan
-   `2026-12-29-agreement-1-bmlib.md`; how to use it: bmlib's
-   `docs/manual/agreement.md`). The re-pin also drops `overview.rs`'s own
-   `outcome_key` for bmlib's, which keeps a combining mark in its word where
-   ours splits on some. Step 3, the screen with its mark, follows.
-2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export
-   URL, unconfirmed (the retraction hand check's first download would show
-   it). **#195** keeps what has no use yet: `check_shape` goes by today's
-   statements (due when a prompt version adds one); a second `open`
-   resolving before the first's automatic run (nothing reaches it today).
-   Its unreadable earlier run is a note
-   (the error kind `unreadable`) in the Transparency tab and, with **#241**,
-   in the Evidence tab, where it sits above the tab's sides so a blind
-   reviewer sent there by the Overview sees it (the builder's call;
-   DECISIONS, *Transparency* and *Evidence weight*). **Not seen on screen**
+1. **The agreement view, step 3: the screen** with its mark (the design's §8
+   and §9), with its own plan. It builds on `imported_record_sets`
+   (`appraisal_import.rs`) and `own_record_set` (`appraisal_export.rs`,
+   whose `left_out` it must say) and on bmlib's `agreement_report` (how to use
+   it: bmlib's `docs/manual/agreement.md`; `same_paper` is the rule for §9's
+   mark). DECISIONS, *Agreement view: import*. Use the `dataviz` skill for
+   anything drawn. From PR #247's review: `AgreementReport` serialises each
+   rater's whole UUID, so the screen needs a view of its own; §7 wants the
+   screen to name a record the file cannot hold, but a writer's refusal gives
+   only its place in the file; and `imported_record_sets`' error, which can
+   carry a reviewer's name, would reach the log.
+2. **Open follow-ups.** bmlib **#984**: its appraisal file reader limits
+   neither a reviewer's name nor the file text a refusal quotes. **#189**
+   keeps one item: a 3xx from the export URL, unconfirmed (the retraction
+   hand check's first download would show it). **#195** keeps what has no use
+   yet: `check_shape` goes by today's statements (due when a prompt version
+   adds one); a second `open` resolving before the first's automatic run
+   (nothing reaches it today). Its unreadable earlier run is a note (the
+   error kind `unreadable`) in the Transparency tab and, with **#241**, in
+   the Evidence tab, where it sits above the tab's sides so a blind reviewer
+   sent there by the Overview sees it (the builder's call; DECISIONS,
+   *Transparency* and *Evidence weight*). **Not seen on screen**
    (`docs/HAND-CHECKS.md`). PICO and PRISMA have no such note: a damaged run
-   of theirs fails the view (no issue; none was asked for).
-   That a newer build's run reads *earlier prompt* stays (the maintainer's call,
+   of theirs fails the view (no issue; none was asked for). That a newer
+   build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 3. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
@@ -229,9 +243,6 @@ hand-off and phase 2's click-throughs) are in
   points to risk for 1.1, 1.2, 2.5, 2.6, 3.1, 3.2 and 5.1, *Yes* for the
   other 15, read from the colours of the RoB 2 guidance (pages 17, 28, 29,
   45, 54, 63 and 64).
-- **Decide on a bmlib 0.15.1** (bmlib #979): a fresh install of
-  `bmlib[html]` 0.15.0 gets markupever 1.0.0 and cannot convert HTML.
-  PR #980 fixes `main`. Python only; StudyAnalyzer is not affected.
 - **Approve the design**, or note what changes.
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts

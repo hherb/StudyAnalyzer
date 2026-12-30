@@ -60,7 +60,7 @@ export function consentLine(name: string, consentedAt: string): string {
 }
 
 /** `n` with its noun, plural unless one: `1 appraisal`, `2 machine runs`. */
-function counted(n: number, noun: string): string {
+export function counted(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 

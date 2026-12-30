@@ -1,7 +1,6 @@
-//! The Overview's pure core (design 2026-12-07, §4.2 and §4.3): the types
-//! the radars are made of, outcome matching, and turning the views the other
-//! tabs already make into axis values. No database here; the store side
-//! assembles these.
+//! The Overview's pure core (design 2026-12-07, §4.2): the types the radars
+//! are made of, and turning the views the other tabs already make into axis
+//! values. No database here; the store side assembles these.
 //!
 //! No new score is made: every value is a judgement a tab already makes,
 //! on its own scale, and a gap is never a zero ([`AxisValue::NotAssessed`]).
@@ -9,7 +8,6 @@
 use bmlib::quality::prisma2020_checklist::{ChecklistSection, CHECKLIST};
 use bmlib::quality::{Domain, Judgement};
 use serde::Serialize;
-use unicode_normalization::UnicodeNormalization;
 
 use crate::appraisal::effective;
 use crate::appraisal_rows::StoredVersion;
@@ -157,44 +155,6 @@ pub struct OverviewRadar {
     pub axes: Vec<AxisSpec>,
     /// Its shapes.
     pub shapes: Vec<OverviewShape>,
-}
-
-/// An outcome's name and timepoint, normalised (§4.3); equal keys are the
-/// same outcome. Fields are private so a key only comes from [`outcome_key`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OutcomeKey {
-    name: String,
-    timepoint: Option<String>,
-}
-
-/// The symbols an outcome's name keeps, each as a word of its own: they tell
-/// apart outcomes such as *HbA1c <7%* and *HbA1c ≥7%*, or *CD4+* and *CD4−*.
-const OUTCOME_SYMBOLS: [char; 9] = ['<', '>', '≤', '≥', '=', '+', '−', '±', '%'];
-
-/// NFKC, lower case, each of [`OUTCOME_SYMBOLS`] a word of its own, every
-/// other non-alphanumeric character a space, whitespace runs collapsed,
-/// trimmed.
-fn normalise(text: &str) -> String {
-    let mut spaced = String::new();
-    for c in text.nfkc().flat_map(char::to_lowercase) {
-        if c.is_alphanumeric() {
-            spaced.push(c);
-        } else if OUTCOME_SYMBOLS.contains(&c) {
-            spaced.extend([' ', c, ' ']);
-        } else {
-            spaced.push(' ');
-        }
-    }
-    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// The matching key of an outcome (§4.3). A blank timepoint is absent, so two
-/// absent timepoints are equal.
-pub fn outcome_key(name: &str, timepoint: Option<&str>) -> OutcomeKey {
-    OutcomeKey {
-        name: normalise(name),
-        timepoint: timepoint.map(normalise).filter(|t| !t.is_empty()),
-    }
 }
 
 /// The radius of category `index_from_worst` of `count`: (*i*+1)/*n*, so the
@@ -587,34 +547,6 @@ mod tests {
             value: value.into(),
             position,
         }
-    }
-
-    /// Case, NFKC, punctuation and spacing do not matter; symbols that change
-    /// the meaning, and the timepoint, do.
-    #[test]
-    fn outcome_keys() {
-        assert_eq!(
-            outcome_key("HbA1c, change", Some("12 Weeks")),
-            outcome_key("hba1c change", Some("12 weeks"))
-        );
-        assert_eq!(outcome_key("ﬁbrosis", None), outcome_key("fibrosis", None));
-        // A paper read from JATS prints the subscript (bmlib #952); a model may not.
-        assert_eq!(outcome_key("HbA₁c", None), outcome_key("HbA1c", None));
-        assert_ne!(outcome_key("IL-6", None), outcome_key("IL-β", None));
-        assert_eq!(outcome_key("x", None), outcome_key("x", Some("  ")));
-        assert_ne!(outcome_key("x", None), outcome_key("x", Some("6 months")));
-        assert_ne!(
-            outcome_key("HbA1c <7%", None),
-            outcome_key("HbA1c ≥7%", None)
-        );
-        assert_ne!(
-            outcome_key("CD4+ count", None),
-            outcome_key("CD4− count", None)
-        );
-        assert_eq!(
-            outcome_key("HbA1c<7 %", None),
-            outcome_key("hba1c < 7%", None)
-        );
     }
 
     /// Category *i* of *n* sits at (*i*+1)/*n*.

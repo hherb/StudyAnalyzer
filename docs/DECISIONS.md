@@ -457,8 +457,8 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
 
 - **Reviewers** (migration 18, `reviewers.rs`) have a name (trimmed, 1 to 80
   characters, unique without case by `name_key`), a UUID made once and never
-  sent to the webview, and an expertise slug (`EXPERTISE_LEVELS`, bmlib's
-  file has the same four; text, no enum, shown as stored; the contract
+  sent whole to the webview, and an expertise slug (`EXPERTISE_LEVELS`,
+  bmlib's file has the same four; text, no enum, shown as stored; the contract
   fixture pins the webview's list to it). None is ever deleted. The current
   one is the setting `current_reviewer`; one that names no reviewer reads as
   none, and the tab asks.
@@ -641,6 +641,41 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
 - **Phones** refuse the export in words (`cfg(not(desktop))`); the share
   sheet is the main design's phase 4.
 
+## Agreement view: import (plan `2026-12-30-agreement-2-import.md`)
+
+- **An imported file is kept whole, in its row** (`appraisal_import.rs`,
+  migration 23, `imported_appraisal_files`): the text as received, its
+  SHA-256 (unique) and what the list shows. The list never reads the text.
+  Imports refer to no other table and belong to the install: no reviewer
+  needs to be chosen to import or remove one.
+- **Only the agreement view may read them** (`imported_record_sets`). They
+  never reach the Evidence tab, compare, the run picker, the Overview or an
+  export.
+- **Each chosen file has its own outcome** (`ImportOutcome`): imported,
+  already imported on a date (the same bytes), or not imported with the
+  reason (bmlib's `<path>: <reason>` when its reader refused the file, else
+  the app's own message). One bad file stops none of the others. Settings
+  cannot be left while an import or a removal runs, so the outcomes are seen.
+- **A stored file that can no longer be read**, or whose text no longer has
+  its SHA-256, fails `imported_record_sets` whole, naming its reviewer and
+  export time (which the list and the removal question show to the minute),
+  so it can be removed by hand. It is never skipped.
+- **The webview gets a label, not an ID**: the name the file carries, else
+  *Reviewer* and the ID's first eight characters, as bmlib's report says.
+  File names, labels and reasons are a file's own text, so the list and the
+  removal question wrap them in `<bdi>`.
+- **This install's side is `own_record_set`** (`appraisal_export.rs`): the
+  selection of *Export all* (`reviewer_records`, shared with `build_export`),
+  under the local name and with no time, which bmlib takes as the latest. It
+  needs no consent and records no export. It goes through bmlib's writer
+  (with a stand-in consent; the bytes are dropped), so a record the file
+  cannot hold is an error. One the writer refuses is named only by its place
+  in the file, and the log lists the UUIDs. `left_out` counts the answers the
+  rules no longer allow; the screen must say it.
+- **Outcomes are matched by bmlib's `outcome_key`**, in the Overview too:
+  a combining mark stays in its word, and a name of symbols alone is its own
+  key.
+
 ## Overview (plan `2026-12-07-overview-1-tab.md`)
 
 - **Axes and scales** (`overview.rs`; design §4.2). A trial radar has
@@ -676,11 +711,12 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   not drawn: ‹error›*) and the rest draws. A stored ladder counts as
   damaged by the Evidence tab's rule (`stored_ladder`: whole or not at
   all), never as a quiet gap on precision.
-- **Outcome matching is strict**: NFKC, lower case, `< > ≤ ≥ = + − ± %`
-  kept as words of their own (so *HbA1c <7%* is not *HbA1c ≥7%*), every
-  other non-alphanumeric character a space, whitespace collapsed; name and
-  timepoint equal (two absent timepoints are equal). A run whose outcomes
-  differ gets a note naming them, never a fuzzy match.
+- **Outcome matching is strict** (bmlib's `outcome_key`): NFKC, lower case,
+  `< > ≤ ≥ = + − ± %` kept as words of their own (so *HbA1c <7%* is not *HbA1c
+  ≥7%*), every other character that is no letter, digit or combining mark a
+  space, whitespace collapsed; name and timepoint equal (two absent timepoints
+  are equal). A run whose outcomes differ gets a note naming them, never a
+  fuzzy match.
 - **Every drawn run holding a RoB 2 result is marked shown**, not only when
   the reference needs it: whatever the tab shows of a run is recorded. A
   model listed as hidden draws no older run and gets no note from one. The

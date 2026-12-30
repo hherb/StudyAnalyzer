@@ -6,10 +6,11 @@
    * one is there is ever shown), the shared paper library
    * (`LibrarySetting`, which reads and stores its own setting), the
    * reviewers of this install (`Reviewers`, read here on mount) with the
-   * export of the current one's appraisals (`ReviewerExport`), the contact
-   * email for the full-text sources, and the debugging switch. The model
-   * part reads and stores its settings itself and passes every failure to
-   * `onerror`, already logged.
+   * export of the current one's appraisals (`ReviewerExport`) and the files
+   * imported from others (`ImportedAppraisals`), the contact email for the
+   * full-text sources, and the debugging switch. The model part reads and
+   * stores its settings itself and passes every failure to `onerror`,
+   * already logged.
    * `email`: the stored contact email; `onsave` stores a new one.
    * `keepMismatched`: the stored debugging setting, `null` while unknown (the
    *   switch is then disabled); `onkeepmismatched` stores a new value.
@@ -21,6 +22,7 @@
   import LibrarySetting from "./LibrarySetting.svelte";
   import Reviewers from "./Reviewers.svelte";
   import ReviewerExport from "./ReviewerExport.svelte";
+  import ImportedAppraisals from "./ImportedAppraisals.svelte";
   import { REVIEWER_LABELS } from "../lib/reviewers";
   import { keyStatus, modelChoices, parseContextTokens } from "../lib/interrogator";
 
@@ -58,6 +60,10 @@
   let saving = $state(false);
   /** Whether the Library setting is changing (Back waits for it). */
   let libraryBusy = $state(false);
+  /** Whether appraisal files are being imported or removed. */
+  let importBusy = $state(false);
+  /** Whether leaving would lose the report of a running change: *Back* and the email's *Save* both leave. */
+  let staying = $derived(libraryBusy || importBusy);
 
   /** Why the stored model's maximum could not be read (shown by the model field), or null. */
   let windowNote = $state<string | null>(null);
@@ -206,7 +212,7 @@
 
 <div class="screen">
   <!-- Held while the library changes: leaving would drop its report of what failed. -->
-  <button onclick={onback} disabled={libraryBusy}>← Back</button>
+  <button onclick={onback} disabled={staying}>← Back</button>
   <h2>Settings</h2>
   <h3>Model</h3>
   {#if llm?.keychain_error}<p class="warn" role="status">{llm.keychain_error}</p>{/if}
@@ -304,6 +310,7 @@
     <Reviewers view={reviewers} edit={true} busy={false} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
     <ReviewerExport view={reviewers} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
   {/if}
+  <ImportedAppraisals {onerror} bind:busy={importBusy} />
   <h3>Full-text sources</h3>
   <form
     onsubmit={(e) => {
@@ -314,7 +321,7 @@
     <label for="email">Contact email</label>
     <p class="muted">Europe PMC and Unpaywall ask for an address with each request.</p>
     <input id="email" type="email" bind:value />
-    <p><button class="primary">Save</button></p>
+    <p><button class="primary" disabled={staying}>Save</button></p>
   </form>
   <h3>Debugging</h3>
   <!-- The label text is KEEP_MISMATCHED_LABEL in Rust's config, which error messages quote (a test there checks it). -->

@@ -11,6 +11,7 @@ mod error;
 mod evidence_commands;
 mod grants;
 mod handoff;
+mod import_commands;
 mod overview_commands;
 mod retraction_commands;
 mod reviewer_commands;
@@ -240,6 +241,9 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         reviewer_commands::set_reviewer_blinding,
         reviewer_commands::withdraw_consent,
         reviewer_commands::export_appraisals,
+        import_commands::imported_appraisals,
+        import_commands::import_appraisals,
+        import_commands::remove_imported_appraisals,
         appraisal_commands::appraisal,
         appraisal_commands::start_appraisal,
         appraisal_commands::confirm_appraisal,
