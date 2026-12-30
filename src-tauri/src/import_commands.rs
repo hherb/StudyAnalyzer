@@ -165,14 +165,14 @@ pub async fn remove_imported_appraisals<R: Runtime>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::commands::tests::{not_stored, temp_state};
     use crate::error::ErrorKind;
 
     /// An appraisal file that holds no record, from the reviewer `uuid`: the
     /// least bmlib's reader accepts.
-    fn empty_file(uuid: &str) -> String {
+    pub(crate) fn empty_file(uuid: &str) -> String {
         serde_json::json!({
             "format": "bmlib.rob_appraisals",
             "format_version": 1,

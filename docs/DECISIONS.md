@@ -689,16 +689,25 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   appraisal withholds the screen; else papers not yet marked are said and
   nothing is marked; `open` marks, then the report is served. A stored import
   that cannot be read fails it all, with no mark.
-- **The mark is read once**, by `start_appraisal`. No stored appraisal changes.
-  The Evidence tab's choice says that an appraisal will not count as blind
+- **The mark decides blindness only as an appraisal starts**
+  (`start_appraisal`). No stored appraisal changes. The Evidence tab's choice
+  says that an appraisal will not count as blind
   (`EvidenceView::seen_in_agreement`); its other entry rules do not read it.
+- **A paper with no identifier is known by its text's SHA-256 alone** (design
+  §4.3), so a mark of one no longer matches once its text is re-derived.
 - **Withholding goes by the appraisal's row** (blind, not revealed, not set
-  aside), so a damaged one withholds too. It names the paper.
+  aside), so one with damaged answers withholds too. It names the paper with
+  its identifiers. With files imported, an open blind appraisal's paper whose
+  text cannot be read is an error naming that paper: the screen stays shut.
+- **Only the latest read shows** (`AgreementScreen`): a report read for the
+  reviewer before a switch is dropped, since the next one was given no notice
+  and has no mark for it.
 - **The webview adds nothing up.** Rust sends every table the screen can show,
   pooled and read by bmlib. While all raters are shown: one per machine
   against all humans, one per pair of machines (or a machine repeated), one of
   all human pairs. A rater or a pair chosen shows single pairs. Only the pool
-  of human pairs has no direction.
+  of human pairs has no direction. A pair nothing could be compared of is in
+  no table and no pool; *Left out* says why.
 - **Raters go to the webview by label**, never by ID; the reviewer appraising
   is marked as *you*, and a name two raters share is numbered.
 - **Own records that cannot be built** are a note in the report, which then

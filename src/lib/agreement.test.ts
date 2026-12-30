@@ -1,10 +1,15 @@
 import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
+import AgreementCounts from "../components/AgreementCounts.svelte";
 import AgreementGroupTable from "../components/AgreementGroup.svelte";
+import AgreementReportView from "../components/AgreementReport.svelte";
 import {
+  AGREEMENT_LABELS,
+  EMPTY_LABELS,
   conformanceLine,
   groupsShown,
   groupTitle,
+  itemLabel,
   leftOutByReason,
   noticeText,
   outcomeName,
@@ -16,6 +21,7 @@ import {
   reportLine,
   rowNotes,
   sideNames,
+  valueLabel,
 } from "./agreement";
 import type { AgreementGroup, AgreementKind, AgreementReport } from "./api";
 import fixture from "./fixtures/ipc_contract.json";
@@ -130,6 +136,16 @@ describe("the figures", () => {
     expect(conformanceLine(report.conformance[0])).toBe(
       "3 of 70 verdicts depart from the rules (domains 2 of 60, overall 1 of 10)",
     );
+    expect(conformanceLine({ ...report.conformance[0], domain_departures: 0 })).toContain("1 of 70 verdicts departs");
+  });
+
+  test("an item and its values are named as the Evidence tab names them", () => {
+    expect(itemLabel("overall")).toBe("Overall verdict");
+    expect(itemLabel("D1")).not.toBe("D1");
+    expect(itemLabel("1.1")).toBe("1.1");
+    const [verdict, , question] = report.items;
+    expect(verdict.values.map((v) => valueLabel(verdict, v))).toEqual(["Low", "Some concerns", "High"]);
+    expect(question.values.map((v) => valueLabel(question, v)).slice(0, 2)).toEqual(["Yes", "Probably yes"]);
   });
 });
 
@@ -158,16 +174,19 @@ test("the notice says how many papers and what opening costs", () => {
   expect(noticeText(3)).toContain("will not count as blind");
 });
 
+/** Rendered HTML without Svelte's markers and with single spaces. */
+const plain = (rendered: { body: string }) => rendered.body.replace(/<!--.*?-->/g, "").replace(/\s+/g, " ");
+
 describe("a table", () => {
   /** Table `group` rendered with the fixture's items. */
   const html = (group: AgreementGroup) =>
-    render(AgreementGroupTable, { props: { group, items: report.items, names } })
-      .body.replace(/<!--.*?-->/g, "")
-      .replace(/\s+/g, " ");
+    plain(render(AgreementGroupTable, { props: { group, items: report.items, names } }));
 
   test("every percentage stands beside its counts, with both directions", () => {
     const body = html(report.groups[0]);
     expect(body).toContain("Overall verdict");
+    // 2 papers, 6 comparisons.
+    expect(body).toMatch(/>2<\/td> ?<td[^>]*>6<\/td>/);
     // 3 of 6 the same; the machine is stricter twice, the humans once.
     expect(body).toMatch(/>6<\/td> ?<td[^>]*>50 % <span[^>]*>\(3\)<\/span><\/td> ?<td[^>]*>2<\/td> ?<td[^>]*>1<\/td>/);
     expect(body.match(/stricter/g)).toHaveLength(2);
@@ -175,5 +194,44 @@ describe("a table", () => {
 
   test("a pool within one class shows no direction", () => {
     expect(html({ ...report.groups[1], a: [1, 2], b: [1, 2], directed: false })).not.toContain("stricter");
+  });
+});
+
+test("the counts have side A down and side B across", () => {
+  const [row] = report.groups[0].rows;
+  const body = plain(
+    render(AgreementCounts, { props: { row, item: report.items[0], sides: ["Machine", "Human"] as [string, string] } }),
+  );
+  const cells = (label: string) =>
+    [...body.split(new RegExp(`<th scope="row"[^>]*>${label}</th>`))[1].split("</tr>")[0].matchAll(/>(\d+)<\/td>/g)].map((m) => +m[1]);
+  // The machine said High where the humans said Low twice, and Some concerns where they said High once.
+  expect([cells("Low"), cells("Some concerns"), cells("High")]).toEqual([
+    [3, 0, 0],
+    [0, 0, 1],
+    [2, 0, 0],
+  ]);
+});
+
+describe("the report", () => {
+  /** The fixture's report, with `over`, rendered. */
+  const html = (over: Partial<AgreementReport> = {}) =>
+    plain(render(AgreementReportView, { props: { report: { ...report, ...over } } }));
+
+  test("says why the reader's own records are missing, and then never that nothing was left out", () => {
+    const bare = { left_out: [], own_left_out: 0 };
+    const missing = html({ ...bare, own_error: "appraisal 3 has no UUID" });
+    expect(missing).toContain(AGREEMENT_LABELS.ownError);
+    expect(missing).toContain("appraisal 3 has no UUID");
+    expect(missing).not.toContain(AGREEMENT_LABELS.nothingLeftOut);
+    const whole = html({ ...bare, own_error: null });
+    expect(whole).toContain(AGREEMENT_LABELS.nothingLeftOut);
+    expect(whole).not.toContain(AGREEMENT_LABELS.ownError);
+  });
+
+  test("says where files come from while there are none, and what a comparison with no table lacks", () => {
+    expect(html()).not.toContain(AGREEMENT_LABELS.sources);
+    const empty = html({ files: 0, groups: [] });
+    expect(empty).toContain(AGREEMENT_LABELS.sources);
+    expect(empty).toContain(EMPTY_LABELS.mixed);
   });
 });

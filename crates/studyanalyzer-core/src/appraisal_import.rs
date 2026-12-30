@@ -3,7 +3,7 @@
 //! the row holds its whole text and what the list shows of it. An import
 //! belongs to the install, not to a reviewer, and is removed only by hand.
 //!
-//! Only the agreement view reads these files ([`imported_record_sets`]).
+//! Only the agreement view reads these files (`imported_record_sets`).
 //! Nothing here may reach the Evidence tab, compare, the run picker, the
 //! Overview or an export.
 
@@ -178,10 +178,11 @@ pub fn remove_import(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
 /// The record set of every imported file, in the order they were imported, for
 /// bmlib's `agreement_report`. A stored file that can no longer be read, or is
 /// not what was imported (by its SHA-256), is [`StoreError::Corrupt`] with the
-/// times of its export and import, by which the list shows it, so that it can
-/// be removed by hand; it is never skipped. The message leaves its reviewer
-/// out: it reaches the log.
-pub fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreError> {
+/// times of its export and import, so that it can be found in the list (which
+/// shows the first to the minute and the day of the second) and removed by
+/// hand; it is never skipped. The message leaves its reviewer out: it reaches
+/// the log.
+pub(crate) fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreError> {
     fetch_all(
         db,
         "SELECT sha256, exported_at, imported_at, content

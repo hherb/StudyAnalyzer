@@ -2,8 +2,8 @@
   /**
    * One table of the Agreement screen (design 2026-12-28, §8): a pair of
    * raters, or several pairs added up, with a row per item. Each percentage
-   * stands beside its counts. A row's button opens the item's counts, value by
-   * value, with what the figures leave unsaid (`rowNotes`).
+   * stands beside its counts. A row's button opens the item's counts
+   * (`AgreementCounts`).
    * `group`: the table; `items`: the report's items, for wording and values;
    * `names`: every rater's name (`raterNames`).
    */
@@ -13,10 +13,9 @@
     groupTitle,
     itemLabel,
     percent,
-    rowNotes,
     sideNames,
-    valueLabel,
   } from "../lib/agreement";
+  import AgreementCounts from "./AgreementCounts.svelte";
 
   let { group, items, names }: { group: AgreementGroup; items: AgreementItem[]; names: string[] } = $props();
 
@@ -66,24 +65,7 @@
           {#if open[row.item] && item}
             <tr class="detail">
               <td colspan={columns}>
-                {#if item.question}<p>{item.question}</p>{/if}
-                <table class="counts">
-                  <thead>
-                    <tr>
-                      <td><bdi>{sides[0]}</bdi> ↓ / <bdi>{sides[1]}</bdi> →</td>
-                      {#each item.values as v}<th scope="col">{valueLabel(item, v)}</th>{/each}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each item.values as v, i}
-                      <tr>
-                        <th scope="row">{valueLabel(item, v)}</th>
-                        {#each row.tally.counts[i] as n, j}<td class="n" class:same={i === j}>{n}</td>{/each}
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-                {#each rowNotes(row, sides) as note}<p class="muted">{note}</p>{/each}
+                <AgreementCounts {row} {item} {sides} />
               </td>
             </tr>
           {/if}
@@ -143,13 +125,5 @@
   }
   .detail > td {
     padding-left: 1.8rem;
-  }
-  .detail p {
-    margin: 0.35rem 0;
-    max-width: 45rem;
-  }
-  .counts .same {
-    font-weight: 700;
-    background: var(--bubble-bg);
   }
 </style>

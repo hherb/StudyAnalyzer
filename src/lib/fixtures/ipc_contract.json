@@ -207,6 +207,55 @@
               }
             }
           ]
+        },
+        {
+          "a": [
+            0
+          ],
+          "b": [
+            0
+          ],
+          "directed": true,
+          "kind": "machines",
+          "overview": true,
+          "rows": [
+            {
+              "item": "D1",
+              "reading": {
+                "a_higher_risk": 0,
+                "b_higher_risk": 1,
+                "comparisons": 1,
+                "ni_against_answer": null,
+                "same": 0,
+                "same_collapsed": null
+              },
+              "tally": {
+                "counts": [
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ]
+                ],
+                "only_a": 1,
+                "only_b": 0,
+                "papers": [
+                  1
+                ],
+                "text_differs": 1
+              }
+            }
+          ]
         }
       ],
       "items": [
@@ -312,7 +361,34 @@
   },
   "agreement_withheld": {
     "papers": [
-      "Trial 😀"
+      {
+        "dois": [
+          "10.1/x"
+        ],
+        "pmc_ids": [
+          "PMC1"
+        ],
+        "pmids": [
+          "1"
+        ],
+        "pprs": [],
+        "texts": [
+          "ab"
+        ],
+        "title": "Trial 😀"
+      },
+      {
+        "dois": [],
+        "pmc_ids": [],
+        "pmids": [],
+        "pprs": [
+          "PPR1"
+        ],
+        "texts": [
+          "cd"
+        ],
+        "title": null
+      }
     ],
     "status": "withheld"
   },

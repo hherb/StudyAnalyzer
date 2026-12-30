@@ -158,12 +158,19 @@ names another build.
         *humans with humans*) shows its tables or what is missing; *Raters*
         narrows to one rater and to one pair;
   - [ ] a row opens to its counts; the figures match those of bmlib's Python
-        `agreement_report` on the same files;
+        `agreement_report` on the imported files and the reviewer's own
+        *Export all*;
   - [ ] a paper only the file holds, opened here afterwards: Evidence says the
         appraisal will not count as blind, and it is headed *(not blind)*;
   - [ ] a blind appraisal open on a paper a file holds: the screen names the
-        paper and shows nothing else; saved, it opens;
-  - [ ] as a second reviewer the notice comes again;
+        paper and shows nothing else; once it is saved the notice comes, and
+        *Open* shows the report;
+  - [ ] as a second reviewer the notice comes again, also when *Switch* is
+        used right after the first one's report;
+  - [ ] a damaged import (append a space to its `content` in
+        `imported_appraisal_files`): the message says which file, and *Try
+        again* is there; with the file removed in Settings, *Back* opens the
+        screen and the message is gone;
   - [ ] many machines, long model names, dark mode.
 - **Hand check of the export**, on a database that holds a saved appraisal
   and a shown run:

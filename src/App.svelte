@@ -482,7 +482,7 @@
     />
   {/key}
 {:else if screen === "agreement"}
-  <Agreement onerror={showError} onback={toStart} />
+  <Agreement onread={() => (error = null)} onerror={showError} onback={toStart} />
 {:else if screen === "settings"}
   <Settings
     {email}

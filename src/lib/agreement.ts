@@ -29,6 +29,8 @@ export const AGREEMENT_LABELS = {
   onePair: "One pair",
   open: "Open",
   back: "Back",
+  failed: "The report could not be read.",
+  retry: "Try again",
   withheld: "You have a blind appraisal open of a paper the imported files hold:",
   withheldHelp:
     "The files hold other people's answers to it. Finish that appraisal or set it aside, then open this screen again.",
@@ -41,6 +43,7 @@ export const AGREEMENT_LABELS = {
   rules: "Rules followed",
   leftOut: "Left out",
   nothingLeftOut: "Nothing was left out.",
+  onlyOwnLeftOut: "Your own records, as said above.",
   ownError: "Your own records are not in this report, which rests on the imported files alone:",
 } as const;
 
@@ -53,9 +56,9 @@ export const KIND_LABELS: Record<AgreementKind, string> = {
 
 /** What a comparison with no table says is missing. */
 export const EMPTY_LABELS: Record<AgreementKind, string> = {
-  mixed: "No paper appraised by a reviewer and assessed by a machine yet.",
-  machines: "No paper assessed by two machines, or twice by one, yet.",
-  humans: "No paper appraised by two reviewers yet.",
+  mixed: "No paper yet on which a reviewer's appraisal and a machine's assessment can be compared.",
+  machines: "No paper yet on which two assessments by machines can be compared.",
+  humans: "No paper yet on which two reviewers' appraisals can be compared.",
 };
 
 /** Why something was not compared, by bmlib's name for it. */

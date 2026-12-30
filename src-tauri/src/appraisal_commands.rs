@@ -170,9 +170,10 @@ fn start_appraisal_with(s: &AppState, paper_id: &str) -> Result<AppraisalView, C
 }
 
 /// *Appraise it yourself (first)*: starts the reviewer's appraisal of the
-/// paper, blind only if no run of it was shown to them. Its paired run is
-/// started by [`run_appraisal`]. A paper the reviewer has an open appraisal
-/// of is `invalid_input`.
+/// paper, blind only if no run of it was shown to them and they have not seen
+/// the paper on the Agreement screen. Its paired run is started by
+/// [`run_appraisal`]. A paper the reviewer has an open appraisal of is
+/// `invalid_input`.
 #[tauri::command]
 pub async fn start_appraisal<R: Runtime>(
     app: AppHandle<R>,

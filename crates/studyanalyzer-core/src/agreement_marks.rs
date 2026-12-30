@@ -10,7 +10,7 @@
 //! mark is never changed or removed.
 
 use bmlib::db::{execute, fetch_all, Db, Value};
-use bmlib::quality::agreement::same_paper;
+use bmlib::quality::agreement::{same_paper, Paper};
 use bmlib::quality::appraisal_file::{PaperRef, TextRef};
 
 use crate::export_map::paper_ref;
@@ -133,15 +133,20 @@ pub fn seen_in_agreement(
     Ok(seen.iter().any(|m| same_paper(m, &r)))
 }
 
-/// The titles of the papers of `refs` of which reviewer `reviewer` has a blind
-/// appraisal neither revealed nor set aside: the agreement view would show
-/// them other people's answers before their own are given. Only the
-/// appraisal's row is read, so a damaged one counts too.
+/// The papers of `refs` of which reviewer `reviewer` has a blind appraisal
+/// neither revealed nor set aside: the agreement view would show them other
+/// people's answers before their own are given. Of the appraisal only its row
+/// is read, so one with damaged answers counts too. Its paper's text must be
+/// readable, since the text may be all that tells the paper: one that is not
+/// is [`StoreError::Corrupt`] naming the paper.
 pub fn withholding(
     db: &mut dyn Db,
     reviewer: ReviewerId,
     refs: &[&PaperRef],
-) -> Result<Vec<String>, StoreError> {
+) -> Result<Vec<Paper>, StoreError> {
+    if refs.is_empty() {
+        return Ok(Vec::new());
+    }
     let open = fetch_all(
         db,
         "SELECT a.paper_id, a.canonical_id, p.title FROM evidence_appraisals a
@@ -151,15 +156,28 @@ pub fn withholding(
          ORDER BY a.id",
         &[Value::from(reviewer)],
     )?;
-    let mut titles = Vec::new();
+    let mut papers = Vec::new();
     for row in &open {
         let paper = PaperId(row.get_str("paper_id")?.to_string());
-        let r = reference(db, &paper, row.get_i64("canonical_id")?)?;
+        let title = row.get_str("title")?;
+        let r = reference(db, &paper, row.get_i64("canonical_id")?).map_err(|e| match e {
+            StoreError::Corrupt(m) => StoreError::Corrupt(format!(
+                "the text of “{title}”, which you have a blind appraisal open of: {m}"
+            )),
+            e => e,
+        })?;
         if refs.iter().any(|x| same_paper(x, &r)) {
-            titles.push(row.get_str("title")?.to_string());
+            papers.push(Paper {
+                pmids: r.pmid.into_iter().collect(),
+                pprs: r.ppr.into_iter().collect(),
+                dois: r.doi.into_iter().collect(),
+                pmc_ids: r.pmc_id.into_iter().collect(),
+                title: r.title,
+                texts: vec![r.text.sha256],
+            });
         }
     }
-    Ok(titles)
+    Ok(papers)
 }
 
 #[cfg(test)]
@@ -260,6 +278,40 @@ mod tests {
         assert!(seen_in_agreement(&mut c, &p, cid, a).unwrap());
     }
 
+    /// A paper is known again by whichever identifier it has, on another text.
+    #[test]
+    fn a_mark_holds_every_identifier() {
+        for (kind, id, column) in [
+            ("pmid", "7", "pmid"),
+            ("ppr", "PPR7", "pmid"),
+            ("doi", "10.1/x", "doi"),
+            ("pmc_id", "PMC7", "pmc_id"),
+        ] {
+            let mut c = open_memory_store().unwrap();
+            let a = me(&mut c);
+            let (p, cid) = paper_with_text(&mut c);
+            execute(&mut c, "UPDATE papers SET pmid = NULL", &[]).unwrap();
+            let sql = format!("UPDATE papers SET {column} = ?");
+            execute(&mut c, &sql, &[Value::from(id)]).unwrap();
+            let mut r = paper(None, None, "elsewhere");
+            match kind {
+                "pmid" => r.pmid = Some(id.into()),
+                "ppr" => r.ppr = Some(id.into()),
+                "doi" => r.doi = Some(id.into()),
+                _ => r.pmc_id = Some(id.into()),
+            }
+            mark_seen(&mut c, a, &[&r]).unwrap();
+            assert!(seen_in_agreement(&mut c, &p, cid, a).unwrap(), "{kind}");
+            assert!(unseen(&mut c, a, &[&r]).unwrap().is_empty(), "{kind}");
+        }
+    }
+
+    /// The PMIDs of the papers of `refs` that withhold the view from `who`.
+    fn withheld(c: &mut Connection, who: ReviewerId, refs: &[&PaperRef]) -> Vec<String> {
+        let papers = withholding(c, who, refs).unwrap();
+        papers.into_iter().flat_map(|p| p.pmids).collect()
+    }
+
     /// Only the reviewer's own blind appraisal, neither revealed nor set
     /// aside, of a paper among the references withholds the view.
     #[test]
@@ -271,14 +323,41 @@ mod tests {
         let held = paper(Some("1"), None, "elsewhere");
         let elsewhere = paper(Some("2"), None, "elsewhere");
         let first = start_appraisal(&mut c, &p, a).unwrap();
-        assert_eq!(withholding(&mut c, a, &[&elsewhere, &held]).unwrap(), ["T"]);
-        assert!(withholding(&mut c, a, &[&elsewhere]).unwrap().is_empty());
-        assert!(withholding(&mut c, b, &[&held]).unwrap().is_empty());
+        assert_eq!(withheld(&mut c, a, &[&elsewhere, &held]), ["1"]);
+        assert!(withheld(&mut c, a, &[&elsewhere]).is_empty());
+        assert!(withheld(&mut c, b, &[&held]).is_empty());
         set_aside(&mut c, first).unwrap();
-        assert!(withholding(&mut c, a, &[&held]).unwrap().is_empty());
+        assert!(withheld(&mut c, a, &[&held]).is_empty());
         let second = start_appraisal(&mut c, &p, a).unwrap();
-        assert_eq!(withholding(&mut c, a, &[&held]).unwrap(), ["T"]);
+        assert_eq!(withheld(&mut c, a, &[&held]), ["1"]);
         reveal_now(&mut c, second).unwrap();
-        assert!(withholding(&mut c, a, &[&held]).unwrap().is_empty());
+        assert!(withheld(&mut c, a, &[&held]).is_empty());
+    }
+
+    /// An open blind appraisal the full reader refuses withholds too. One on
+    /// a paper whose text cannot be read is an error that names the paper,
+    /// unless there is nothing to compare it with.
+    #[test]
+    fn damage_never_opens_the_view() {
+        let mut c = open_memory_store().unwrap();
+        let a = me(&mut c);
+        let (p, _) = paper_with_text(&mut c);
+        let held = paper(Some("1"), None, "elsewhere");
+        let id = start_appraisal(&mut c, &p, a).unwrap();
+        let sql = "UPDATE evidence_appraisals SET design = 'renamed_design'";
+        execute(&mut c, sql, &[]).unwrap();
+        assert!(appraisal(&mut c, id).is_err());
+        assert_eq!(withheld(&mut c, a, &[&held]), ["1"]);
+        execute(
+            &mut c,
+            "UPDATE canonical_texts SET canonical_json = '{'",
+            &[],
+        )
+        .unwrap();
+        match withholding(&mut c, a, &[&held]) {
+            Err(StoreError::Corrupt(m)) => assert!(m.contains("the text of “T”"), "{m}"),
+            other => panic!("{other:?}"),
+        }
+        assert!(withheld(&mut c, a, &[]).is_empty());
     }
 }

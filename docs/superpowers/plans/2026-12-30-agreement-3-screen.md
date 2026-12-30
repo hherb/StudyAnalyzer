@@ -39,14 +39,16 @@ export; no reviewer's name in the log.
   text's SHA-256) an imported file holds, not one row per paper: a paper is one
   by a chain of references, and a local paper may share only a later link of it.
 - **The notice counts papers**, not references. A reference that already shares
-  an identifier or text with a mark needs no notice; it is still stored.
+  an identifier with a mark (or its text, where one of the two has no
+  identifier) needs no notice; it is still stored.
 - **A stored import that cannot be read** fails the screen, as decided in step 2,
   but its error names the file by its export and import times and no longer by
-  its reviewer: the message reaches the log. The list shows the same times.
+  its reviewer: the message reaches the log. The list shows the export's time to
+  the minute and the import's date.
 - **This install's records that cannot be built** are a note in the report; only
   damage is (`Corrupt`, a wrong column type), a failing database is an error.
-  A record bmlib's writer refuses is named by its paper, in the export's error
-  too.
+  A record that cannot be read, or that bmlib's writer refuses, is named by its
+  paper, in the export's error too.
 - **An open blind appraisal is found by its row**, not by the full reader, so a
   damaged one withholds the screen too.
 
@@ -70,3 +72,14 @@ export; no reviewer's name in the log.
    Papers screen's top bar. Vitest for the reading of a report, and a render of
    a group.
 7. **Docs:** DECISIONS, HAND-CHECKS, HANDOVER, ROADMAP, README.
+
+## Changed while building (the review of PR #248)
+
+- The screen's reads moved into `lib/agreementScreen.svelte.ts`, with tests: the
+  first version showed one reviewer's report to the next when they switched
+  while it was read, with no notice and no mark. `AgreementReport.svelte` and
+  `AgreementCounts.svelte` were split off so that they can be rendered in tests.
+- A pair nothing could be compared of (no shared version of the rules) is in no
+  group. It had been an empty table, and counted in a pool's title.
+- The withheld papers carry their identifiers, not only their titles.
+- A failed read offers *Try again*, and each read clears the message before it.

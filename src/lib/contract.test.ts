@@ -544,7 +544,7 @@ describe("the Rust↔TS contract", () => {
     const tags: AgreementView["status"][] = ["withheld", "notice", "report"];
     const views = [fixture.agreement_withheld, fixture.agreement_notice, fixture.agreement_report];
     expect(views.map((v) => v.status)).toEqual(tags);
-    expect(fixture.agreement_report.report.groups.map((g) => g.kind)).toEqual(["mixed", "humans"]);
+    expect(fixture.agreement_report.report.groups.map((g) => g.kind)).toEqual(["mixed", "humans", "machines"]);
     expect(Object.keys(LEFT_OUT_LABELS).sort()).toEqual([...fixture.left_out_reasons].sort());
   });
 

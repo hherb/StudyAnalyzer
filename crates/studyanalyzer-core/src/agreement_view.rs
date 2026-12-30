@@ -6,7 +6,7 @@
 //! is marked before any of the report is served, and an open blind appraisal
 //! withholds it. The report is computed each time and never stored.
 //!
-//! No reviewer's ID leaves this module ([`RaterView`]).
+//! No reviewer's whole ID leaves this module ([`RaterView`]).
 
 use std::collections::BTreeSet;
 
@@ -32,8 +32,8 @@ pub enum AgreementView {
     /// The reviewer has an open blind appraisal of a paper the imported files
     /// hold: nothing is shown until it is finished or set aside.
     Withheld {
-        /// The titles of those papers.
-        papers: Vec<String>,
+        /// Those papers.
+        papers: Vec<Paper>,
     },
     /// The files hold papers not yet marked for the reviewer: they are told
     /// before the report is served, and nothing is marked yet.
@@ -148,7 +148,7 @@ fn references(sets: &[RecordSet]) -> Vec<&PaperRef> {
 }
 
 /// Which of `papers` `r` is about: the one with one of its identifiers, else
-/// the one with its text.
+/// the one with its text; `None` when it is none of them.
 fn place(papers: &[Paper], r: &PaperRef) -> Option<usize> {
     let has = |ids: &[String], id: &Option<String>| id.as_ref().is_some_and(|id| ids.contains(id));
     papers
@@ -201,8 +201,14 @@ fn group(kind: GroupKind, pairs: &[&PairTally], overview: bool) -> GroupView {
 
 /// Every group the screen can show: each pair alone, each machine against all
 /// humans, and all pairs of humans together. A pool of one pair is that pair,
-/// shown in the overview itself.
+/// shown in the overview itself. A pair nothing could be compared of (bmlib
+/// lists why) is in no group.
 fn groups(report: &AgreementReport) -> Vec<GroupView> {
+    let compared: Vec<&PairTally> = report
+        .pairs
+        .iter()
+        .filter(|p| !p.items.is_empty())
+        .collect();
     let human = |i: usize| matches!(report.raters[i], Rater::Human { .. });
     let mut out = Vec::new();
     let mut pools: Vec<(GroupKind, Vec<&PairTally>)> = Vec::new();
@@ -211,13 +217,13 @@ fn groups(report: &AgreementReport) -> Vec<GroupView> {
         let of_machine = |p: &&PairTally| p.a == rater && !human(p.a) && human(p.b);
         pools.push((
             GroupKind::Mixed,
-            report.pairs.iter().filter(of_machine).collect(),
+            compared.iter().copied().filter(of_machine).collect(),
         ));
     }
     let of_humans = |p: &&PairTally| human(p.a) && human(p.b);
     pools.push((
         GroupKind::Humans,
-        report.pairs.iter().filter(of_humans).collect(),
+        compared.iter().copied().filter(of_humans).collect(),
     ));
     for (kind, pairs) in pools {
         if pairs.len() > 1 {
@@ -228,7 +234,7 @@ fn groups(report: &AgreementReport) -> Vec<GroupView> {
         }
     }
     let of_machines = |p: &&PairTally| !human(p.a) && !human(p.b);
-    for p in report.pairs.iter().filter(of_machines) {
+    for p in compared.iter().copied().filter(of_machines) {
         out.push(group(GroupKind::Machines, &[p], true));
     }
     out
@@ -255,11 +261,12 @@ fn rater_view(rater: &Rater, own: &str) -> RaterView {
 /// given, an open blind appraisal of a paper the files hold withholds it, and
 /// papers not yet marked for them are said ([`AgreementView::Notice`]);
 /// `open` is their *Open*: it marks every paper the files hold, in the same
-/// transaction, and gives the report. With no imported file there is neither.
+/// transaction, and gives the report. With no imported file the report is given
+/// at once and nothing is marked.
 ///
 /// Own records that cannot be built leave a report on the files alone, saying
 /// why. A stored file that cannot be read is [`StoreError::Corrupt`]
-/// ([`imported_record_sets`]); no such reviewer is [`StoreError::NotFound`].
+/// (`imported_record_sets`); no such reviewer is [`StoreError::NotFound`].
 pub fn agreement_view(
     db: &mut dyn Db,
     reviewer: ReviewerId,
@@ -293,7 +300,12 @@ pub fn agreement_view(
         let report = agreement_report(&sets);
         let new = unseen(tx, reviewer, &covered)?;
         if !new.is_empty() && !open {
-            let papers: BTreeSet<_> = new.iter().map(|r| place(&report.papers, r)).collect();
+            // One the report does not hold counts for itself.
+            let papers: BTreeSet<Result<usize, usize>> = new
+                .iter()
+                .enumerate()
+                .map(|(i, r)| place(&report.papers, r).ok_or(i))
+                .collect();
             return Ok(AgreementView::Notice {
                 papers: papers.len(),
             });
@@ -337,13 +349,18 @@ pub fn agreement_view(
 mod tests {
     use super::*;
     use crate::appraisal_export::tests::exportable;
-    use crate::appraisal_import::import_file;
     use crate::appraisal_import::tests::{exported, from_somebody_else};
+    use crate::appraisal_import::{import_file, imported_files, remove_import};
     use crate::appraisal_store::start_appraisal;
+    use crate::appraisal_store::tests::{answer_low, confirmed};
+    use crate::evidence_store::tests::save_pending;
+    use crate::evidence_store::{create_run, mark_shown};
     use crate::pico_store::tests::paper_with_pmid;
     use crate::reviewers::{add_reviewer, reviewers};
     use crate::store::open_memory_store;
     use bmlib::db::{execute, fetch_all};
+    use bmlib::quality::agreement::LeftOutReason;
+    use bmlib::quality::rob2_algorithm::ROB2_ALGORITHM_VERSION;
     use rusqlite::Connection;
 
     /// The report the view gives reviewer `who` on their *Open*.
@@ -359,6 +376,15 @@ mod tests {
         fetch_all(c, "SELECT id FROM agreement_seen_marks", &[])
             .unwrap()
             .len()
+    }
+
+    /// The stored paper with PMID `pmid`.
+    fn paper_by_pmid(c: &mut Connection, pmid: &str) -> crate::store::PaperId {
+        let ids = crate::identifiers::Identifiers {
+            pmid: Some(pmid.into()),
+            ..Default::default()
+        };
+        crate::store::find_paper(c, &ids).unwrap().unwrap()
     }
 
     /// `n` files on `who`'s two papers, each from another reviewer.
@@ -421,29 +447,17 @@ mod tests {
         let ben = add_reviewer(&mut c, "Ben", "trainee").unwrap();
         let (elsewhere, _) = paper_with_pmid(&mut c, "9");
         start_appraisal(&mut c, &elsewhere, ben).unwrap();
-        assert_ne!(
-            agreement_view(&mut c, ben, false).unwrap(),
-            AgreementView::Withheld {
-                papers: vec!["T".into()]
-            }
-        );
-        let p = crate::store::find_paper(
-            &mut c,
-            &crate::identifiers::Identifiers {
-                pmid: Some("2".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap()
-        .unwrap();
+        let notice = AgreementView::Notice { papers: 2 };
+        assert_eq!(agreement_view(&mut c, ben, false).unwrap(), notice);
+        let p = paper_by_pmid(&mut c, "2");
         start_appraisal(&mut c, &p, ben).unwrap();
         for open in [false, true] {
-            assert_eq!(
-                agreement_view(&mut c, ben, open).unwrap(),
-                AgreementView::Withheld {
-                    papers: vec!["T".into()]
-                }
-            );
+            let AgreementView::Withheld { papers } = agreement_view(&mut c, ben, open).unwrap()
+            else {
+                panic!("not withheld");
+            };
+            let pmids: Vec<_> = papers.iter().map(|p| p.pmids.concat()).collect();
+            assert_eq!(pmids, ["2"]);
         }
         assert_eq!(marks(&mut c), 0);
     }
@@ -512,7 +526,18 @@ mod tests {
                 "UPDATE evidence_appraisals SET started_at = 'yesterday'",
                 "the appraisal of “T”",
             ),
-            ("UPDATE evidence_appraisals SET uuid = NULL", "has no UUID"),
+            (
+                "UPDATE evidence_appraisals SET uuid = NULL",
+                "has no UUID (the appraisal of “T”)",
+            ),
+            (
+                "UPDATE evidence_runs SET uuid = NULL WHERE appraisal_id IS NULL",
+                "has no UUID (the machine run of “T”)",
+            ),
+            (
+                "UPDATE evidence_appraisals SET confirmed_at = x'00'",
+                "(the appraisal of “T”)",
+            ),
         ] {
             let mut c = open_memory_store().unwrap();
             let (who, _, _) = exportable(&mut c);
@@ -522,7 +547,9 @@ mod tests {
             let why = r.own_error.unwrap();
             assert!(why.contains(says), "{why}");
             assert!(!r.raters.iter().any(|x| x.own));
-            assert!(!r.groups.is_empty());
+            let classes: Vec<_> = r.raters.iter().map(|x| x.machine).collect();
+            assert_eq!(classes, [true, false]);
+            assert!(r.groups.iter().any(|g| g.kind == GroupKind::Mixed));
         }
     }
 
@@ -539,5 +566,190 @@ mod tests {
             Err(StoreError::Corrupt(_))
         ));
         assert_eq!(marks(&mut c), 0);
+    }
+
+    /// A mark that fails takes the others of its opening with it.
+    #[test]
+    fn a_failed_mark_leaves_none() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        import_others(&mut c, who, 1);
+        let sql = "CREATE TEMP TRIGGER second_fails BEFORE INSERT ON agreement_seen_marks
+                   WHEN (SELECT COUNT(*) FROM agreement_seen_marks) = 1
+                   BEGIN SELECT RAISE(ABORT, 'full'); END";
+        execute(&mut c, sql, &[]).unwrap();
+        assert!(agreement_view(&mut c, who, true).is_err());
+        assert_eq!(marks(&mut c), 0);
+    }
+
+    /// A failing database fails the view; only damage is a note in it.
+    #[test]
+    fn a_failing_database_is_an_error() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        execute(
+            &mut c,
+            "ALTER TABLE evidence_shown_marks RENAME TO gone",
+            &[],
+        )
+        .unwrap();
+        assert!(matches!(
+            agreement_view(&mut c, who, true),
+            Err(StoreError::Db(_))
+        ));
+    }
+
+    /// Removing the file keeps its marks: an appraisal started then is still
+    /// not blind.
+    #[test]
+    fn the_marks_outlive_the_file() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        import_others(&mut c, who, 1);
+        let ben = add_reviewer(&mut c, "Ben", "trainee").unwrap();
+        report(&mut c, ben);
+        let file = imported_files(&mut c).unwrap().remove(0);
+        remove_import(&mut c, file.id).unwrap();
+        assert_eq!(marks(&mut c), 2);
+        let p = paper_by_pmid(&mut c, "2");
+        let id = start_appraisal(&mut c, &p, ben).unwrap();
+        let stored = crate::appraisal_rows::appraisal(&mut c, id).unwrap();
+        assert!(!stored.unwrap().blind);
+    }
+
+    /// A file that adds an identifier to a paper already marked needs no
+    /// notice, and its reference is marked too: a paper here may have that
+    /// identifier alone.
+    #[test]
+    fn a_new_identifier_of_a_marked_paper_is_marked() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        let text = exported(&mut c, who);
+        import_file(&mut c, from_somebody_else(&text).as_bytes()).unwrap();
+        report(&mut c, who);
+        let mut linking: serde_json::Value =
+            serde_json::from_str(&from_somebody_else(&text)).unwrap();
+        for run in linking["machine_runs"].as_array_mut().unwrap() {
+            if run["paper"]["pmid"] == "2" {
+                run["paper"]["doi"] = "10.1000/x".into();
+            }
+        }
+        import_file(&mut c, linking.to_string().as_bytes()).unwrap();
+        assert!(matches!(
+            agreement_view(&mut c, who, false).unwrap(),
+            AgreementView::Report { .. }
+        ));
+        let (p, cid) = paper_with_pmid(&mut c, "9");
+        let sql = "UPDATE papers SET pmid = NULL, doi = '10.1000/x' WHERE pmid = '9'";
+        execute(&mut c, sql, &[]).unwrap();
+        let seen = crate::agreement_marks::seen_in_agreement(&mut c, &p, cid, who);
+        assert!(seen.unwrap());
+    }
+
+    /// Two machines on one paper are a group, and so are one's two runs, its
+    /// older against its newer.
+    #[test]
+    fn machines_are_compared_with_machines() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        let (p, cid) = paper_with_pmid(&mut c, "3");
+        for model in ["m", "m2", "m"] {
+            let run = create_run(&mut c, &p, cid, model, None).unwrap();
+            save_pending(&mut c, &p, cid, run, &[]);
+            assert!(mark_shown(&mut c, run, who).unwrap());
+        }
+        let r = report(&mut c, who);
+        let groups: Vec<_> = r
+            .groups
+            .iter()
+            .filter(|g| g.kind == GroupKind::Machines)
+            .collect();
+        let sides: Vec<_> = groups.iter().map(|g| (g.a[0], g.b[0])).collect();
+        assert_eq!(sides, [(0, 0), (0, 1)]);
+        for g in groups {
+            assert!(g.overview && g.directed);
+            assert!(g.rows.iter().any(|r| r.reading.comparisons > 0));
+        }
+    }
+
+    /// A pair with nothing compared (they share no version of the rules) is no
+    /// table and counts in no pool; what was left out says why.
+    #[test]
+    fn a_pair_with_nothing_compared_is_no_group() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        let other_rules = from_somebody_else(&exported(&mut c, who))
+            .replace(&format!("\"{ROB2_ALGORITHM_VERSION}\""), "\"rob2-next\"");
+        import_file(&mut c, other_rules.as_bytes()).unwrap();
+        let humans = |r: &ReportView| {
+            let of_humans = r.groups.iter().filter(|g| g.kind == GroupKind::Humans);
+            of_humans
+                .map(|g| (g.a.len(), g.directed))
+                .collect::<Vec<_>>()
+        };
+        let r = report(&mut c, who);
+        assert_eq!(r.raters.iter().filter(|x| !x.machine).count(), 2);
+        assert_eq!(humans(&r), []);
+        assert!(r
+            .left_out
+            .iter()
+            .any(|x| x.reason == LeftOutReason::DifferentRules));
+        // With a third under the reader's rules, their pair is the only one.
+        import_others(&mut c, who, 1);
+        assert_eq!(humans(&report(&mut c, who)), [(1, true)]);
+    }
+
+    /// What bmlib left out, the reader's own answers left out, the rules
+    /// followed and the questions' wording reach the screen.
+    #[test]
+    fn the_report_is_passed_on_whole() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        import_others(&mut c, who, 1);
+        execute(&mut c, "UPDATE evidence_appraisals SET blind = 0", &[]).unwrap();
+        let r = report(&mut c, who);
+        assert_eq!((r.own_error, r.own_left_out), (None, 0));
+        assert!(r
+            .left_out
+            .iter()
+            .any(|x| x.reason == LeftOutReason::NotBlind));
+        let rated: Vec<_> = r
+            .conformance
+            .iter()
+            .map(|x| r.raters[x.rater].own)
+            .collect();
+        assert_eq!(rated, [false]);
+        let question = |item: &str| r.items.iter().find(|i| i.item == item).unwrap().question;
+        assert!(question("1.1").is_some() && question("D1").is_none());
+        // An answer the rules no longer allow, in an appraisal not yet saved.
+        let mut c = open_memory_store().unwrap();
+        let (_, aid, _) = confirmed(&mut c);
+        answer_low(&mut c, aid, 2);
+        let sql =
+            "UPDATE evidence_appraisal_answers SET question_id = '1.9' WHERE question_id = '1.3'";
+        execute(&mut c, sql, &[]).unwrap();
+        let who = reviewers(&mut c).unwrap()[0].id;
+        assert_eq!(report(&mut c, who).own_left_out, 1);
+    }
+
+    /// Papers known by their text alone are counted by it.
+    #[test]
+    fn the_notice_counts_papers_without_identifiers() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        let theirs = from_somebody_else(&exported(&mut c, who));
+        let mut bare: serde_json::Value = serde_json::from_str(&theirs).unwrap();
+        for list in ["appraisals", "machine_runs"] {
+            for record in bare[list].as_array_mut().unwrap() {
+                let paper = &mut record["paper"];
+                // The two papers of the test have one text.
+                let sha = if paper["pmid"] == "1" { "a" } else { "b" };
+                paper["text"]["sha256"] = sha.repeat(64).into();
+                paper["pmid"] = serde_json::Value::Null;
+            }
+        }
+        import_file(&mut c, bare.to_string().as_bytes()).unwrap();
+        let notice = AgreementView::Notice { papers: 2 };
+        assert_eq!(agreement_view(&mut c, who, false).unwrap(), notice);
     }
 }

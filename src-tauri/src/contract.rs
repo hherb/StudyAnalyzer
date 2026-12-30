@@ -457,6 +457,15 @@ fn agreement_fixture() -> ReportView {
                 directed: true,
                 rows: vec![row("overall", vec![0], &[(0, 0, 1)])],
             },
+            // A machine with itself: its older run against its newer one.
+            GroupView {
+                kind: GroupKind::Machines,
+                a: vec![0],
+                b: vec![0],
+                overview: true,
+                directed: true,
+                rows: vec![row("D1", vec![1], &[(0, 1, 1)])],
+            },
         ],
         conformance: vec![Conformance {
             rater: 1,
@@ -1606,7 +1615,7 @@ fn contract() -> Value {
             name: "b.json".into(),
             reason: "file: is not JSON (line 1, column 1)".into(),
         },
-        "agreement_withheld": AgreementView::Withheld { papers: vec!["Trial 😀".into()] },
+        "agreement_withheld": AgreementView::Withheld { papers: agreement_fixture().papers },
         "agreement_notice": AgreementView::Notice { papers: 2 },
         "agreement_report": AgreementView::Report { report: Box::new(agreement_fixture()) },
         "left_out_reasons": LEFT_OUT_REASONS,

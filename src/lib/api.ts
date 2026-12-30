@@ -1104,8 +1104,8 @@ export type AgreementView =
   | {
       /** An open blind appraisal of a paper the imported files hold comes first; nothing is shown. */
       status: "withheld";
-      /** The titles of those papers. */
-      papers: string[];
+      /** Those papers. */
+      papers: AgreementPaper[];
     }
   | {
       /** The files hold papers not yet marked for the reviewer: they are told first; nothing is marked yet. */
@@ -1917,7 +1917,7 @@ export const agreement = (open: boolean) => invoke<AgreementView>("agreement", {
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });
-/** Starts an appraisal of the paper (blind only if no run of it was shown); `runAppraisal` starts its paired run. */
+/** Starts an appraisal of the paper (blind only if no run of it was shown to the reviewer and they have not seen it on the Agreement screen); `runAppraisal` starts its paired run. */
 export const startAppraisal = (paperId: string) => invoke<AppraisalView>("start_appraisal", { paperId });
 /** Confirms the appraisal's design and primary outcomes (steps 1 and 2). */
 export const confirmAppraisal = (appraisalId: number, input: ConfirmInput) =>
