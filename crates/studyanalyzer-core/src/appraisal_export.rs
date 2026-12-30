@@ -9,18 +9,22 @@
 //! run they were shown. An incremental export holds only the records that
 //! are new or whose exported form changed since the reviewer's last recorded
 //! export, told by a digest of each record.
+//!
+//! [`own_record_set`] gives the same records to the agreement view (design
+//! 2026-12-28, §7), with no consent, no file and no record of an export.
 
 use std::collections::BTreeMap;
 
 use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Value};
 use bmlib::library::sha256_hex;
+use bmlib::quality::agreement::RecordSet;
 use bmlib::quality::appraisal_file as file;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::config::{bmlib_rev, APP_NAME, CONSENT_FIRST, CONSENT_VERSION};
 use crate::export_map::{appraisal_record, expertise_of, run_record, utc};
-use crate::reviewers::{reviewer, ReviewerId};
+use crate::reviewers::{reviewer, Reviewer, ReviewerId};
 use crate::store::{last_id, StoreError};
 
 /// How `evidence_export_records.record` names an appraisal.
@@ -132,6 +136,160 @@ fn ids(
         .collect()
 }
 
+/// Every record a reviewer's *Export all* holds (the module's rules).
+struct Records {
+    /// Their confirmed appraisals, each with how many of its answers were
+    /// left out because the rules no longer allow them.
+    appraisals: Vec<(file::Appraisal, usize)>,
+    /// The machine runs that go with them.
+    runs: Vec<file::MachineRun>,
+}
+
+/// Reads [`Records`] of `reviewer_id`; the caller holds the transaction. A
+/// stored record the file cannot hold is [`StoreError::Corrupt`] naming it.
+fn reviewer_records(tx: &mut dyn Db, reviewer_id: ReviewerId) -> Result<Records, StoreError> {
+    let appraisal_ids = ids(
+        tx,
+        "SELECT id FROM evidence_appraisals
+         WHERE reviewer_id = ? AND confirmed_at IS NOT NULL ORDER BY id",
+        reviewer_id,
+        1,
+    )?;
+    let run_ids = ids(
+        tx,
+        "SELECT r.id FROM evidence_runs r
+         WHERE r.appraisal_id IN (SELECT a.id FROM evidence_appraisals a
+                                  WHERE a.reviewer_id = ? AND a.confirmed_at IS NOT NULL
+                                    AND a.revealed_at IS NOT NULL)
+            OR (r.appraisal_id IS NULL
+                AND EXISTS (SELECT 1 FROM evidence_shown_marks m
+                            WHERE m.run_id = r.id AND m.reviewer_id = ?))
+         ORDER BY r.id",
+        reviewer_id,
+        2,
+    )?;
+    let mut held = Records {
+        appraisals: Vec::new(),
+        runs: Vec::new(),
+    };
+    for id in appraisal_ids {
+        held.appraisals.push(appraisal_record(tx, id)?);
+    }
+    for id in run_ids {
+        held.runs.push(run_record(tx, id)?);
+    }
+    Ok(held)
+}
+
+/// The time now, as a file writes it (`YYYY-MM-DDTHH:MM:SSZ`).
+fn now(tx: &mut dyn Db) -> Result<String, StoreError> {
+    Ok(fetch_one(tx, "SELECT datetime('now') AS now", &[])?
+        .ok_or_else(|| StoreError::Corrupt("SQLite gave no time".into()))?
+        .get_str("now")
+        .map(utc)?)
+}
+
+/// The appraisal file of `who` with these records; `export` is its UUID, its
+/// kind and its time. The name is in it only when `consent` includes it.
+fn file_of(
+    who: &Reviewer,
+    consent: file::Consent,
+    (uuid, kind, exported_at): (&str, file::ExportKind, &str),
+    appraisals: Vec<file::Appraisal>,
+    machine_runs: Vec<file::MachineRun>,
+) -> Result<file::AppraisalFile, StoreError> {
+    Ok(file::AppraisalFile {
+        export: file::ExportInfo {
+            uuid: uuid.into(),
+            kind,
+            exported_at: exported_at.into(),
+            producer: file::Producer {
+                app: APP_NAME.into(),
+                app_version: env!("CARGO_PKG_VERSION").into(),
+                bmlib_version: bmlib_rev().into(),
+            },
+        },
+        reviewer: file::Reviewer {
+            uuid: who.uuid.clone(),
+            name: consent.name_included.then(|| who.name.clone()),
+            expertise: expertise_of(&format!("reviewer {}", who.id), &who.expertise)?,
+            consent,
+        },
+        appraisals,
+        machine_runs,
+    })
+}
+
+/// `export`, the file of reviewer `reviewer_id`, as bmlib's writer makes it,
+/// after the reader's own checks; what it refuses is [`StoreError::Corrupt`],
+/// and the log names the file's records.
+fn checked_bytes(
+    reviewer_id: ReviewerId,
+    export: &file::AppraisalFile,
+) -> Result<Vec<u8>, StoreError> {
+    file::write_appraisal_file(export).map_err(|e| {
+        // The writer names a record by its place in the file: these are in that order.
+        let appraisals = export
+            .appraisals
+            .iter()
+            .map(|a| (RECORD_APPRAISAL, &a.uuid));
+        let runs = export.machine_runs.iter().map(|r| (RECORD_RUN, &r.uuid));
+        let held: Vec<String> = appraisals
+            .chain(runs)
+            .map(|(record, uuid)| format!("{record} {uuid}"))
+            .collect();
+        log::error!(
+            "the records of reviewer {reviewer_id} could not be written: {e} (they were: {})",
+            held.join(", ")
+        );
+        StoreError::Corrupt(format!(
+            "The appraisals could not be written as an appraisal file: {e}"
+        ))
+    })
+}
+
+/// What [`own_record_set`] gives.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnRecords {
+    /// The records, under the reviewer's local name and with no time: bmlib
+    /// takes them as later than any file.
+    pub set: RecordSet,
+    /// How many answers were left out because the rules no longer allow them.
+    pub left_out: usize,
+}
+
+/// This install's side of the agreement view (design 2026-12-28, §7): the
+/// records reviewer `reviewer_id`'s *Export all* would write now. It needs no
+/// consent, as nobody else sees it, and records no export. A record the file
+/// cannot hold is [`StoreError::Corrupt`] as in [`build_export`]; no such
+/// reviewer is [`StoreError::NotFound`].
+pub fn own_record_set(db: &mut dyn Db, reviewer_id: ReviewerId) -> Result<OwnRecords, StoreError> {
+    let (name, left_out, own) = transaction_with(db, |tx| {
+        let who = reviewer(tx, reviewer_id)?;
+        let held = reviewer_records(tx, reviewer_id)?;
+        let left_out = held.appraisals.iter().map(|(_, n)| n).sum();
+        let appraisals = held.appraisals.into_iter().map(|(a, _)| a).collect();
+        let at = now(tx)?;
+        // A stand-in: the writer below checks a whole file, and its bytes are dropped.
+        let consent = file::Consent {
+            version: u64::from(CONSENT_VERSION),
+            given_at: at.clone(),
+            name_included: false,
+        };
+        let uuid = Uuid::new_v4().to_string();
+        let export = (uuid.as_str(), file::ExportKind::Full, at.as_str());
+        let own = file_of(&who, consent, export, appraisals, held.runs)?;
+        Ok::<_, StoreError>((who.name, left_out, own))
+    })?;
+    checked_bytes(reviewer_id, &own)?;
+    let set = RecordSet {
+        label: Some(name),
+        exported_at: None,
+        ..RecordSet::from(own)
+    };
+    Ok(OwnRecords { set, left_out })
+}
+
 /// Builds reviewer `reviewer_id`'s export, read in one transaction: with
 /// `full` every record the module's rules give them, otherwise those that
 /// are new or changed since their last recorded export. Nothing is recorded
@@ -153,26 +311,7 @@ pub fn build_export(
             log::info!("an export by reviewer {reviewer_id} was refused: no consent");
             return Err(StoreError::Invalid(CONSENT_FIRST.into()));
         };
-        let appraisal_ids = ids(
-            tx,
-            "SELECT id FROM evidence_appraisals
-             WHERE reviewer_id = ? AND confirmed_at IS NOT NULL ORDER BY id",
-            reviewer_id,
-            1,
-        )?;
-        let run_ids = ids(
-            tx,
-            "SELECT r.id FROM evidence_runs r
-             WHERE r.appraisal_id IN (SELECT a.id FROM evidence_appraisals a
-                                      WHERE a.reviewer_id = ? AND a.confirmed_at IS NOT NULL
-                                        AND a.revealed_at IS NOT NULL)
-                OR (r.appraisal_id IS NULL
-                    AND EXISTS (SELECT 1 FROM evidence_shown_marks m
-                                WHERE m.run_id = r.id AND m.reviewer_id = ?))
-             ORDER BY r.id",
-            reviewer_id,
-            2,
-        )?;
+        let held = reviewer_records(tx, reviewer_id)?;
         let sent = sent_digests(tx, reviewer_id)?;
         let changed = |record: &'static str, uuid: &str, digest: &str| {
             full || sent
@@ -183,8 +322,7 @@ pub fn build_export(
         let mut records = Vec::new();
         let mut left_out = 0;
         let mut appraisals = Vec::new();
-        for id in appraisal_ids {
-            let (a, n) = appraisal_record(tx, id)?;
+        for (a, n) in held.appraisals {
             let digest = digest_of(&a)?;
             if changed(RECORD_APPRAISAL, &a.uuid, &digest) {
                 records.push(ExportedRecord {
@@ -197,8 +335,7 @@ pub fn build_export(
             }
         }
         let mut runs = Vec::new();
-        for id in run_ids {
-            let r = run_record(tx, id)?;
+        for r in held.runs {
             let digest = digest_of(&r)?;
             if changed(RECORD_RUN, &r.uuid, &digest) {
                 records.push(ExportedRecord {
@@ -220,54 +357,21 @@ pub fn build_export(
             .flatten();
             return Ok(Built::Nothing { last });
         }
-        let exported_at = fetch_one(tx, "SELECT datetime('now') AS now", &[])?
-            .ok_or_else(|| StoreError::Corrupt("SQLite gave no time".into()))?
-            .get_str("now")
-            .map(utc)?;
+        let exported_at = now(tx)?;
         let uuid = Uuid::new_v4().to_string();
         let (n_appraisals, n_runs) = (appraisals.len(), runs.len());
-        let export = file::AppraisalFile {
-            export: file::ExportInfo {
-                uuid: uuid.clone(),
-                kind: if full {
-                    file::ExportKind::Full
-                } else {
-                    file::ExportKind::Incremental
-                },
-                exported_at: exported_at.clone(),
-                producer: file::Producer {
-                    app: APP_NAME.into(),
-                    app_version: env!("CARGO_PKG_VERSION").into(),
-                    bmlib_version: bmlib_rev().into(),
-                },
-            },
-            reviewer: file::Reviewer {
-                uuid: who.uuid.clone(),
-                name: who.name_in_export.then(|| who.name.clone()),
-                expertise: expertise_of(&format!("reviewer {reviewer_id}"), &who.expertise)?,
-                consent: file::Consent {
-                    version: u64::from(CONSENT_VERSION),
-                    given_at: utc(given_at),
-                    name_included: who.name_in_export,
-                },
-            },
-            appraisals,
-            machine_runs: runs,
+        let kind = if full {
+            file::ExportKind::Full
+        } else {
+            file::ExportKind::Incremental
         };
-        let bytes = file::write_appraisal_file(&export).map_err(|e| {
-            // The writer names a record by its place in the file: these are in that order.
-            let held: Vec<String> = records
-                .iter()
-                .map(|r| format!("{} {}", r.record, r.uuid))
-                .collect();
-            log::error!(
-                "an export by reviewer {reviewer_id} could not be written: {e} (it held: {})",
-                held.join(", ")
-            );
-            StoreError::Corrupt(format!(
-                "The appraisals could not be written as an appraisal file: {e}"
-            ))
-        })?;
+        let consent = file::Consent {
+            version: u64::from(CONSENT_VERSION),
+            given_at: utc(given_at),
+            name_included: who.name_in_export,
+        };
+        let export = file_of(&who, consent, (&uuid, kind, &exported_at), appraisals, runs)?;
+        let bytes = checked_bytes(reviewer_id, &export)?;
         log::info!(
             "an export by reviewer {reviewer_id} built: {n_appraisals} appraisals, {n_runs} runs, \
              {left_out} answers left out (full: {full})"
@@ -628,7 +732,44 @@ pub(crate) mod tests {
         ));
     }
 
-    /// A stored record the file cannot hold stops the export, naming it.
+    /// The agreement view's own side is what *Export all* writes, under the
+    /// local name whatever the tick, with no consent needed and no export
+    /// recorded.
+    #[test]
+    fn the_own_record_set_is_the_full_export() {
+        let mut c = open_memory_store().unwrap();
+        let (who, _, _) = exportable(&mut c);
+        let (_, f) = read(build_export(&mut c, who, true).unwrap());
+        withdraw_consent(&mut c, who).unwrap();
+        let own = own_record_set(&mut c, who).unwrap();
+        assert_eq!(own.left_out, 0);
+        assert_eq!(own.set.label.as_deref(), Some("Ada"));
+        assert_eq!(own.set.exported_at, None);
+        assert_eq!(own.set.reviewer, f.reviewer.uuid);
+        assert_eq!(own.set.appraisals, f.appraisals);
+        assert_eq!(own.set.machine_runs, f.machine_runs);
+        give_consent(&mut c, who, false).unwrap();
+        let (pending, _) = read(build_export(&mut c, who, false).unwrap());
+        assert_eq!((pending.appraisals, pending.runs), (1, 2));
+        assert!(matches!(
+            own_record_set(&mut c, ReviewerId(99)),
+            Err(StoreError::NotFound(_))
+        ));
+    }
+
+    /// The own side holds no run of an appraisal not yet revealed, as an
+    /// export does not.
+    #[test]
+    fn the_own_record_set_keeps_an_unrevealed_run_back() {
+        let mut c = open_memory_store().unwrap();
+        let _ = confirmed(&mut c);
+        let who = me(&mut c);
+        let own = own_record_set(&mut c, who).unwrap().set;
+        assert_eq!((own.appraisals.len(), own.machine_runs.len()), (1, 0));
+    }
+
+    /// A stored record the file cannot hold stops the export, and the own
+    /// record set, naming it.
     #[test]
     fn a_record_the_file_cannot_hold_stops_the_export() {
         let mut c = open_memory_store().unwrap();
@@ -639,9 +780,14 @@ pub(crate) mod tests {
             &[],
         )
         .unwrap();
-        match build_export(&mut c, who, false) {
-            Err(StoreError::Corrupt(m)) => assert!(m.contains("created_at"), "{m}"),
-            other => panic!("{other:?}"),
+        for refused in [
+            build_export(&mut c, who, false).err(),
+            own_record_set(&mut c, who).err(),
+        ] {
+            match refused {
+                Some(StoreError::Corrupt(m)) => assert!(m.contains("created_at"), "{m}"),
+                other => panic!("{other:?}"),
+            }
         }
     }
 }

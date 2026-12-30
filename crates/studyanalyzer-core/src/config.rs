@@ -534,6 +534,9 @@ pub const EXPORT_FILE_EXTENSION: &str = "json";
 /// The title of the dialog that asks where an exported file goes.
 pub const EXPORT_DIALOG_TITLE: &str = "Export my appraisals";
 
+/// The title of the dialog that asks which appraisal files to import.
+pub const IMPORT_DIALOG_TITLE: &str = "Import appraisal files";
+
 /// The workspace manifest, which pins bmlib by git revision.
 const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
 

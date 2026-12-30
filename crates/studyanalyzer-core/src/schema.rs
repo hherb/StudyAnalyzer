@@ -364,6 +364,19 @@ const SCHEMA_V22: [&str; 2] = [
   CHECK ((status = 'done') = (reply_json IS NOT NULL)))",
 ];
 
+/// The DDL of migration 23: appraisal files other reviewers exported, each
+/// kept whole as received (agreement design 2026-12-28, §6) with what the
+/// list shows of it, so the list never reads `content`. They belong to the
+/// install and refer to no other table; `reviewer_uuid` is a reviewer of
+/// another install, or one of this one's own whose file came back.
+const SCHEMA_V23: [&str; 1] = [
+    "CREATE TABLE imported_appraisal_files (id INTEGER PRIMARY KEY,
+  sha256 TEXT NOT NULL UNIQUE, reviewer_uuid TEXT NOT NULL, reviewer_name TEXT,
+  expertise TEXT NOT NULL, exported_at TEXT NOT NULL, appraisals INTEGER NOT NULL,
+  runs INTEGER NOT NULL, rules_not_checked INTEGER NOT NULL,
+  imported_at TEXT NOT NULL DEFAULT (datetime('now')), content TEXT NOT NULL)",
+];
+
 /// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
 /// each get a `uuid`, the name they keep in every exported file (design
 /// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
@@ -511,6 +524,9 @@ pub fn migrations() -> Vec<Migration> {
         Migration::new(22, "transparency runs and steps", |db| {
             run_all(db, &SCHEMA_V22)
         }),
+        Migration::new(23, "appraisal files imported from other reviewers", |db| {
+            run_all(db, &SCHEMA_V23)
+        }),
     ]
 }
 
@@ -532,7 +548,7 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
         );
     }
 }

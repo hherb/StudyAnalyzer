@@ -27,7 +27,7 @@ nothing) and **#958** (a refused reply that is asked for again: since bmlib PR
 #967, in our pin, the error names every refusal when all replies are refused;
 one followed by a failed request still leaves only a log line, and its quotes
 are not kept); all four are maintainer decisions. In our pin since
-the re-pin to bmlib 0.15.0: bmlib PR #969 (#911: PRISMA's `Judgement` is
+the re-pin to bmlib 0.15.0 (now 0.15.1): bmlib PR #969 (#911: PRISMA's `Judgement` is
 `PrismaJudgement`, the transparency agent's `StatementJudgement`), PR #970
 (#968: a quote whose every exact occurrence is passed over as a negation is
 looked for near-verbatim elsewhere), PR #973 (#971: a near-verbatim quote is
@@ -185,8 +185,8 @@ signalling question, domain and overall verdict, with the direction of each
 difference. Other reviewers come in only by their exported file, so
 StudyAnalyzer imports appraisal files after all and the separate senior
 reviewer app is dropped. Four steps, each its own PR and plan: bmlib's
-`quality::agreement` (built, bmlib PR #981; plan
-`2026-12-29-agreement-1-bmlib.md`); the import; the screen, which marks the
+`quality::agreement` (merged, bmlib PR #981, in our pin); the import (built,
+plan `2026-12-30-agreement-2-import.md`); the screen, which marks the
 imported papers as seen for its reader; and, later if wanted, the list of
 papers behind a count.
 

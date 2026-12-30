@@ -4078,6 +4078,8 @@
     "give_consent": {
       "nameIncluded": "boolean"
     },
+    "import_appraisals": {},
+    "imported_appraisals": {},
     "interrogator": {
       "paperId": "string"
     },
@@ -4136,6 +4138,9 @@
       "runId": "number"
     },
     "recent_papers": {},
+    "remove_imported_appraisals": {
+      "importId": "number"
+    },
     "remove_library_file": {
       "folder": "string",
       "name": "string"
@@ -7020,6 +7025,30 @@
     "refusal": "This is not a StudyAnalyzer hand-off file.",
     "sender": null,
     "title": null
+  },
+  "import_already": {
+    "imported_at": "2026-12-30 09:00:00",
+    "name": "a.json",
+    "status": "already_imported"
+  },
+  "import_imported": {
+    "name": "a.json",
+    "status": "imported"
+  },
+  "import_not_imported": {
+    "name": "b.json",
+    "reason": "file: is not JSON (line 1, column 1)",
+    "status": "not_imported"
+  },
+  "imported_file": {
+    "appraisals": 2,
+    "expertise": "trainee",
+    "exported_at": "2026-12-29T10:05:00Z",
+    "id": 1,
+    "imported_at": "2026-12-30 09:00:00",
+    "label": "Reviewer 7c9e6679",
+    "rules_not_checked": 1,
+    "runs": 3
   },
   "interrogator_view": {
     "canonical_id": 2,
@@ -10917,6 +10946,8 @@
     "get_contact_email": "string | null",
     "get_keep_mismatched": "boolean",
     "give_consent": "ReviewersView",
+    "import_appraisals": "ImportOutcome[]",
+    "imported_appraisals": "ImportedFile[]",
     "interrogator": "InterrogatorView",
     "library_papers": "LibraryListing",
     "library_settle_listening": "LibrarySettled | null",
@@ -10941,6 +10972,7 @@
     "prisma": "PrismaView",
     "prisma_run": "PrismaRunView",
     "recent_papers": "PaperSummary[]",
+    "remove_imported_appraisals": "void",
     "remove_library_file": "void",
     "remove_library_paper": "void",
     "reopen_paper": "OpenOutcome",

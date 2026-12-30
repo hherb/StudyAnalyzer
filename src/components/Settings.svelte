@@ -6,10 +6,11 @@
    * one is there is ever shown), the shared paper library
    * (`LibrarySetting`, which reads and stores its own setting), the
    * reviewers of this install (`Reviewers`, read here on mount) with the
-   * export of the current one's appraisals (`ReviewerExport`), the contact
-   * email for the full-text sources, and the debugging switch. The model
-   * part reads and stores its settings itself and passes every failure to
-   * `onerror`, already logged.
+   * export of the current one's appraisals (`ReviewerExport`) and the files
+   * imported from others (`ImportedAppraisals`), the contact email for the
+   * full-text sources, and the debugging switch. The model part reads and
+   * stores its settings itself and passes every failure to `onerror`,
+   * already logged.
    * `email`: the stored contact email; `onsave` stores a new one.
    * `keepMismatched`: the stored debugging setting, `null` while unknown (the
    *   switch is then disabled); `onkeepmismatched` stores a new value.
@@ -21,6 +22,7 @@
   import LibrarySetting from "./LibrarySetting.svelte";
   import Reviewers from "./Reviewers.svelte";
   import ReviewerExport from "./ReviewerExport.svelte";
+  import ImportedAppraisals from "./ImportedAppraisals.svelte";
   import { REVIEWER_LABELS } from "../lib/reviewers";
   import { keyStatus, modelChoices, parseContextTokens } from "../lib/interrogator";
 
@@ -304,6 +306,7 @@
     <Reviewers view={reviewers} edit={true} busy={false} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
     <ReviewerExport view={reviewers} onchange={(v) => (reviewers = v)} onerror={(err) => onerror(err)} />
   {/if}
+  <ImportedAppraisals {onerror} />
   <h3>Full-text sources</h3>
   <form
     onsubmit={(e) => {

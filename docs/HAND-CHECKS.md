@@ -10,6 +10,14 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
+- **Import an appraisal file** (Settings → *Reviewers* → *Imported
+  appraisals*), with one from *Export all*: [ ] the file dialog takes several
+  files at once and offers only `.json`; [ ] each file is named with what it
+  came to: imported, *already imported (‹date›)* for the same file again, and
+  a reason for some other `.json`; [ ] *Cancel* says so and changes nothing;
+  [ ] *Remove* asks first, and the original file is still where it was;
+  [ ] the list reads well in dark mode and in a narrow window; [ ] it works in
+  the sandboxed build (the dialog's grant).
 - **Open the released v0.3.0 as a reader would**: download the `.dmg` from the
   releases page in a browser and copy the app to `/Applications`. [ ] macOS
   blocks it as not notarised, not as *damaged*; [ ] *System Settings → Privacy

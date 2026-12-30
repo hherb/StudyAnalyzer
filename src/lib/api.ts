@@ -922,6 +922,49 @@ export type ExportOutcome =
       /** How many answers were left out because the rules no longer allow them. */
       left_out: number;
     };
+/** One appraisal file imported from another reviewer; Rust keeps its text and the reviewer's whole ID. */
+export interface ImportedFile {
+  /** The import's id, passed back to remove it. */
+  id: number;
+  /** The reviewer's name when the file carries it, otherwise *Reviewer* and the start of their ID. */
+  label: string;
+  /** Their expertise when they exported, by slug. */
+  expertise: string;
+  /** When they exported it (`YYYY-MM-DDTHH:MM:SSZ`). */
+  exported_at: string;
+  /** How many appraisals it holds. */
+  appraisals: number;
+  /** How many machine runs it holds. */
+  runs: number;
+  /** How many of its records are under RoB 2 rules the app did not know at the import, so they were not checked. */
+  rules_not_checked: number;
+  /** When it was imported (stored text, UTC). */
+  imported_at: string;
+}
+/** What importing one chosen file came to. */
+export type ImportOutcome =
+  | {
+      /** The file is kept. */
+      status: "imported";
+      /** The file's name. */
+      name: string;
+    }
+  | {
+      /** The same bytes were imported before; nothing changed. */
+      status: "already_imported";
+      /** The file's name. */
+      name: string;
+      /** When the earlier import was (stored text, UTC). */
+      imported_at: string;
+    }
+  | {
+      /** The file could not be read, or was refused; nothing of it is kept. */
+      status: "not_imported";
+      /** The file's name. */
+      name: string;
+      /** Why, in words. */
+      reason: string;
+    };
 /** The reviewers, who is current, and whether to ask the reader to choose. */
 export interface ReviewersView {
   /** Every reviewer, oldest first. */
@@ -1706,6 +1749,13 @@ export const giveConsent = (nameIncluded: boolean) => invoke<ReviewersView>("giv
 export const withdrawConsent = () => invoke<ReviewersView>("withdraw_consent");
 /** Exports the appraisals of the reviewer appraising now to a file they choose in the save dialog (shown by Rust): with `full` everything, else what changed since their last export. */
 export const exportAppraisals = (full: boolean) => invoke<ExportOutcome>("export_appraisals", { full });
+/** The appraisal files imported from other reviewers, the latest import first. */
+export const importedAppraisals = () => invoke<ImportedFile[]>("imported_appraisals");
+/** Imports the appraisal files the reader chooses in the file dialog (shown by Rust): what each came to, in order; empty when cancelled. */
+export const importAppraisals = () => invoke<ImportOutcome[]>("import_appraisals");
+/** Deletes this install's copy of an imported file; the original stays with its reviewer. */
+export const removeImportedAppraisals = (importId: number) =>
+  invoke<void>("remove_imported_appraisals", { importId });
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });

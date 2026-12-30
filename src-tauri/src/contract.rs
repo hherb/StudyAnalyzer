@@ -9,6 +9,7 @@ use bmlib::publications::retraction_status::{
     RetractionEvidence, RetractionKind, RetractionSource,
 };
 use serde_json::{json, Value};
+use studyanalyzer_core::appraisal_import::ImportedFile;
 use studyanalyzer_core::appraisal_store::{
     confirm, edit, save, start_appraisal, AppraisalEdit, ConfirmInput, ConfirmedOutcomeInput,
 };
@@ -73,6 +74,7 @@ use crate::commands::{DownloadProgress, EmbedderStatus};
 use crate::error::{CommandError, ErrorKind};
 use crate::grants::GrantedFile;
 use crate::handoff::{FILES_DROPPED_EVENT, HANDOFF_EVENT};
+use crate::import_commands::ImportOutcome;
 use crate::retraction_commands::{RetractionWatchStatus, RETRACTION_WATCH_EVENT};
 use crate::reviewer_commands::ExportOutcome;
 use crate::{LibrarySettled, LIBRARY_SETTLED_EVENT};
@@ -216,6 +218,9 @@ fn commands() -> Value {
         "give_consent": {"nameIncluded": "boolean"},
         "withdraw_consent": {},
         "export_appraisals": {"full": "boolean"},
+        "imported_appraisals": {},
+        "import_appraisals": {},
+        "remove_imported_appraisals": {"importId": "number"},
         "appraisal": {"appraisalId": "number", "version": "number"},
         "start_appraisal": {"paperId": "string"},
         "confirm_appraisal": {"appraisalId": "number", "input": "object"},
@@ -247,7 +252,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 33] = [
+const RETURN_TYPES: [(&str, &str); 35] = [
     ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
@@ -268,6 +273,8 @@ const RETURN_TYPES: [(&str, &str); 33] = [
     ("OverviewView", "OverviewView"),
     ("ReviewersView", "ReviewersView"),
     ("ExportOutcome", "ExportOutcome"),
+    ("Vec<ImportedFile>", "ImportedFile[]"),
+    ("Vec<ImportOutcome>", "ImportOutcome[]"),
     ("EvidenceRunView", "EvidenceRunView"),
     ("AppraisalView", "AppraisalView"),
     ("LlmSettings", "LlmSettings"),
@@ -284,9 +291,9 @@ const RETURN_TYPES: [(&str, &str); 33] = [
 ];
 
 /// The `Ok` type the handler `name` declares in `commands.rs`,
-/// `evidence_commands.rs`, `reviewer_commands.rs` or `appraisal_commands.rs`,
-/// read from its signature as written: `()` when it returns nothing, the `T`
-/// of `Result<T, CommandError>` otherwise.
+/// `evidence_commands.rs`, `reviewer_commands.rs`, `import_commands.rs` or
+/// `appraisal_commands.rs`, read from its signature as written: `()` when it
+/// returns nothing, the `T` of `Result<T, CommandError>` otherwise.
 fn declared_return(src: &str, name: &str) -> String {
     let at = [format!("pub async fn {name}<"), format!("pub fn {name}<")]
         .iter()
@@ -315,6 +322,7 @@ fn returns() -> Value {
         include_str!("overview_commands.rs"),
         include_str!("retraction_commands.rs"),
         include_str!("reviewer_commands.rs"),
+        include_str!("import_commands.rs"),
         include_str!("appraisal_commands.rs"),
         include_str!("transparency_commands.rs")
     );
@@ -1431,6 +1439,25 @@ fn contract() -> Value {
         },
         "export_cancelled": ExportOutcome::Cancelled,
         "export_written": ExportOutcome::Written { appraisals: 2, runs: 3, left_out: 1 },
+        "imported_file": ImportedFile {
+            id: 1,
+            label: "Reviewer 7c9e6679".into(),
+            expertise: "trainee".into(),
+            exported_at: "2026-12-29T10:05:00Z".into(),
+            appraisals: 2,
+            runs: 3,
+            rules_not_checked: 1,
+            imported_at: "2026-12-30 09:00:00".into(),
+        },
+        "import_imported": ImportOutcome::Imported { name: "a.json".into() },
+        "import_already": ImportOutcome::AlreadyImported {
+            name: "a.json".into(),
+            imported_at: "2026-12-30 09:00:00".into(),
+        },
+        "import_not_imported": ImportOutcome::NotImported {
+            name: "b.json".into(),
+            reason: "file: is not JSON (line 1, column 1)".into(),
+        },
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,
