@@ -42,6 +42,9 @@ you ask.
 - **Overview.** A radar of the stored assessments, one shape per model, with
   the paper's retraction status. It shows how far models agree with each
   other and with your own appraisal.
+- **Agreement.** Import the appraisals other reviewers exported and see, over
+  all the papers, how often people and models gave the same risk of bias
+  answers, and who is the stricter.
 - **Gets the full text for you.** It uses the text a sending app passed along.
   Otherwise it retrieves the paper from open sources (Europe PMC, PubMed
   Central, Unpaywall and others). Failing that, you can open a PDF, JATS XML,

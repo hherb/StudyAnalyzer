@@ -85,6 +85,7 @@ const tabView = (over: Partial<EvidenceView>): EvidenceView => ({
   appraisal: null,
   appraisal_error: null,
   any_shown: false,
+  seen_in_agreement: false,
   blind: true,
   unshown_run: null,
   ...over,
@@ -865,6 +866,7 @@ describe("fix wave", () => {
     unopenedId: number | null,
     mode: TabMode = "appraisal",
     unreadable: string | null = null,
+    seenInAgreement = false,
   ): string {
     const noop = () => {};
     const appraisal = new AppraisalTab({
@@ -909,6 +911,7 @@ describe("fix wave", () => {
         appraisal,
         damaged,
         unopenedId,
+        seenInAgreement,
         onmachine: noop,
         onalways: noop,
         onappraise: noop,
@@ -918,6 +921,12 @@ describe("fix wave", () => {
       },
     }).body;
   }
+
+  test("the choice says when an appraisal will not count as blind", () => {
+    const says = APPRAISAL_LABELS.seenInAgreement;
+    expect(tabHtml(null, null, "choice")).not.toContain(says);
+    expect(tabHtml(null, null, "choice", null, true)).toContain(says);
+  });
 
   test("a damaged appraisal says why and offers to set it aside", () => {
     const damaged = fixture.damaged_appraisal;

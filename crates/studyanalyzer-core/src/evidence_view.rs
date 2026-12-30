@@ -19,6 +19,7 @@ use bmlib::quality::rob2_questions::{domain_title, question_text};
 use bmlib::quality::{questions, Domain, Rob2Step};
 use serde::{Deserialize, Serialize};
 
+use crate::agreement_marks::seen_in_agreement;
 use crate::appraisal_view::{opening_appraisal, AppraisalSummary, DamagedAppraisal};
 use crate::evidence::step_label;
 use crate::evidence_rows::{
@@ -328,6 +329,10 @@ pub struct EvidenceView {
     /// Whether any run of the paper was shown to the reviewer with a RoB 2
     /// result ([`any_shown`]): then the tab offers them no blind appraisal.
     pub any_shown: bool,
+    /// Whether the reviewer has seen the paper in the agreement view
+    /// ([`seen_in_agreement`]): an appraisal they start is then not blind,
+    /// and the choice says so. The tab's entry does not change.
+    pub seen_in_agreement: bool,
     /// The reviewer's setting *Blind me to the machine's verdicts*
     /// (`Reviewer::blind`, design 2026-12-07 §5). Off, the tab opens on the
     /// runs with no choice offered, as once a run was shown; an open
@@ -846,6 +851,7 @@ fn read_view(
         appraisal,
         appraisal_error,
         any_shown: any_shown(db, paper, reviewer)?,
+        seen_in_agreement: seen_in_agreement(db, paper, canonical_id, reviewer)?,
         blind: crate::reviewers::reviewer(db, reviewer)?.blind,
         unshown_run: None,
     })

@@ -28,6 +28,8 @@
    *   the tab says why and offers *Set this appraisal aside* (asked first).
    * `unopenedId`: the paper's open appraisal (not set aside), or null; when
    *   its full read fails, the tab offers to set it aside the same way.
+   * `seenInAgreement`: the reviewer has seen the paper on the Agreement screen,
+   *   so the choice says that an appraisal will not count as blind.
    * `onmark`: arms the paper pane for a question's sentence (null cancels).
    * `onside`: the switch, true for *Machine runs*.
    * `run`: the run shown, or null when there is none; `readOnly` when it is an
@@ -110,6 +112,7 @@
     appraisal,
     damaged,
     unopenedId,
+    seenInAgreement,
     onmachine,
     onalways,
     onappraise,
@@ -147,6 +150,7 @@
     appraisal: AppraisalTab;
     damaged: DamagedAppraisal | null;
     unopenedId: number | null;
+    seenInAgreement: boolean;
     onmachine: () => void;
     onalways: () => void;
     onappraise: () => void;
@@ -225,6 +229,7 @@
         <button onclick={onmachine} disabled={!idle}>{APPRAISAL_LABELS.showMachine}</button>
         <button class="small" onclick={onalways} disabled={!idle}>{APPRAISAL_LABELS.alwaysShow}</button>
       </div>
+      {#if seenInAgreement}<p>{APPRAISAL_LABELS.seenInAgreement}</p>{/if}
       <p class="note">{APPRAISAL_LABELS.alwaysShowHelp}</p>
     {/if}
   </div>

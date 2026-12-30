@@ -377,6 +377,16 @@ const SCHEMA_V23: [&str; 1] = [
   imported_at TEXT NOT NULL DEFAULT (datetime('now')), content TEXT NOT NULL)",
 ];
 
+/// The DDL of migration 24: the papers a reviewer has seen in the agreement
+/// view (design 2026-12-28, §9), one row for each distinct reference an
+/// imported file held when they opened it: its identifiers and its text's
+/// SHA-256 ([`crate::agreement_marks`]). A row refers to no import and no
+/// paper of this install, and is never deleted, not even with its file.
+const SCHEMA_V24: [&str; 1] = ["CREATE TABLE agreement_seen_marks (id INTEGER PRIMARY KEY,
+  reviewer_id INTEGER NOT NULL REFERENCES reviewers(id),
+  pmid TEXT, ppr TEXT, doi TEXT, pmc_id TEXT, text_sha256 TEXT NOT NULL,
+  seen_at TEXT NOT NULL DEFAULT (datetime('now')))"];
+
 /// The DDL of migration 19 before the UUIDs are made: an appraisal and a run
 /// each get a `uuid`, the name they keep in every exported file (design
 /// 2026-12-04, §6). The column is nullable, as SQLite adds no `NOT NULL`
@@ -527,6 +537,9 @@ pub fn migrations() -> Vec<Migration> {
         Migration::new(23, "appraisal files imported from other reviewers", |db| {
             run_all(db, &SCHEMA_V23)
         }),
+        Migration::new(24, "papers seen in the agreement view", |db| {
+            run_all(db, &SCHEMA_V24)
+        }),
     ]
 }
 
@@ -548,7 +561,10 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert_eq!(
             v,
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+            vec![
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+                24
+            ]
         );
     }
 }

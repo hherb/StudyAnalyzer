@@ -44,6 +44,9 @@ export const APPRAISAL_LABELS = {
   alwaysShow: "Always show at once",
   /** Under the choice: where blinding is turned back on. */
   alwaysShowHelp: "You can turn blinding back on in Settings → Reviewers.",
+  /** Under the choice, once the reviewer has seen the paper on the Agreement screen. */
+  seenInAgreement:
+    "You have seen other raters' answers to this paper on the Agreement screen, so your appraisal will not count as blind.",
   /** The machine's tab on a shown paper: a not-blind appraisal. */
   appraise: "Appraise it yourself",
   /** The header of a blind appraisal. */

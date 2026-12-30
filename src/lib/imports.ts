@@ -12,7 +12,7 @@ function exportedAt(f: ImportedFile): string {
 export const IMPORT_LABELS = {
   heading: "Imported appraisals",
   help:
-    "Appraisal files other reviewers exported and sent you, kept to compare raters. " +
+    "Appraisal files other reviewers exported and sent you, kept to compare raters on the Agreement screen, which opens from Papers. " +
     "Everyone who uses this app on this device can see them.",
   import: "Import appraisal files…",
   none: "No appraisal file has been imported.",

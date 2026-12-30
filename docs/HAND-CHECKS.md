@@ -148,6 +148,23 @@ names another build.
   - [ ] never seen yet: axis label placement, the 6 shared rings on trial
         radars (3 categories on some axes, 4 on certainty), phone width,
         dark mode.
+- **Hand check of the Agreement screen** (seen only in a browser with a mocked
+  backend), on a database with a saved appraisal and an imported file of
+  another reviewer on the same paper:
+  - [ ] Papers → *Agreement*: the notice says how many papers; *Back* marks
+        nothing (it is asked again); *Open* shows the report, and the next
+        opening goes straight to it;
+  - [ ] each comparison (*machines with humans*, *machines with machines*,
+        *humans with humans*) shows its tables or what is missing; *Raters*
+        narrows to one rater and to one pair;
+  - [ ] a row opens to its counts; the figures match those of bmlib's Python
+        `agreement_report` on the same files;
+  - [ ] a paper only the file holds, opened here afterwards: Evidence says the
+        appraisal will not count as blind, and it is headed *(not blind)*;
+  - [ ] a blind appraisal open on a paper a file holds: the screen names the
+        paper and shows nothing else; saved, it opens;
+  - [ ] as a second reviewer the notice comes again;
+  - [ ] many machines, long model names, dark mode.
 - **Hand check of the export**, on a database that holds a saved appraisal
   and a shown run:
   - [ ] Settings → *Reviewers* shows *Export of appraisals* for the reviewer

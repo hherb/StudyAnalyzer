@@ -1,5 +1,7 @@
 //! StudyAnalyzer's core: plain functions over bmlib, testable without Tauri.
 
+pub mod agreement_marks;
+pub mod agreement_view;
 pub mod answer;
 pub mod appraisal;
 pub mod appraisal_export;

@@ -149,8 +149,8 @@ pub struct StoredAppraisal {
     pub canonical_id: i64,
     /// That text, which every mark falls inside.
     pub text: CanonicalText,
-    /// Whether it is blind: started with no run shown, and not revealed
-    /// before its save.
+    /// Whether it is blind: started with no run shown and the paper not seen
+    /// in the agreement view, and not revealed before its save.
     pub blind: bool,
     /// When it was started (UTC, `YYYY-MM-DD HH:MM:SS`).
     pub started_at: String,

@@ -1,4 +1,321 @@
 {
+  "agreement_notice": {
+    "papers": 2,
+    "status": "notice"
+  },
+  "agreement_report": {
+    "report": {
+      "conformance": [
+        {
+          "domain_departures": 2,
+          "domain_verdicts": 60,
+          "overall_departures": 1,
+          "overall_verdicts": 10,
+          "rater": 1
+        }
+      ],
+      "files": 2,
+      "groups": [
+        {
+          "a": [
+            0
+          ],
+          "b": [
+            1,
+            2
+          ],
+          "directed": true,
+          "kind": "mixed",
+          "overview": true,
+          "rows": [
+            {
+              "item": "overall",
+              "reading": {
+                "a_higher_risk": 2,
+                "b_higher_risk": 1,
+                "comparisons": 6,
+                "ni_against_answer": null,
+                "same": 3,
+                "same_collapsed": null
+              },
+              "tally": {
+                "counts": [
+                  [
+                    3,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ],
+                  [
+                    2,
+                    0,
+                    0
+                  ]
+                ],
+                "only_a": 1,
+                "only_b": 0,
+                "papers": [
+                  0,
+                  1
+                ],
+                "text_differs": 1
+              }
+            },
+            {
+              "item": "D1",
+              "reading": {
+                "a_higher_risk": 0,
+                "b_higher_risk": 0,
+                "comparisons": 2,
+                "ni_against_answer": null,
+                "same": 2,
+                "same_collapsed": null
+              },
+              "tally": {
+                "counts": [
+                  [
+                    2,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ]
+                ],
+                "only_a": 1,
+                "only_b": 0,
+                "papers": [
+                  0
+                ],
+                "text_differs": 1
+              }
+            },
+            {
+              "item": "1.1",
+              "reading": {
+                "a_higher_risk": 1,
+                "b_higher_risk": 0,
+                "comparisons": 3,
+                "ni_against_answer": 1,
+                "same": 0,
+                "same_collapsed": 1
+              },
+              "tally": {
+                "counts": [
+                  [
+                    0,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0,
+                    1,
+                    0
+                  ]
+                ],
+                "only_a": 1,
+                "only_b": 0,
+                "papers": [
+                  0
+                ],
+                "text_differs": 1
+              }
+            }
+          ]
+        },
+        {
+          "a": [
+            1
+          ],
+          "b": [
+            2
+          ],
+          "directed": true,
+          "kind": "humans",
+          "overview": true,
+          "rows": [
+            {
+              "item": "overall",
+              "reading": {
+                "a_higher_risk": 0,
+                "b_higher_risk": 0,
+                "comparisons": 1,
+                "ni_against_answer": null,
+                "same": 1,
+                "same_collapsed": null
+              },
+              "tally": {
+                "counts": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ]
+                ],
+                "only_a": 1,
+                "only_b": 0,
+                "papers": [
+                  0
+                ],
+                "text_differs": 1
+              }
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "item": "overall",
+          "question": null,
+          "values": [
+            "low",
+            "some_concerns",
+            "high"
+          ]
+        },
+        {
+          "item": "D1",
+          "question": null,
+          "values": [
+            "low",
+            "some_concerns",
+            "high"
+          ]
+        },
+        {
+          "item": "1.1",
+          "question": "Did chance alone decide which group each participant joined?\nLook in: the methods paragraph on randomisation, any supplement, and a protocol the paper cites.\nY: the paper names a chance mechanism, for example permuted blocks from statistical software or a randomisation website. Minimisation also counts as chance here.\nPY: the paper names no mechanism, but what it does say makes a proper one the likely choice, for example the list was drawn up in advance by a statistician with no part in recruitment.\nPN: details in the paper hint that the order could be foreseen, without saying so.\nN: the group followed something other than chance that someone could know in advance and so predict or steer, for example the room a participant was admitted to.\nNI: the paper says the trial was randomised and nothing about how.",
+          "values": [
+            "Y",
+            "PY",
+            "PN",
+            "N",
+            "NI"
+          ]
+        }
+      ],
+      "left_out": [
+        {
+          "outcome": {
+            "name": "Mortality",
+            "timepoint": "30 days"
+          },
+          "paper": 0,
+          "raters": [
+            0,
+            1
+          ],
+          "reason": "outcome_unmatched",
+          "records": [
+            "run-1",
+            "appraisal-1"
+          ]
+        }
+      ],
+      "own_error": "appraisal 3 has no UUID",
+      "own_left_out": 1,
+      "papers": [
+        {
+          "dois": [
+            "10.1/x"
+          ],
+          "pmc_ids": [
+            "PMC1"
+          ],
+          "pmids": [
+            "1"
+          ],
+          "pprs": [],
+          "texts": [
+            "ab"
+          ],
+          "title": "Trial 😀"
+        },
+        {
+          "dois": [],
+          "pmc_ids": [],
+          "pmids": [],
+          "pprs": [
+            "PPR1"
+          ],
+          "texts": [
+            "cd"
+          ],
+          "title": null
+        }
+      ],
+      "raters": [
+        {
+          "label": "ollama:m · prompt 4",
+          "machine": true,
+          "own": false
+        },
+        {
+          "label": "Ada",
+          "machine": false,
+          "own": true
+        },
+        {
+          "label": "Reviewer 7c9e6679",
+          "machine": false,
+          "own": false
+        }
+      ]
+    },
+    "status": "report"
+  },
+  "agreement_withheld": {
+    "papers": [
+      "Trial 😀"
+    ],
+    "status": "withheld"
+  },
   "answer_checking_model": {
     "kind": "checking_model"
   },
@@ -4004,6 +4321,9 @@
       "expertise": "string",
       "name": "string"
     },
+    "agreement": {
+      "open": "boolean"
+    },
     "appraisal": {
       "appraisalId": "number",
       "version": "number"
@@ -6973,6 +7293,7 @@
         "status": "complete"
       }
     ],
+    "seen_in_agreement": false,
     "unshown_run": null
   },
   "expertise_levels": [
@@ -7062,6 +7383,20 @@
       }
     ]
   },
+  "left_out_reasons": [
+    "not_blind",
+    "set_aside",
+    "no_first_record",
+    "second_appraisal",
+    "appraisal_missing",
+    "outcomes_mismatch",
+    "no_outcomes",
+    "duplicate_outcome",
+    "conflicting_identifiers",
+    "different_rules",
+    "rules_not_known",
+    "outcome_unmatched"
+  ],
   "library_listing": {
     "papers": [
       {
@@ -10920,6 +11255,7 @@
   },
   "returns": {
     "add_reviewer": "ReviewersView",
+    "agreement": "AgreementView",
     "appraisal": "AppraisalView",
     "ask": "ConversationView",
     "attach_file": "OpenOutcome",

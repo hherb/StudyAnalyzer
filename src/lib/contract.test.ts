@@ -4,9 +4,21 @@ import { describe, expect, test, vi } from "vitest";
 import fixture from "./fixtures/ipc_contract.json";
 import * as api from "./api";
 import apiSource from "./api.ts?raw";
+import { LEFT_OUT_LABELS } from "./agreement";
 import { EXPERTISE_LEVELS, exportNotice } from "./reviewers";
 import { opensTab, TRANSPARENCY_KEY } from "./overview";
 import {
+  type AgreementConformance,
+  type AgreementGroup,
+  type AgreementItem,
+  type AgreementLeftOut,
+  type AgreementPaper,
+  type AgreementRater,
+  type AgreementReading,
+  type AgreementReport,
+  type AgreementRow,
+  type AgreementTally,
+  type AgreementView,
   APPRAISAL_STATES,
   ERROR_KINDS,
   KEY_SOURCES,
@@ -142,6 +154,8 @@ type Section = (typeof fixture.paper_view.sections)[number];
 type Outcome = (typeof fixture.evidence_run_assessed.outcomes)[number];
 /** The fixture's saved appraisal, every optional part of it set. */
 type Saved = typeof fixture.appraisal_saved;
+/** The fixture's agreement report. */
+type Agreed = typeof fixture.agreement_report.report;
 /** One confirmed outcome of the saved appraisal's version. */
 type ReaderOutcome = Saved["version"]["outcomes"][number];
 /** One section of the fixture's bare paper view, whose optional fields are null (no title, heading or decoding). */
@@ -232,6 +246,20 @@ const keysMatch: [
   SameKeys<typeof fixture.import_imported, Extract<ImportOutcome, { status: "imported" }>>,
   SameKeys<typeof fixture.import_already, Extract<ImportOutcome, { status: "already_imported" }>>,
   SameKeys<typeof fixture.import_not_imported, Extract<ImportOutcome, { status: "not_imported" }>>,
+  SameKeys<typeof fixture.agreement_withheld, Extract<AgreementView, { status: "withheld" }>>,
+  SameKeys<typeof fixture.agreement_notice, Extract<AgreementView, { status: "notice" }>>,
+  SameKeys<typeof fixture.agreement_report, Extract<AgreementView, { status: "report" }>>,
+  SameKeys<Agreed, AgreementReport>,
+  SameKeys<Agreed["raters"][number], AgreementRater>,
+  SameKeys<Agreed["papers"][number], AgreementPaper>,
+  SameKeys<Agreed["items"][number], AgreementItem>,
+  SameKeys<Agreed["groups"][number], AgreementGroup>,
+  SameKeys<Agreed["groups"][number]["rows"][number], AgreementRow>,
+  SameKeys<Agreed["groups"][number]["rows"][number]["tally"], AgreementTally>,
+  SameKeys<Agreed["groups"][number]["rows"][number]["reading"], AgreementReading>,
+  SameKeys<Agreed["conformance"][number], AgreementConformance>,
+  SameKeys<Agreed["left_out"][number], AgreementLeftOut>,
+  SameKeys<Agreed["left_out"][number]["outcome"], NonNullable<AgreementLeftOut["outcome"]>>,
   SameKeys<NonNullable<typeof fixture.evidence_view.current>, EvidenceRunView>,
   SameKeys<(typeof fixture.evidence_view.earlier)[number], EvidenceRunSummary>,
   SameKeys<typeof fixture.evidence_run_assessed, EvidenceRunView>,
@@ -306,6 +334,7 @@ const keysMatch: [
   SameKeys<(typeof fixture.library_listing.papers)[number]["files"][number], ListedFile>,
   SameKeys<typeof fixture.library_listing_empty, LibraryListing>,
 ] = [
+  true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
   true, true, true, true,
   true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
@@ -509,6 +538,14 @@ describe("the Rust↔TS contract", () => {
     const tags: ImportOutcome["status"][] = ["imported", "already_imported", "not_imported"];
     const outcomes = [fixture.import_imported, fixture.import_already, fixture.import_not_imported];
     expect(outcomes.map((o) => o.status)).toEqual(tags);
+  });
+
+  test("the agreement view carries the tags the frontend branches on, and every left-out reason has words", () => {
+    const tags: AgreementView["status"][] = ["withheld", "notice", "report"];
+    const views = [fixture.agreement_withheld, fixture.agreement_notice, fixture.agreement_report];
+    expect(views.map((v) => v.status)).toEqual(tags);
+    expect(fixture.agreement_report.report.groups.map((g) => g.kind)).toEqual(["mixed", "humans"]);
+    expect(Object.keys(LEFT_OUT_LABELS).sort()).toEqual([...fixture.left_out_reasons].sort());
   });
 
   test("the source kinds are Rust's names", () => {
@@ -840,6 +877,7 @@ describe("the Rust↔TS contract", () => {
       api.importedAppraisals(),
       api.importAppraisals(),
       api.removeImportedAppraisals(1),
+      api.agreement(false),
       api.appraisal(1, 0),
       api.startAppraisal("p1"),
       api.confirmAppraisal(1, { design: "rct", rct_layout: "parallel", outcomes: [] }),

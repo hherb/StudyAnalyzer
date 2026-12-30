@@ -220,9 +220,25 @@ fn file_of(
     })
 }
 
+/// The record of `export` that `path` (`appraisals[2].versions[0]…`, as
+/// bmlib's writer names a fault) is in, in words that name its paper; `None`
+/// when it is in no record.
+fn record_at(export: &file::AppraisalFile, path: &str) -> Option<String> {
+    let (list, rest) = path.split_once('[')?;
+    let at: usize = rest.split_once(']')?.0.parse().ok()?;
+    let (what, paper) = match list {
+        "appraisals" => ("appraisal", &export.appraisals.get(at)?.paper),
+        "machine_runs" => ("machine run", &export.machine_runs.get(at)?.paper),
+        _ => return None,
+    };
+    let title = paper.title.as_deref().unwrap_or("a paper with no title");
+    Some(format!("the {what} of “{title}”"))
+}
+
 /// `export`, the file of reviewer `reviewer_id`, as bmlib's writer makes it,
-/// after the reader's own checks; what it refuses is [`StoreError::Corrupt`],
-/// and the log names the file's records.
+/// after the reader's own checks; what it refuses is [`StoreError::Corrupt`]
+/// naming the record's paper ([`record_at`]), and the log names the file's
+/// records.
 fn checked_bytes(
     reviewer_id: ReviewerId,
     export: &file::AppraisalFile,
@@ -242,8 +258,11 @@ fn checked_bytes(
             "the records of reviewer {reviewer_id} could not be written: {e} (they were: {})",
             held.join(", ")
         );
+        let which = record_at(export, e.path())
+            .map(|r| format!(" ({r})"))
+            .unwrap_or_default();
         StoreError::Corrupt(format!(
-            "The appraisals could not be written as an appraisal file: {e}"
+            "The appraisals could not be written as an appraisal file: {e}{which}"
         ))
     })
 }
@@ -299,8 +318,8 @@ pub fn own_record_set(db: &mut dyn Db, reviewer_id: ReviewerId) -> Result<OwnRec
 /// reviewer agreed to the current consent text; no such reviewer is
 /// [`StoreError::NotFound`]. A stored record the file cannot hold is
 /// [`StoreError::Corrupt`] naming it; one bmlib's writer refuses is named by
-/// its place in the file (the log lists the UUIDs). No file is built then: a
-/// file is whole or not made.
+/// its place in the file and its paper (the log lists the UUIDs). No file is
+/// built then: a file is whole or not made.
 pub fn build_export(
     db: &mut dyn Db,
     reviewer_id: ReviewerId,
