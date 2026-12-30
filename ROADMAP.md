@@ -196,8 +196,9 @@ classifier trained on the collected labels.
 ## Phase 4: iPhone/iPad, then Android
 
 The **measurement spike** is done (`spikes/embedder-phone/FINDINGS.md`): F16 is
-fast enough on an iPhone 13 Pro Max, and Q8_0 saves only download and storage.
-The search model is already loaded only when retrieval mode needs it. First
+fast enough on an iPhone 13 Pro Max, and Q8_0 is no faster, but smaller on disk
+and in memory (about 0.5 GB each). The search model is already loaded only when
+retrieval mode needs it. First
 bmlib **#990** (the embedder's batches take 1 MB per token) and **#74** (the
 iOS keychain feature), then phase 4's design and plan: StudyAnalyzer on each
 platform and MedicalFactChecker's sending side. Not measured yet: an iPhone or

@@ -35,15 +35,20 @@ ordinary paper leaves 85 MB free and a paper with large tables fails
 | 1,024 | 2,240 MB | indexed, all 3 runs | embedded |
 | 512 | 697 MB | indexed, every run | not run: a chunk is 558 tokens |
 
-Q8_0 needs the same: 3,221 MB with bmlib's own batches; at 512, 693 MB in two
-runs and 1,163 MB in a third.
+In the number iOS limits, Q8_0 needs the same: 3,221 MB with bmlib's own
+batches; at 512, 693 MB in two runs and 1,163 MB in a third. But the weights are
+not in that number. With them (resident memory, after the paper at 512), F16
+holds 1.76 to 1.86 GB of the phone's memory and **Q8_0 1.27 to 1.33 GB, about
+0.5 GB less**. The weights are mapped from the file, so iOS should be able to
+drop them when memory is short and read them again, at a cost in time. That was
+not tested.
 
 **Why.** llama.cpp reserves room for the logits of every token in a batch, 1 MB
 each with this model's 250,002-word vocabulary, though an embedding never reads
 them. The buffer of one batch is not always freed before the next is asked for,
 so the peak can be two of them: that is why 2,048 failed once and passed once.
-The model itself needs little. The same happens on a Mac, which has the
-room: 3.3 GB for this paper, and 8.6 GB for the 16 table-like chunks.
+Beside its weights the model needs little. The same happens on a Mac, which has
+the room: 3.3 GB for this paper, and 8.6 GB for the 16 table-like chunks.
 
 ## Speed
 
@@ -84,9 +89,10 @@ the paper's index so far (`index_paper` stores nothing until it is done).
 
 1. **Fix bmlib #990 first**, with 512 tokens in a batch: the least memory, and
    no slower. The desktop gains too.
-2. **Keep F16**, unless the download size decides it. Q8_0 saves no working
-   memory and no time; it is only the smaller file (0.63 GB against 1.16 GB).
-   That choice is the maintainer's.
+2. **F16 is enough on this phone.** Q8_0 is no faster and gets no more out of
+   iOS's limit, but it is the smaller file (0.63 GB against 1.16 GB) and holds
+   about 0.5 GB less of the phone's memory. That could matter on a phone with
+   less of it, so measure one before settling. The choice is the maintainer's.
 3. **Loading the model only when it is needed** is what the app does already:
    only a paper that does not fit the chat model's window needs it.
 4. **The app's own iOS build** has one compile error left, the keychain store's

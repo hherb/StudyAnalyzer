@@ -173,8 +173,8 @@ Each merged phase's full notes are in git history (this file before
    packs too many tokens into a batch, so a paper with large tables fails on
    the phone and takes 8.6 GB on a Mac. In this order:
    - **bmlib #990**: cap the batch (512 tokens measured best), in Rust and
-     Python. Needs the maintainer's ruling on `EMBEDDING_RECIPE_VERSION`
-     (below); then re-pin here.
+     Python, without a bump of `EMBEDDING_RECIPE_VERSION` (the maintainer's
+     ruling, 2026-12-31); then re-pin here.
    - **#74**, a bmlib change: the keychain store's `protected` feature on iOS.
      With it on, the whole app type-checks for iOS.
    - Then phase 4's own design and plan.
@@ -250,12 +250,10 @@ hand-off and phase 2's click-throughs) are in
   points to risk for 1.1, 1.2, 2.5, 2.6, 3.1, 3.2 and 5.1, *Yes* for the
   other 15, read from the colours of the RoB 2 guidance (pages 17, 28, 29,
   45, 54, 63 and 64).
-- **Decide for bmlib #990**: whether capping the embedder's batch bumps
-  `EMBEDDING_RECIPE_VERSION`. The vectors move only by noise (lowest cosine
-  0.999999 at 512), and a bump makes every stored paper index stale.
-- **Decide F16 or Q8_0 on phones**: Q8_0 saves no memory in use and no time,
-  only download and storage (0.63 GB against 1.16 GB). The findings advise
-  F16.
+- **Decide F16 or Q8_0 on phones**: Q8_0 is no faster and gets no more out of
+  iOS's limit, but holds about 0.5 GB less of the phone's memory and is the
+  smaller file (0.63 GB against 1.16 GB). F16 is enough on the iPhone 13 Pro
+  Max; a phone with less memory should be measured first.
 - **Approve the design**, or note what changes.
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
