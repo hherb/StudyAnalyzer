@@ -15,6 +15,7 @@ names another build.
   files at once and offers only `.json`; [ ] each file is named with what it
   came to: imported, *already imported (‹date›)* for the same file again, and
   a reason for some other `.json`; [ ] *Cancel* says so and changes nothing;
+  [ ] *← Back* and the email's *Save* are disabled while the dialog is open;
   [ ] *Remove* asks first, and the original file is still where it was;
   [ ] the list reads well in dark mode and in a narrow window; [ ] it works in
   the sandboxed build (the dialog's grant).

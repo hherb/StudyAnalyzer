@@ -297,9 +297,10 @@ pub fn own_record_set(db: &mut dyn Db, reviewer_id: ReviewerId) -> Result<OwnRec
 ///
 /// Refused as [`StoreError::Invalid`] with [`CONSENT_FIRST`] unless the
 /// reviewer agreed to the current consent text; no such reviewer is
-/// [`StoreError::NotFound`]. A stored record the file cannot hold, or one
-/// bmlib's writer refuses, is [`StoreError::Corrupt`] naming it, and no file
-/// is built: a file is whole or not made.
+/// [`StoreError::NotFound`]. A stored record the file cannot hold is
+/// [`StoreError::Corrupt`] naming it; one bmlib's writer refuses is named by
+/// its place in the file (the log lists the UUIDs). No file is built then: a
+/// file is whole or not made.
 pub fn build_export(
     db: &mut dyn Db,
     reviewer_id: ReviewerId,
@@ -757,6 +758,27 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Answers the rules no longer allow are counted alike by the own record
+    /// set and the export.
+    #[test]
+    fn the_answers_left_out_are_counted() {
+        let mut c = open_memory_store().unwrap();
+        let who = me(&mut c);
+        give_consent(&mut c, who, false).unwrap();
+        let (_, aid, _) = confirmed(&mut c);
+        answer_low(&mut c, aid, 2);
+        execute(
+            &mut c,
+            "UPDATE evidence_appraisal_answers SET question_id = '1.9' WHERE question_id = '1.3'",
+            &[],
+        )
+        .unwrap();
+        let (pending, f) = read(build_export(&mut c, who, true).unwrap());
+        let own = own_record_set(&mut c, who).unwrap();
+        assert_eq!((own.left_out, pending.left_out), (1, 1));
+        assert_eq!(own.set.appraisals, f.appraisals);
+    }
+
     /// The own side holds no run of an appraisal not yet revealed, as an
     /// export does not.
     #[test]
@@ -769,7 +791,7 @@ pub(crate) mod tests {
     }
 
     /// A stored record the file cannot hold stops the export, and the own
-    /// record set, naming it.
+    /// record set, naming its field.
     #[test]
     fn a_record_the_file_cannot_hold_stops_the_export() {
         let mut c = open_memory_store().unwrap();

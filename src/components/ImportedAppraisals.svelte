@@ -7,21 +7,29 @@
    * confirmation. Imports belong to the install, so nobody needs to be
    * chosen as appraising. The list is read on mount and after each change.
    * `onerror`: called with each failure to show, already logged.
+   * `busy`: bound; true while a command runs (Settings then cannot be left,
+   *   so what each file came to is not lost with the screen).
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
   import { IMPORT_LABELS, importedLine, importNotice, removeImportQuestion } from "../lib/imports";
 
-  let { onerror }: { onerror: (err: api.CommandError) => void } = $props();
+  let { onerror, busy = $bindable(false) }: { onerror: (err: api.CommandError) => void; busy?: boolean } =
+    $props();
 
   /** The imported files, or null until read (or when the last read failed). */
   let files = $state<api.ImportedFile[] | null>(null);
+  /** Whether the last read of the list failed. */
+  let unread = $state(false);
   /** What the last import came to, one entry per chosen file; null when there is nothing to say. */
   let outcomes = $state<api.ImportOutcome[] | null>(null);
   /** The file whose removal awaits the reader's answer. */
   let pending = $state<api.ImportedFile | null>(null);
   /** Whether a command of this component runs. */
   let calling = $state(false);
+  $effect(() => {
+    busy = calling;
+  });
 
   /** Logs a failure and shows it. */
   function report(where: string, e: unknown) {
@@ -35,8 +43,10 @@
   async function load() {
     try {
       files = await api.importedAppraisals();
+      unread = false;
     } catch (e) {
       files = null;
+      unread = true;
       report("imported appraisals", e);
     }
   }
@@ -93,12 +103,14 @@
 {#if pending}
   {@const file = pending}
   <div class="confirm" role="alertdialog" aria-label={IMPORT_LABELS.confirm}>
-    <p>{removeImportQuestion(file)}</p>
+    <p>{IMPORT_LABELS.removeFile} <bdi>{file.label}</bdi>{removeImportQuestion(file)}</p>
     <button type="button" class="primary" onclick={() => remove(file)}>{IMPORT_LABELS.remove}</button>
     <button type="button" onclick={() => (pending = null)}>{IMPORT_LABELS.keep}</button>
   </div>
 {/if}
-{#if files?.length === 0}
+{#if unread}
+  <p class="muted">{IMPORT_LABELS.unread}</p>
+{:else if files?.length === 0}
   <p class="muted">{IMPORT_LABELS.none}</p>
 {:else if files}
   <ul class="files">

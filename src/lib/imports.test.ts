@@ -20,7 +20,7 @@ function file(over: Partial<ImportedFile> = {}): ImportedFile {
 describe("importedLine", () => {
   test("says what the file holds and both days", () => {
     expect(importedLine(file())).toBe(
-      "Specialist; 1 appraisal, 3 machine runs; exported 2026-12-29, imported 2026-12-30",
+      "Specialist; 1 appraisal, 3 machine runs; exported 2026-12-29 10:05 UTC, imported 2026-12-30",
     );
   });
   test("counts the records whose rules were not checked", () => {
@@ -41,9 +41,9 @@ describe("importNotice", () => {
 });
 
 describe("removeImportQuestion", () => {
-  test("names the reviewer and the day, and says the original stays", () => {
+  test("says which export goes, and that the original stays", () => {
     const q = removeImportQuestion(file());
-    expect(q).toContain("Reviewer 7c9e6679, exported 2026-12-29?");
+    expect(q).toContain(", exported 2026-12-29 10:05 UTC? ");
     expect(q).toContain("the original stays with its reviewer");
   });
 });

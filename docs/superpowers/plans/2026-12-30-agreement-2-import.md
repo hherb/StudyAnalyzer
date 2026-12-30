@@ -50,8 +50,8 @@ no full ID of a reviewer in the webview.
 3. **`own_record_set`** (`appraisal_export.rs`). Tests: equals *Export all*'s
    records, without consent and recording nothing; a record the file cannot
    hold; an unrevealed appraisal's run stays out; the round trip (exported,
-   imported under other UUIDs, compared: full agreement; imported as it is: one
-   rater, no pair).
+   imported under other UUIDs, compared: full agreement; imported as it is: the
+   same report as without it, so no second human rater).
 4. **Commands** `imported_appraisals`, `import_appraisals`,
    `remove_imported_appraisals`, with the request and response fixtures.
 5. **Settings → Reviewers → Imported appraisals**: the list, *Import appraisal

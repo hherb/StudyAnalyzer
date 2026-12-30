@@ -958,7 +958,7 @@ export type ImportOutcome =
       imported_at: string;
     }
   | {
-      /** The file could not be read, or was refused; nothing of it is kept. */
+      /** The file could not be read or stored, is too large, or was refused; nothing of it is kept. */
       status: "not_imported";
       /** The file's name. */
       name: string;

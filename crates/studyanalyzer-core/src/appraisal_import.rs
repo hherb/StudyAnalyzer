@@ -75,18 +75,14 @@ fn label(name: Option<String>, uuid: &str) -> String {
 /// the earlier one. A file bmlib's reader refuses is [`StoreError::Invalid`]
 /// with its `<path>: <reason>`, and nothing of it is kept.
 pub fn import_file(db: &mut dyn Db, bytes: &[u8]) -> Result<Import, StoreError> {
-    let refused = |why: String| {
-        log::info!("an appraisal file was refused: {why}");
-        StoreError::Invalid(why)
-    };
-    let read = read_appraisal_file(bytes).map_err(|e| refused(refusal(&e)))?;
-    let text = std::str::from_utf8(bytes).map_err(|e| refused(e.to_string()))?;
+    let read = read_appraisal_file(bytes).map_err(|e| StoreError::Invalid(refusal(&e)))?;
+    let text = std::str::from_utf8(bytes).map_err(|e| StoreError::Invalid(e.to_string()))?;
     let (file, digest) = (read.file, sha256_hex(bytes));
     let expertise = serde_json::to_value(file.reviewer.expertise)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .ok_or_else(|| StoreError::Corrupt("bmlib gave an expertise with no name".into()))?;
-    transaction_with(db, |tx| {
+    let import = transaction_with(db, |tx| {
         let held = fetch_one(
             tx,
             "SELECT imported_at FROM imported_appraisal_files WHERE sha256 = ?",
@@ -114,14 +110,17 @@ pub fn import_file(db: &mut dyn Db, bytes: &[u8]) -> Result<Import, StoreError> 
                 Value::from(text),
             ],
         )?;
+        Ok::<_, StoreError>(Import::Stored)
+    })?;
+    if import == Import::Stored {
         log::info!(
             "appraisal file {digest} imported: {} appraisals, {} runs, {} not checked",
             file.appraisals.len(),
             file.machine_runs.len(),
             read.rules_not_checked.len()
         );
-        Ok(Import::Stored)
-    })
+    }
+    Ok(import)
 }
 
 /// The name a row's file goes by ([`label`]).
@@ -158,7 +157,7 @@ pub fn imported_files(db: &mut dyn Db) -> Result<Vec<ImportedFile>, StoreError> 
 /// Deletes this install's copy of imported file `id`; the original stays with
 /// its reviewer. No such file is [`StoreError::NotFound`].
 pub fn remove_import(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
-    transaction_with(db, |tx| {
+    let digest = transaction_with(db, |tx| {
         let row = fetch_one(
             tx,
             "SELECT sha256 FROM imported_appraisal_files WHERE id = ?",
@@ -170,34 +169,41 @@ pub fn remove_import(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
             "DELETE FROM imported_appraisal_files WHERE id = ?",
             &[Value::from(id)],
         )?;
-        log::info!("imported appraisal file {} removed", row.get_str("sha256")?);
-        Ok(())
-    })
+        Ok::<_, StoreError>(row.get_str("sha256")?.to_string())
+    })?;
+    log::info!("imported appraisal file {digest} removed");
+    Ok(())
 }
 
 /// The record set of every imported file, in the order they were imported, for
-/// bmlib's `agreement_report`. A stored file that can no longer be read is
-/// [`StoreError::Corrupt`] naming its reviewer and date, so that it can be
-/// removed by hand; it is never skipped.
+/// bmlib's `agreement_report`. A stored file that can no longer be read, or is
+/// not what was imported (by its SHA-256), is [`StoreError::Corrupt`] naming
+/// its reviewer and time, so that it can be removed by hand; it is never
+/// skipped.
 pub fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreError> {
     fetch_all(
         db,
-        "SELECT reviewer_uuid, reviewer_name, exported_at, content
+        "SELECT sha256, reviewer_uuid, reviewer_name, exported_at, content
          FROM imported_appraisal_files ORDER BY id",
         &[],
     )?
     .iter()
     .map(|r| {
-        let read = read_appraisal_file(r.get_str("content")?.as_bytes()).map_err(|e| {
+        let damaged = |why: String| {
             let (who, at) = match (label_of(r), r.get_str("exported_at")) {
                 (Ok(who), Ok(at)) => (who, at),
                 _ => ("an unknown reviewer".to_string(), "at an unknown time"),
             };
             StoreError::Corrupt(format!(
-                "the imported appraisal file of {who}, exported {at}: {}",
-                refusal(&e)
+                "the imported appraisal file of {who}, exported {at}: {why}"
             ))
-        })?;
+        };
+        let text = |column| r.get_str(column).map_err(|e| damaged(e.to_string()));
+        let content = text("content")?.as_bytes();
+        if sha256_hex(content) != text("sha256")? {
+            return Err(damaged("it was changed since the import".into()));
+        }
+        let read = read_appraisal_file(content).map_err(|e| damaged(refusal(&e)))?;
         Ok(RecordSet::from(read.file))
     })
     .collect()
@@ -208,6 +214,9 @@ mod tests {
     use super::*;
     use crate::appraisal_export::tests::exportable;
     use crate::appraisal_export::{build_export, own_record_set, Built};
+    use crate::appraisal_rows::appraisal;
+    use crate::overview_view::overview_view;
+    use crate::overview_view::tests::clear;
     use crate::reviewers::{give_consent, reviewer, ReviewerId};
     use crate::store::open_memory_store;
     use bmlib::quality::agreement::{agreement_report, read_tally, Rater};
@@ -327,8 +336,9 @@ mod tests {
         let mut c = open_memory_store().unwrap();
         let (who, _, _) = exportable(&mut c);
         let text = exported(&mut c, who);
+        let theirs = from_somebody_else(&text);
         import_file(&mut c, text.as_bytes()).unwrap();
-        import_file(&mut c, from_somebody_else(&text).as_bytes()).unwrap();
+        import_file(&mut c, theirs.as_bytes()).unwrap();
         let files = imported_files(&mut c).unwrap();
         remove_import(&mut c, files[0].id).unwrap();
         assert_eq!(imported_files(&mut c).unwrap(), files[1..]);
@@ -338,29 +348,85 @@ mod tests {
         ));
         // Removed, the same bytes can come in again.
         assert_eq!(
-            import_file(&mut c, from_somebody_else(&text).as_bytes()).unwrap(),
+            import_file(&mut c, theirs.as_bytes()).unwrap(),
             Import::Stored
         );
     }
 
-    /// A stored file that can no longer be read is named, never skipped.
+    /// A stored file that was changed, is no text, or that bmlib no longer
+    /// reads is named (without its reviewer's whole ID), never skipped, and
+    /// can be removed.
     #[test]
     fn a_damaged_file_is_named() {
         let mut c = open_memory_store().unwrap();
         let (who, _, _) = exportable(&mut c);
-        give_consent(&mut c, who, true).unwrap();
-        let text = exported(&mut c, who);
-        import_file(&mut c, text.as_bytes()).unwrap();
-        execute(
-            &mut c,
-            "UPDATE imported_appraisal_files SET content = '{}'",
+        let uuid = reviewer(&mut c, who).unwrap().uuid;
+        let unreadable = format!("content = '{{}}', sha256 = '{}'", sha256_hex(b"{}"));
+        for (named, damage, says) in [
+            (true, "content = content || ' '", "changed since"),
+            (true, "content = x'00'", "is not text"),
+            (false, unreadable.as_str(), "format: is missing"),
+        ] {
+            give_consent(&mut c, who, named).unwrap();
+            let text = exported(&mut c, who);
+            import_file(&mut c, text.as_bytes()).unwrap();
+            let sql = format!("UPDATE imported_appraisal_files SET {damage}");
+            execute(&mut c, &sql, &[]).unwrap();
+            let label = label(named.then(|| "Ada".into()), &uuid);
+            match imported_record_sets(&mut c) {
+                Err(StoreError::Corrupt(m)) => {
+                    assert!(m.contains(&format!("file of {label}, exported 20")), "{m}");
+                    assert!(m.contains(says) && !m.contains(&uuid), "{m}");
+                }
+                other => panic!("{other:?}"),
+            }
+            let id = imported_files(&mut c).unwrap()[0].id;
+            remove_import(&mut c, id).unwrap();
+            assert_eq!(imported_record_sets(&mut c).unwrap(), []);
+        }
+    }
+
+    /// How many rows each table but the imports' own holds.
+    fn rows_elsewhere(c: &mut Connection) -> Vec<(String, i64)> {
+        let tables = fetch_all(
+            c,
+            "SELECT name FROM sqlite_master
+             WHERE type = 'table' AND name <> 'imported_appraisal_files' ORDER BY name",
             &[],
         )
         .unwrap();
-        match imported_record_sets(&mut c) {
-            Err(StoreError::Corrupt(m)) => assert!(m.contains("file of Ada, exported 20"), "{m}"),
-            other => panic!("{other:?}"),
-        }
+        tables
+            .iter()
+            .map(|t| {
+                let name = t.get_str("name").unwrap().to_string();
+                let sql = format!("SELECT count(*) AS n FROM \"{name}\"");
+                let row = fetch_one(c, &sql, &[]).unwrap().unwrap();
+                (name, row.get_i64("n").unwrap())
+            })
+            .collect()
+    }
+
+    /// Another reviewer's file on the same paper changes no other table, and
+    /// neither the export, this install's own side nor the Overview.
+    #[test]
+    fn an_import_reaches_nothing_else() {
+        let mut c = open_memory_store().unwrap();
+        let (who, aid, _) = exportable(&mut c);
+        let paper = appraisal(&mut c, aid).unwrap().unwrap().paper;
+        let theirs = from_somebody_else(&exported(&mut c, who));
+        let elsewhere = |c: &mut Connection| {
+            // First: drawing the Overview may mark a run as shown.
+            let overview = overview_view(c, &paper, who, false, clear()).unwrap();
+            let Built::File(export) = build_export(c, who, true).unwrap() else {
+                panic!("nothing to export");
+            };
+            let own = own_record_set(c, who).unwrap();
+            (overview, export.records, own, rows_elsewhere(c))
+        };
+        let before = elsewhere(&mut c);
+        import_file(&mut c, theirs.as_bytes()).unwrap();
+        assert_eq!(imported_record_sets(&mut c).unwrap().len(), 1);
+        assert_eq!(elsewhere(&mut c), before);
     }
 
     /// The round trip: this install's records against the same answers from

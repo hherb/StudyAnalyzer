@@ -586,7 +586,7 @@ fn prisma_radar(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::appraisal_store::tests::{answer_low, input, proposed};
     use crate::appraisal_store::{confirm, edit, save, start_appraisal, AppraisalEdit};
@@ -628,7 +628,7 @@ mod tests {
     }
 
     /// The paper-level retraction view the tests pass: clear.
-    fn clear() -> RetractionView {
+    pub(crate) fn clear() -> RetractionView {
         RetractionView {
             value: AxisValue::Category {
                 value: "clear".into(),

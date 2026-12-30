@@ -33,12 +33,13 @@ pub enum ImportOutcome {
         /// When the earlier import was (UTC, SQLite's text form).
         imported_at: String,
     },
-    /// The file could not be read, or is no appraisal file bmlib accepts;
-    /// nothing of it is kept.
+    /// The file could not be read or stored, is over the size cap, or is no
+    /// appraisal file bmlib accepts; nothing of it is kept.
     NotImported {
         /// The file's name.
         name: String,
-        /// Why: for a refused file, bmlib's own `<path>: <reason>`.
+        /// Why: bmlib's own `<path>: <reason>` when its reader refused the
+        /// file, otherwise the app's message.
         reason: String,
     },
 }
@@ -71,10 +72,14 @@ fn import_with(
     pick: impl FnOnce() -> Result<Vec<PathBuf>, CommandError>,
 ) -> Result<Vec<ImportOutcome>, CommandError> {
     let paths = pick()?;
+    if paths.is_empty() {
+        log::info!("an import got no file from the dialog (cancelled, or it could not open)");
+    }
     let mut db = s.connect()?;
     Ok(paths
         .iter()
-        .map(|path| {
+        .enumerate()
+        .map(|(i, path)| {
             let name = path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -85,7 +90,13 @@ fn import_with(
                     ImportOutcome::AlreadyImported { name, imported_at }
                 }
                 Err(e) => {
-                    log::warn!("an appraisal file was not imported: {}", e.message);
+                    // Its place, not its name: a name can hold a person's.
+                    log::warn!(
+                        "appraisal file {} of {} was not imported: {}",
+                        i + 1,
+                        paths.len(),
+                        e.message
+                    );
                     ImportOutcome::NotImported {
                         name,
                         reason: e.message,
@@ -200,12 +211,16 @@ mod tests {
         for (outcome, (at, says)) in got.iter().zip([
             ("bad.json", "format: is missing"),
             ("gone.json", "The file could not be read: "),
-            ("big.json", "This file is "),
+            (
+                "big.json",
+                "This file is 128.0 MB; the largest file StudyAnalyzer opens is 128.0 MB.",
+            ),
         ]) {
             match outcome {
                 ImportOutcome::NotImported { name, reason } => {
                     assert_eq!(name, at);
                     assert!(reason.starts_with(says), "{reason}");
+                    assert!(!reason.contains(dir.to_str().unwrap()), "{reason}");
                 }
                 other => panic!("{other:?}"),
             }

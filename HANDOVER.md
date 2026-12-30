@@ -167,20 +167,25 @@ Each merged phase's full notes are in git history (this file before
    whose `left_out` it must say) and on bmlib's `agreement_report` (how to use
    it: bmlib's `docs/manual/agreement.md`; `same_paper` is the rule for §9's
    mark). DECISIONS, *Agreement view: import*. Use the `dataviz` skill for
-   anything drawn.
-2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export
-   URL, unconfirmed (the retraction hand check's first download would show
-   it). **#195** keeps what has no use yet: `check_shape` goes by today's
-   statements (due when a prompt version adds one); a second `open`
-   resolving before the first's automatic run (nothing reaches it today).
-   Its unreadable earlier run is a note
-   (the error kind `unreadable`) in the Transparency tab and, with **#241**,
-   in the Evidence tab, where it sits above the tab's sides so a blind
-   reviewer sent there by the Overview sees it (the builder's call;
-   DECISIONS, *Transparency* and *Evidence weight*). **Not seen on screen**
+   anything drawn. From PR #247's review: `AgreementReport` serialises each
+   rater's whole UUID, so the screen needs a view of its own; §7 wants the
+   screen to name a record the file cannot hold, but a writer's refusal gives
+   only its place in the file; and `imported_record_sets`' error, which can
+   carry a reviewer's name, would reach the log.
+2. **Open follow-ups.** bmlib **#984**: its appraisal file reader limits
+   neither a reviewer's name nor the file text a refusal quotes. **#189**
+   keeps one item: a 3xx from the export URL, unconfirmed (the retraction
+   hand check's first download would show it). **#195** keeps what has no use
+   yet: `check_shape` goes by today's statements (due when a prompt version
+   adds one); a second `open` resolving before the first's automatic run
+   (nothing reaches it today). Its unreadable earlier run is a note (the
+   error kind `unreadable`) in the Transparency tab and, with **#241**, in
+   the Evidence tab, where it sits above the tab's sides so a blind reviewer
+   sent there by the Overview sees it (the builder's call; DECISIONS,
+   *Transparency* and *Evidence weight*). **Not seen on screen**
    (`docs/HAND-CHECKS.md`). PICO and PRISMA have no such note: a damaged run
-   of theirs fails the view (no issue; none was asked for).
-   That a newer build's run reads *earlier prompt* stays (the maintainer's call,
+   of theirs fails the view (no issue; none was asked for). That a newer
+   build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 3. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on

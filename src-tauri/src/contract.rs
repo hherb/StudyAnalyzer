@@ -290,10 +290,9 @@ const RETURN_TYPES: [(&str, &str); 35] = [
     ("Listing", "LibraryListing"),
 ];
 
-/// The `Ok` type the handler `name` declares in `commands.rs`,
-/// `evidence_commands.rs`, `reviewer_commands.rs`, `import_commands.rs` or
-/// `appraisal_commands.rs`, read from its signature as written: `()` when it
-/// returns nothing, the `T` of `Result<T, CommandError>` otherwise.
+/// The `Ok` type the handler `name` declares in `src`, the command files
+/// [`returns`] joins, read from its signature as written: `()` when it returns
+/// nothing, the `T` of `Result<T, CommandError>` otherwise.
 fn declared_return(src: &str, name: &str) -> String {
     let at = [format!("pub async fn {name}<"), format!("pub fn {name}<")]
         .iter()

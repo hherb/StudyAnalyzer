@@ -3,6 +3,11 @@
 import type { ImportedFile, ImportOutcome } from "./api";
 import { counted, dateOf, expertiseLabel } from "./reviewers";
 
+/** The minute in a file's export time (`YYYY-MM-DDTHH:MM:SSZ`): one reviewer can send two files on one day. */
+function exportedAt(f: ImportedFile): string {
+  return `${f.exported_at.slice(0, 16).replace("T", " ")} UTC`;
+}
+
 /** The words of the list, the import and the removal. */
 export const IMPORT_LABELS = {
   heading: "Imported appraisals",
@@ -11,8 +16,10 @@ export const IMPORT_LABELS = {
     "Everyone who uses this app on this device can see them.",
   import: "Import appraisal files…",
   none: "No appraisal file has been imported.",
+  unread: "The imported files could not be listed.",
   cancelled: "Import cancelled: no file was chosen.",
   remove: "Remove",
+  removeFile: "Remove the file of",
   keep: "Keep it",
   confirm: "Confirm removal",
 } as const;
@@ -23,7 +30,7 @@ export function importedLine(f: ImportedFile): string {
     f.rules_not_checked === 0 ? "" : `; rules not checked for ${counted(f.rules_not_checked, "record")}`;
   return (
     `${expertiseLabel(f.expertise)}; ${counted(f.appraisals, "appraisal")}, ${counted(f.runs, "machine run")}` +
-    `${unchecked}; exported ${dateOf(f.exported_at)}, imported ${dateOf(f.imported_at)}`
+    `${unchecked}; exported ${exportedAt(f)}, imported ${dateOf(f.imported_at)}`
   );
 }
 
@@ -39,10 +46,10 @@ export function importNotice(o: ImportOutcome): string {
   }
 }
 
-/** What the reader is asked before imported file `f` is removed. */
+/** What the reader is asked before imported file `f` is removed, for after `removeFile` and the reviewer's label. */
 export function removeImportQuestion(f: ImportedFile): string {
   return (
-    `Remove the file of ${f.label}, exported ${dateOf(f.exported_at)}? ` +
+    `, exported ${exportedAt(f)}? ` +
     "This deletes the copy in this app; the original stays with its reviewer."
   );
 }
