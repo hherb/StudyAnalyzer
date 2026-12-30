@@ -1,15 +1,17 @@
 <script lang="ts">
   /**
    * The app's root: holds the state, runs the commands and shows one screen at a time
-   * (start, needs full text, paper, settings), with the error banner above.
+   * (start, needs full text, paper, agreement, settings), with the error banner above.
    */
   import { onMount, untrack } from "svelte";
+  import Agreement from "./components/Agreement.svelte";
   import ErrorBanner from "./components/ErrorBanner.svelte";
   import FullTextBanner from "./components/FullTextBanner.svelte";
   import Interrogator from "./components/Interrogator.svelte";
   import NeedsFullText from "./components/NeedsFullText.svelte";
   import Settings from "./components/Settings.svelte";
   import StartScreen from "./components/StartScreen.svelte";
+  import { AGREEMENT_LABELS } from "./lib/agreement";
   import * as api from "./lib/api";
   import { LOOKING, OPENING, handoffBusyText, nextHandoff, waitingNote } from "./lib/handoff";
   import { settledNote, unreachableNote } from "./lib/library";
@@ -19,7 +21,7 @@
   const CANCELLING = "Cancelling…";
 
   /** Which screen shows. */
-  type Screen = "start" | "needs_full_text" | "paper" | "settings";
+  type Screen = "start" | "needs_full_text" | "paper" | "agreement" | "settings";
   let screen = $state<Screen>("start");
   /** The screen Settings returns to. */
   let previous: Screen = "start";
@@ -408,7 +410,8 @@
   <div class="title">{view && screen === "paper" ? view.title : "StudyAnalyzer"}</div>
   <nav>
     <!-- Disabled while busy: another command would hide a running lookup's Cancel. -->
-    {#if screen === "paper"}<button onclick={toStart} disabled={busy || interrogatorBusy}>← Papers</button>{/if}
+    {#if screen === "start"}<button onclick={() => go("agreement")} disabled={busy}>{AGREEMENT_LABELS.heading}</button>{/if}
+    {#if screen === "paper" || screen === "agreement"}<button onclick={toStart} disabled={busy || interrogatorBusy}>← Papers</button>{/if}
     {#if screen !== "settings"}<button onclick={() => go("settings")} disabled={busy || interrogatorBusy}>Settings</button>{/if}
   </nav>
 </header>
@@ -478,6 +481,8 @@
       onsettings={() => go("settings")}
     />
   {/key}
+{:else if screen === "agreement"}
+  <Agreement onread={() => (error = null)} onerror={showError} onback={toStart} />
 {:else if screen === "settings"}
   <Settings
     {email}

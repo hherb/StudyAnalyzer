@@ -23,6 +23,7 @@ use bmlib::quality::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::agreement_marks::seen_in_agreement;
 use crate::appraisal::{
     complete, derived, effective, outcome_verdict, RaterDomain, RaterOverall, RaterRecord,
     OUTCOME_DOMAINS,
@@ -166,9 +167,10 @@ pub enum AppraisalEdit<S = TextSpan> {
 /// id. It records the reviewer and the expertise they declare now
 /// (`expertise_at_start`), gets the UUID it keeps in every exported file, and
 /// is blind only if no run of the paper has been shown to that reviewer
-/// ([`any_shown`]). A reviewer with an open appraisal
-/// of the paper already is [`StoreError::Invalid`]; a paper with no text, or
-/// no such reviewer, is [`StoreError::NotFound`].
+/// ([`any_shown`]) and they have not seen the paper in the agreement view
+/// ([`seen_in_agreement`]). A reviewer with an open appraisal of the paper
+/// already is [`StoreError::Invalid`]; a paper with no text, or no such
+/// reviewer, is [`StoreError::NotFound`].
 pub fn start_appraisal(
     db: &mut dyn Db,
     paper: &PaperId,
@@ -194,7 +196,8 @@ pub fn start_appraisal(
                 "This paper already has an open appraisal; set it aside to start another.".into(),
             ));
         }
-        let shown = any_shown(tx, paper, reviewer)?;
+        let blind = !any_shown(tx, paper, reviewer)?
+            && !seen_in_agreement(tx, paper, canonical_id, reviewer)?;
         execute(
             tx,
             "INSERT INTO evidence_appraisals
@@ -203,7 +206,7 @@ pub fn start_appraisal(
             &[
                 Value::from(paper.as_str()),
                 Value::from(canonical_id),
-                Value::from(!shown),
+                Value::from(blind),
                 Value::from(reviewer),
                 Value::from(expertise),
                 Value::from(Uuid::new_v4().to_string()),
@@ -214,7 +217,7 @@ pub fn start_appraisal(
         log::info!(
             "appraisal {id} started on paper {} by reviewer {reviewer} ({})",
             paper.as_str(),
-            if shown { "not blind" } else { "blind" }
+            if blind { "blind" } else { "not blind" }
         );
         Ok(id)
     })

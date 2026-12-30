@@ -1,8 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-30 (this session: step 2 of the agreement view, the
-import, and the re-pin to bmlib 0.15.1). Earlier sessions are in git
-history._
+_Last updated: 2026-12-30 (this session: step 3 of the agreement view, the
+screen with its mark). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -130,17 +129,16 @@ Each merged phase's full notes are in git history (this file before
   What each pin brought: `git log -p Cargo.toml` and this file's history.
 - **The agreement view** (design
   `docs/superpowers/specs/2026-12-28-agreement-view-design.md`, approved
-  2026-12-29) has its measure (step 1, bmlib PR #981) and its import (step 2:
-  Settings → *Reviewers* → *Imported appraisals*). **Nothing reads the
-  imported files yet**: the screen is step 3, so a release before it would
-  offer an import with no use. **Seen only in a browser with a mocked
-  backend**; the dialog is a hand check (`docs/HAND-CHECKS.md`). It is
+  2026-12-29) is built whole: the measure (bmlib PR #981), the import (PR
+  #247) and the screen (Papers → *Agreement*, plan
+  `2026-12-30-agreement-3-screen.md`), with migration 24 for its marks. It is
   agreement between humans, machines, and humans and machines, to find
   systematic problems in either. Other reviewers come in only by their
-  exported appraisal file; no senior role; opening the screen marks the
-  imported papers for the reviewer, whose later appraisal of one is not
-  blind. It amends the reviewers design (§2, §4.3: import and an agreement
-  view are now in StudyAnalyzer) and needs no senior reviewer app.
+  exported appraisal file; opening the screen marks the imported papers for
+  the reviewer, whose later appraisal of one is not blind. Its calls:
+  DECISIONS, *Agreement view*. **Seen only in a browser with a mocked
+  backend** (`docs/HAND-CHECKS.md`). The list of papers behind a count (the
+  design's step 4) is left until wanted.
 - A stored text older than `pdf-9`, `jats-8`, `html-2` or `markdown-2`
   re-derives on its next open unless something points into it
   (`open::has_dependents`: a conversation turn, a citation of any tab, or a
@@ -161,17 +159,10 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **The agreement view, step 3: the screen** with its mark (the design's §8
-   and §9), with its own plan. It builds on `imported_record_sets`
-   (`appraisal_import.rs`) and `own_record_set` (`appraisal_export.rs`,
-   whose `left_out` it must say) and on bmlib's `agreement_report` (how to use
-   it: bmlib's `docs/manual/agreement.md`; `same_paper` is the rule for §9's
-   mark). DECISIONS, *Agreement view: import*. Use the `dataviz` skill for
-   anything drawn. From PR #247's review: `AgreementReport` serialises each
-   rater's whole UUID, so the screen needs a view of its own; §7 wants the
-   screen to name a record the file cannot hold, but a writer's refusal gives
-   only its place in the file; and `imported_record_sets`' error, which can
-   carry a reviewer's name, would reach the log.
+1. **Choose what comes next** (the maintainer's call; nothing is left in
+   flight): the agreement view's hand check and a release, since v0.3.0
+   (2026-12-26) has none of it; the main design's phase 4 (iPhone/iPad), which
+   starts with a measurement spike; or the open items below.
 2. **Open follow-ups.** bmlib **#984**: its appraisal file reader limits
    neither a reviewer's name nor the file text a refusal quotes. **#189**
    keeps one item: a 3xx from the export URL, unconfirmed (the retraction
@@ -199,7 +190,7 @@ Each merged phase's full notes are in git history (this file before
    for later (the maintainer's call).
 5. **The consent text**: the maintainer edits `config::CONSENT_TEXT`,
    bumping `CONSENT_VERSION`, before the first real export. The files are
-   now read by StudyAnalyzer's own agreement view (item 1); the separate
+   now read by StudyAnalyzer's own agreement view; the separate
    senior reviewer app is no longer planned.
 6. **What a page cut short should be** (**bmlib #605**, the maintainer's
    call; today a notice).

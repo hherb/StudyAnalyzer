@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, Value};
+use bmlib::db::{execute, fetch_all, fetch_one, transaction_with, Db, DbError, Value};
 use bmlib::library::sha256_hex;
 use bmlib::quality::agreement::RecordSet;
 use bmlib::quality::appraisal_file as file;
@@ -122,18 +122,34 @@ fn sent_digests(
     Ok(sent)
 }
 
-/// The ids `sql` selects for `reviewer` (bound to every `?`), in its order.
+/// The records `sql` selects for `reviewer` (bound to every `?`), in its order:
+/// each `id`, and the `title` of its paper.
 fn ids(
     db: &mut dyn Db,
     sql: &str,
     reviewer: ReviewerId,
     binds: usize,
-) -> Result<Vec<i64>, StoreError> {
+) -> Result<Vec<(i64, String)>, StoreError> {
     let params = vec![Value::from(reviewer); binds];
     fetch_all(db, sql, &params)?
         .iter()
-        .map(|r| Ok(r.get_i64("id")?))
+        .map(|r| Ok((r.get_i64("id")?, r.get_str("title")?.to_string())))
         .collect()
+}
+
+/// A record in words that name its paper: `what` it is and the paper's `title`.
+fn record_of(what: &str, title: &str) -> String {
+    format!("the {what} of “{title}”")
+}
+
+/// `e`, raised reading a stored record, as [`StoreError::Corrupt`] naming the
+/// record ([`record_of`]) when it is damage; any other error as it is.
+fn named_record(e: StoreError, what: &str, title: &str) -> StoreError {
+    let why = match e {
+        StoreError::Corrupt(why) | StoreError::Db(DbError::Column(why)) => why,
+        e => return e,
+    };
+    StoreError::Corrupt(format!("{why} ({})", record_of(what, title)))
 }
 
 /// Every record a reviewer's *Export all* holds (the module's rules).
@@ -146,18 +162,21 @@ struct Records {
 }
 
 /// Reads [`Records`] of `reviewer_id`; the caller holds the transaction. A
-/// stored record the file cannot hold is [`StoreError::Corrupt`] naming it.
+/// stored record the file cannot hold is [`StoreError::Corrupt`] naming it and
+/// its paper.
 fn reviewer_records(tx: &mut dyn Db, reviewer_id: ReviewerId) -> Result<Records, StoreError> {
     let appraisal_ids = ids(
         tx,
-        "SELECT id FROM evidence_appraisals
-         WHERE reviewer_id = ? AND confirmed_at IS NOT NULL ORDER BY id",
+        "SELECT a.id, p.title FROM evidence_appraisals a
+         JOIN papers p ON p.id = a.paper_id
+         WHERE a.reviewer_id = ? AND a.confirmed_at IS NOT NULL ORDER BY a.id",
         reviewer_id,
         1,
     )?;
     let run_ids = ids(
         tx,
-        "SELECT r.id FROM evidence_runs r
+        "SELECT r.id, p.title FROM evidence_runs r
+         JOIN papers p ON p.id = r.paper_id
          WHERE r.appraisal_id IN (SELECT a.id FROM evidence_appraisals a
                                   WHERE a.reviewer_id = ? AND a.confirmed_at IS NOT NULL
                                     AND a.revealed_at IS NOT NULL)
@@ -172,11 +191,15 @@ fn reviewer_records(tx: &mut dyn Db, reviewer_id: ReviewerId) -> Result<Records,
         appraisals: Vec::new(),
         runs: Vec::new(),
     };
-    for id in appraisal_ids {
-        held.appraisals.push(appraisal_record(tx, id)?);
+    for (id, title) in appraisal_ids {
+        let record = appraisal_record(tx, id);
+        held.appraisals
+            .push(record.map_err(|e| named_record(e, "appraisal", &title))?);
     }
-    for id in run_ids {
-        held.runs.push(run_record(tx, id)?);
+    for (id, title) in run_ids {
+        let record = run_record(tx, id);
+        held.runs
+            .push(record.map_err(|e| named_record(e, "machine run", &title))?);
     }
     Ok(held)
 }
@@ -220,9 +243,25 @@ fn file_of(
     })
 }
 
+/// The record of `export` that `path` (`appraisals[2].versions[0]…`, as
+/// bmlib's writer names a fault) is in, in words that name its paper; `None`
+/// when it is in no record.
+fn record_at(export: &file::AppraisalFile, path: &str) -> Option<String> {
+    let (list, rest) = path.split_once('[')?;
+    let at: usize = rest.split_once(']')?.0.parse().ok()?;
+    let (what, paper) = match list {
+        "appraisals" => ("appraisal", &export.appraisals.get(at)?.paper),
+        "machine_runs" => ("machine run", &export.machine_runs.get(at)?.paper),
+        _ => return None,
+    };
+    let title = paper.title.as_deref().unwrap_or("a paper with no title");
+    Some(record_of(what, title))
+}
+
 /// `export`, the file of reviewer `reviewer_id`, as bmlib's writer makes it,
-/// after the reader's own checks; what it refuses is [`StoreError::Corrupt`],
-/// and the log names the file's records.
+/// after the reader's own checks; what it refuses is [`StoreError::Corrupt`]
+/// naming the record's paper ([`record_at`]), and the log names the file's
+/// records.
 fn checked_bytes(
     reviewer_id: ReviewerId,
     export: &file::AppraisalFile,
@@ -242,8 +281,11 @@ fn checked_bytes(
             "the records of reviewer {reviewer_id} could not be written: {e} (they were: {})",
             held.join(", ")
         );
+        let which = record_at(export, e.path())
+            .map(|r| format!(" ({r})"))
+            .unwrap_or_default();
         StoreError::Corrupt(format!(
-            "The appraisals could not be written as an appraisal file: {e}"
+            "The appraisals could not be written as an appraisal file: {e}{which}"
         ))
     })
 }
@@ -299,8 +341,8 @@ pub fn own_record_set(db: &mut dyn Db, reviewer_id: ReviewerId) -> Result<OwnRec
 /// reviewer agreed to the current consent text; no such reviewer is
 /// [`StoreError::NotFound`]. A stored record the file cannot hold is
 /// [`StoreError::Corrupt`] naming it; one bmlib's writer refuses is named by
-/// its place in the file (the log lists the UUIDs). No file is built then: a
-/// file is whole or not made.
+/// its place in the file and its paper (the log lists the UUIDs). No file is
+/// built then: a file is whole or not made.
 pub fn build_export(
     db: &mut dyn Db,
     reviewer_id: ReviewerId,

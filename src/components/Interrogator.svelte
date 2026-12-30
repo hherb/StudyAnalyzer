@@ -869,6 +869,7 @@
           {appraisal}
           damaged={evidence.view?.appraisal_error ?? null}
           unopenedId={evidence.view?.appraisal && !evidence.view.appraisal.set_aside ? evidence.view.appraisal.id : null}
+          seenInAgreement={evidence.view?.seen_in_agreement ?? false}
           onmachine={showMachine}
           onalways={alwaysShow}
           onappraise={() => {

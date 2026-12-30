@@ -965,6 +965,160 @@ export type ImportOutcome =
       /** Why, in words. */
       reason: string;
     };
+/** A rater of the agreement report. */
+export interface AgreementRater {
+  /** Whether it is a machine: a model under one RoB 2 prompt version. */
+  machine: boolean;
+  /** The model and its prompt version, or the reviewer's name (else *Reviewer* and the start of their ID). */
+  label: string;
+  /** Whether it is the reviewer appraising now. */
+  own: boolean;
+}
+/** A paper of the agreement report, by the identifiers its records carry (more than one of a kind when they disagree). */
+export interface AgreementPaper {
+  /** PubMed IDs. */
+  pmids: string[];
+  /** Preprint accessions. */
+  pprs: string[];
+  /** DOIs. */
+  dois: string[];
+  /** PMC IDs. */
+  pmc_ids: string[];
+  /** The first title its records carry. */
+  title: string | null;
+  /** The SHA-256 of each text its records rest on. */
+  texts: string[];
+}
+/** One item compared: the overall verdict, a domain verdict or a signalling question. */
+export interface AgreementItem {
+  /** `overall`, `D1` or `1.1`. */
+  item: string;
+  /** The question's wording; null for a verdict. */
+  question: string | null;
+  /** The values it takes, in the order of a tally's rows and columns. */
+  values: string[];
+}
+/** One item's values from two sides, counted against each other. */
+export interface AgreementTally {
+  /** The papers with a comparison, as indices into the report's `papers`. */
+  papers: number[];
+  /** `counts[i][j]`: how often A gave value i and B value j. */
+  counts: number[][];
+  /** How often only A gave a value. */
+  only_a: number;
+  /** How often only B did. */
+  only_b: number;
+  /** How many comparisons rest on two different texts of the paper. */
+  text_differs: number;
+}
+/** The figures bmlib reads off a tally. */
+export interface AgreementReading {
+  /** How often both gave a value. */
+  comparisons: number;
+  /** How often it was the same value. */
+  same: number;
+  /** For a question, the same with *Probably yes* read as *Yes* and *Probably no* as *No*; null for a verdict. */
+  same_collapsed: number | null;
+  /** How often A's value points to more risk than B's. */
+  a_higher_risk: number;
+  /** How often B's points to more than A's. */
+  b_higher_risk: number;
+  /** For a question, how often exactly one side said *No information*; null for a verdict. */
+  ni_against_answer: number | null;
+}
+/** One item of an agreement table. */
+export interface AgreementRow {
+  /** The item, one of the report's `items`. */
+  item: string;
+  /** A's values against B's. */
+  tally: AgreementTally;
+  /** The figures read off it. */
+  reading: AgreementReading;
+}
+/** Which classes of rater a table compares: machines (A) with humans (B), two machines, or humans. */
+export type AgreementKind = "mixed" | "machines" | "humans";
+/** One table: a pair of raters, or several pairs added up. */
+export interface AgreementGroup {
+  /** Which classes it compares. */
+  kind: AgreementKind;
+  /** The raters on side A, as indices into the report's `raters`; a machine with itself has its older run here. */
+  a: number[];
+  /** The raters on side B; for all pairs of humans, the same as `a`. */
+  b: number[];
+  /** Whether it shows while no rater or pair is chosen. */
+  overview: boolean;
+  /** Whether A and B are told apart, so a direction means something. */
+  directed: boolean;
+  /** Each item either side gave a value for, in order. */
+  rows: AgreementRow[];
+}
+/** How often a reviewer departed from the verdicts RoB 2's rules derived. */
+export interface AgreementConformance {
+  /** The reviewer, an index into the report's `raters`. */
+  rater: number;
+  /** Domain verdicts with a derived one. */
+  domain_verdicts: number;
+  /** Those that depart from it. */
+  domain_departures: number;
+  /** Overall verdicts with a derived one. */
+  overall_verdicts: number;
+  /** Those that depart from it. */
+  overall_departures: number;
+}
+/** Something that was not compared. */
+export interface AgreementLeftOut {
+  /** Why, by bmlib's name (`LEFT_OUT_LABELS`). */
+  reason: string;
+  /** The paper, an index into the report's `papers`. */
+  paper: number;
+  /** Whose it is, as indices into the report's `raters`. */
+  raters: number[];
+  /** The UUIDs of the appraisals and runs concerned. */
+  records: string[];
+  /** The outcome, where the reason is about one. */
+  outcome: { name: string; timepoint: string | null } | null;
+}
+/** How far the raters of the imported files and the reviewer appraising now agree. */
+export interface AgreementReport {
+  /** How many imported files it rests on. */
+  files: number;
+  /** Every rater, the machines first. */
+  raters: AgreementRater[];
+  /** Every paper a record is about. */
+  papers: AgreementPaper[];
+  /** The items, in the order to show them. */
+  items: AgreementItem[];
+  /** Every table the screen can show. */
+  groups: AgreementGroup[];
+  /** Each reviewer's departures from the derived verdicts. */
+  conformance: AgreementConformance[];
+  /** What was not compared, and why. */
+  left_out: AgreementLeftOut[];
+  /** How many of the reviewer's own answers were left out because the rules no longer allow them. */
+  own_left_out: number;
+  /** Why this install's own records are not in the report; null when they are. */
+  own_error: string | null;
+}
+/** What the agreement screen opens with. */
+export type AgreementView =
+  | {
+      /** An open blind appraisal of a paper the imported files hold comes first; nothing is shown. */
+      status: "withheld";
+      /** Those papers. */
+      papers: AgreementPaper[];
+    }
+  | {
+      /** The files hold papers not yet marked for the reviewer: they are told first; nothing is marked yet. */
+      status: "notice";
+      /** How many papers. */
+      papers: number;
+    }
+  | {
+      /** The report; every paper the files hold is marked as seen. */
+      status: "report";
+      /** The report. */
+      report: AgreementReport;
+    };
 /** The reviewers, who is current, and whether to ask the reader to choose. */
 export interface ReviewersView {
   /** Every reviewer, oldest first. */
@@ -992,6 +1146,8 @@ export interface EvidenceView {
   appraisal_error: DamagedAppraisal | null;
   /** Whether any run of the paper was shown to the reviewer with a RoB 2 result: then they are offered no blind appraisal. */
   any_shown: boolean;
+  /** Whether the reviewer has seen the paper on the Agreement screen: an appraisal they start is then not blind, and the choice says so. */
+  seen_in_agreement: boolean;
   /** The reviewer's setting *Blind me to the machine's verdicts*: off, the tab opens on the runs with no choice offered. */
   blind: boolean;
   /**
@@ -1756,10 +1912,12 @@ export const importAppraisals = () => invoke<ImportOutcome[]>("import_appraisals
 /** Deletes this install's copy of an imported file; the original stays with its reviewer. */
 export const removeImportedAppraisals = (importId: number) =>
   invoke<void>("remove_imported_appraisals", { importId });
+/** How far raters agree; `open`, the reader's *Open* after the notice, marks every paper the imported files hold as seen by them. */
+export const agreement = (open: boolean) => invoke<AgreementView>("agreement", { open });
 /** Version `version` of an appraisal (null: the editable one, else the first record); never runs anything. */
 export const appraisal = (appraisalId: number, version: number | null) =>
   invoke<AppraisalView>("appraisal", { appraisalId, version });
-/** Starts an appraisal of the paper (blind only if no run of it was shown); `runAppraisal` starts its paired run. */
+/** Starts an appraisal of the paper (blind only if no run of it was shown to the reviewer and they have not seen it on the Agreement screen); `runAppraisal` starts its paired run. */
 export const startAppraisal = (paperId: string) => invoke<AppraisalView>("start_appraisal", { paperId });
 /** Confirms the appraisal's design and primary outcomes (steps 1 and 2). */
 export const confirmAppraisal = (appraisalId: number, input: ConfirmInput) =>

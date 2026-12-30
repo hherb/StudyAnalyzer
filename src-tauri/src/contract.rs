@@ -8,7 +8,14 @@ use bmlib::fulltext::canonical::{
 use bmlib::publications::retraction_status::{
     RetractionEvidence, RetractionKind, RetractionSource,
 };
+use bmlib::quality::agreement::{
+    item_values, pool_tallies, read_tally, Conformance, LeftOut, LeftOutReason, OutcomeName, Paper,
+};
+use bmlib::quality::rob2_questions::question_text;
 use serde_json::{json, Value};
+use studyanalyzer_core::agreement_view::{
+    AgreementView, GroupKind, GroupView, ItemView, RaterView, ReportView, RowView,
+};
 use studyanalyzer_core::appraisal_import::ImportedFile;
 use studyanalyzer_core::appraisal_store::{
     confirm, edit, save, start_appraisal, AppraisalEdit, ConfirmInput, ConfirmedOutcomeInput,
@@ -221,6 +228,7 @@ fn commands() -> Value {
         "imported_appraisals": {},
         "import_appraisals": {},
         "remove_imported_appraisals": {"importId": "number"},
+        "agreement": {"open": "boolean"},
         "appraisal": {"appraisalId": "number", "version": "number"},
         "start_appraisal": {"paperId": "string"},
         "confirm_appraisal": {"appraisalId": "number", "input": "object"},
@@ -252,7 +260,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 35] = [
+const RETURN_TYPES: [(&str, &str); 36] = [
     ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
@@ -275,6 +283,7 @@ const RETURN_TYPES: [(&str, &str); 35] = [
     ("ExportOutcome", "ExportOutcome"),
     ("Vec<ImportedFile>", "ImportedFile[]"),
     ("Vec<ImportOutcome>", "ImportOutcome[]"),
+    ("AgreementView", "AgreementView"),
     ("EvidenceRunView", "EvidenceRunView"),
     ("AppraisalView", "AppraisalView"),
     ("LlmSettings", "LlmSettings"),
@@ -322,6 +331,7 @@ fn returns() -> Value {
         include_str!("retraction_commands.rs"),
         include_str!("reviewer_commands.rs"),
         include_str!("import_commands.rs"),
+        include_str!("agreement_commands.rs"),
         include_str!("appraisal_commands.rs"),
         include_str!("transparency_commands.rs")
     );
@@ -365,6 +375,154 @@ fn reviewers_fixture() -> ReviewersView {
     )
     .unwrap();
     reviewers_view(&mut db, Some(second)).unwrap()
+}
+
+/// An agreement report with every field set: a machine against two humans,
+/// the same humans against each other, an outcome that was not matched, and
+/// own records that could not be built.
+fn agreement_fixture() -> ReportView {
+    let row = |item: &'static str, papers: Vec<usize>, counts: &[(usize, usize, u64)]| {
+        let mut tally = pool_tallies(item, []);
+        tally.papers = papers;
+        for (a, b, n) in counts {
+            tally.counts[*a][*b] = *n;
+        }
+        tally.only_a = 1;
+        tally.text_differs = 1;
+        let reading = read_tally(item, &tally);
+        RowView {
+            item,
+            tally,
+            reading,
+        }
+    };
+    let rater = |machine, label: &str, own| RaterView {
+        machine,
+        label: label.into(),
+        own,
+    };
+    ReportView {
+        files: 2,
+        raters: vec![
+            rater(true, "ollama:m · prompt 4", false),
+            rater(false, "Ada", true),
+            rater(false, "Reviewer 7c9e6679", false),
+        ],
+        papers: vec![
+            Paper {
+                pmids: vec!["1".into()],
+                pprs: vec![],
+                dois: vec!["10.1/x".into()],
+                pmc_ids: vec!["PMC1".into()],
+                title: Some("Trial 😀".into()),
+                texts: vec!["ab".into()],
+            },
+            Paper {
+                pmids: vec![],
+                pprs: vec!["PPR1".into()],
+                dois: vec![],
+                pmc_ids: vec![],
+                title: None,
+                texts: vec!["cd".into()],
+            },
+        ],
+        items: ["overall", "D1", "1.1"]
+            .into_iter()
+            .map(|item| ItemView {
+                item,
+                question: item.contains('.').then(|| question_text(item)),
+                values: item_values(item),
+            })
+            .collect(),
+        groups: vec![
+            GroupView {
+                kind: GroupKind::Mixed,
+                a: vec![0],
+                b: vec![1, 2],
+                overview: true,
+                directed: true,
+                rows: vec![
+                    // Low with low 3, high with low 2, some concerns with high 1.
+                    row("overall", vec![0, 1], &[(0, 0, 3), (2, 0, 2), (1, 2, 1)]),
+                    row("D1", vec![0], &[(0, 0, 2)]),
+                    // Y with PY 1, N with Y 1, NI with N 1.
+                    row("1.1", vec![0], &[(0, 1, 1), (3, 0, 1), (4, 3, 1)]),
+                ],
+            },
+            GroupView {
+                kind: GroupKind::Humans,
+                a: vec![1],
+                b: vec![2],
+                overview: true,
+                directed: true,
+                rows: vec![row("overall", vec![0], &[(0, 0, 1)])],
+            },
+            // A machine with itself: its older run against its newer one.
+            GroupView {
+                kind: GroupKind::Machines,
+                a: vec![0],
+                b: vec![0],
+                overview: true,
+                directed: true,
+                rows: vec![row("D1", vec![1], &[(0, 1, 1)])],
+            },
+        ],
+        conformance: vec![Conformance {
+            rater: 1,
+            domain_verdicts: 60,
+            domain_departures: 2,
+            overall_verdicts: 10,
+            overall_departures: 1,
+        }],
+        left_out: vec![LeftOut {
+            reason: LeftOutReason::OutcomeUnmatched,
+            paper: 0,
+            raters: vec![0, 1],
+            records: vec!["run-1".into(), "appraisal-1".into()],
+            outcome: Some(OutcomeName {
+                name: "Mortality".into(),
+                timepoint: Some("30 days".into()),
+            }),
+        }],
+        own_left_out: 1,
+        own_error: Some("appraisal 3 has no UUID".into()),
+    }
+}
+
+/// Every reason something is left out for. [`every_reason_is_listed`] stops
+/// compiling when bmlib adds one: add it here, there and to `LEFT_OUT_LABELS`
+/// in `src/lib/agreement.ts`.
+const LEFT_OUT_REASONS: [LeftOutReason; 12] = [
+    LeftOutReason::NotBlind,
+    LeftOutReason::SetAside,
+    LeftOutReason::NoFirstRecord,
+    LeftOutReason::SecondAppraisal,
+    LeftOutReason::AppraisalMissing,
+    LeftOutReason::OutcomesMismatch,
+    LeftOutReason::NoOutcomes,
+    LeftOutReason::DuplicateOutcome,
+    LeftOutReason::ConflictingIdentifiers,
+    LeftOutReason::DifferentRules,
+    LeftOutReason::RulesNotKnown,
+    LeftOutReason::OutcomeUnmatched,
+];
+
+/// See [`LEFT_OUT_REASONS`].
+fn every_reason_is_listed(reason: LeftOutReason) {
+    match reason {
+        LeftOutReason::NotBlind
+        | LeftOutReason::SetAside
+        | LeftOutReason::NoFirstRecord
+        | LeftOutReason::SecondAppraisal
+        | LeftOutReason::AppraisalMissing
+        | LeftOutReason::OutcomesMismatch
+        | LeftOutReason::NoOutcomes
+        | LeftOutReason::DuplicateOutcome
+        | LeftOutReason::ConflictingIdentifiers
+        | LeftOutReason::DifferentRules
+        | LeftOutReason::RulesNotKnown
+        | LeftOutReason::OutcomeUnmatched => {}
+    }
 }
 
 /// A library status with every field set: a folder that cannot be reached,
@@ -1457,6 +1615,10 @@ fn contract() -> Value {
             name: "b.json".into(),
             reason: "file: is not JSON (line 1, column 1)".into(),
         },
+        "agreement_withheld": AgreementView::Withheld { papers: agreement_fixture().papers },
+        "agreement_notice": AgreementView::Notice { papers: 2 },
+        "agreement_report": AgreementView::Report { report: Box::new(agreement_fixture()) },
+        "left_out_reasons": LEFT_OUT_REASONS,
         "appraisal_confirming": appraisal_confirming,
         "appraisal_answering": appraisal_answering,
         "appraisal_saved": appraisal_saved,
@@ -1766,6 +1928,9 @@ fn retraction_states() -> Vec<RetractionView> {
 #[test]
 fn json_matches_the_fixture() {
     EVERY_KIND.iter().for_each(|&k| every_kind_is_listed(k));
+    LEFT_OUT_REASONS
+        .iter()
+        .for_each(|&r| every_reason_is_listed(r));
     every_block_kind_is_mirrored(BlockKind::Paragraph);
     let actual = contract();
     if std::env::var_os("UPDATE_CONTRACT").is_some() {

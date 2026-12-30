@@ -89,7 +89,7 @@ fn uuid_of(row: &Row, column: &str, what: &str) -> Result<String, StoreError> {
 /// (a preprint accession kept in `pmid` is the file's `ppr`), its title
 /// unless empty, and the text's converter version and SHA-256 (of
 /// `CanonicalText.text` as UTF-8). No such paper is [`StoreError::NotFound`].
-fn paper_ref(
+pub(crate) fn paper_ref(
     db: &mut dyn Db,
     paper: &PaperId,
     text: &CanonicalText,

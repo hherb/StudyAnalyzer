@@ -185,10 +185,10 @@ signalling question, domain and overall verdict, with the direction of each
 difference. Other reviewers come in only by their exported file, so
 StudyAnalyzer imports appraisal files after all and the separate senior
 reviewer app is dropped. Four steps, each its own PR and plan: bmlib's
-`quality::agreement` (merged, bmlib PR #981, in our pin); the import (built,
-plan `2026-12-30-agreement-2-import.md`); the screen, which marks the
-imported papers as seen for its reader; and, later if wanted, the list of
-papers behind a count.
+`quality::agreement` (merged, bmlib PR #981, in our pin); the import (merged,
+PR #247); the screen, which marks the imported papers as seen for its reader
+(built, plan `2026-12-30-agreement-3-screen.md`); and, later if wanted, the
+list of papers behind a count, which the mark already covers.
 
 Then later: ROBINS-I and other tools, registry checks, and a study-type
 classifier trained on the collected labels.

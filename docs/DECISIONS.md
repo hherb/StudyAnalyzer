@@ -657,9 +657,10 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   the app's own message). One bad file stops none of the others. Settings
   cannot be left while an import or a removal runs, so the outcomes are seen.
 - **A stored file that can no longer be read**, or whose text no longer has
-  its SHA-256, fails `imported_record_sets` whole, naming its reviewer and
-  export time (which the list and the removal question show to the minute),
-  so it can be removed by hand. It is never skipped.
+  its SHA-256, fails `imported_record_sets` whole, with the times of its
+  export (which the list and the removal question show to the minute) and
+  its import, so it can be removed by hand. It is never skipped. Its
+  reviewer is not named: the message reaches the log.
 - **The webview gets a label, not an ID**: the name the file carries, else
   *Reviewer* and the ID's first eight characters, as bmlib's report says.
   File names, labels and reasons are a file's own text, so the list and the
@@ -669,12 +670,48 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
   under the local name and with no time, which bmlib takes as the latest. It
   needs no consent and records no export. It goes through bmlib's writer
   (with a stand-in consent; the bytes are dropped), so a record the file
-  cannot hold is an error. One the writer refuses is named only by its place
-  in the file, and the log lists the UUIDs. `left_out` counts the answers the
-  rules no longer allow; the screen must say it.
+  cannot hold is an error. One the writer refuses is named by its place in
+  the file and its paper's title, and the log lists the UUIDs. `left_out`
+  counts the answers the rules no longer allow; the screen says it.
 - **Outcomes are matched by bmlib's `outcome_key`**, in the Overview too:
   a combining mark stays in its word, and a name of symbols alone is its own
   key.
+
+## Agreement view: the screen (plan `2026-12-30-agreement-3-screen.md`)
+
+- **The mark** (`agreement_marks.rs`, migration 24, `agreement_seen_marks`)
+  is a reviewer's, and is one row per distinct reference an imported file
+  holds (four identifiers and the text's SHA-256), not one per paper: a paper
+  is one by a chain of references, and a local paper may share only a later
+  link of it. Compared by bmlib's `same_paper`; never changed or removed, not
+  even with its file.
+- **Order at opening** (`agreement_view`, one transaction): an open blind
+  appraisal withholds the screen; else papers not yet marked are said and
+  nothing is marked; `open` marks, then the report is served. A stored import
+  that cannot be read fails it all, with no mark.
+- **The mark decides blindness only as an appraisal starts**
+  (`start_appraisal`). No stored appraisal changes. The Evidence tab's choice
+  says that an appraisal will not count as blind
+  (`EvidenceView::seen_in_agreement`); its other entry rules do not read it.
+- **A paper with no identifier is known by its text's SHA-256 alone** (design
+  §4.3), so a mark of one no longer matches once its text is re-derived.
+- **Withholding goes by the appraisal's row** (blind, not revealed, not set
+  aside), so one with damaged answers withholds too. It names the paper with
+  its identifiers. With files imported, an open blind appraisal's paper whose
+  text cannot be read is an error naming that paper: the screen stays shut.
+- **Only the latest read shows** (`AgreementScreen`): a report read for the
+  reviewer before a switch is dropped, since the next one was given no notice
+  and has no mark for it.
+- **The webview adds nothing up.** Rust sends every table the screen can show,
+  pooled and read by bmlib. While all raters are shown: one per machine
+  against all humans, one per pair of machines (or a machine repeated), one of
+  all human pairs. A rater or a pair chosen shows single pairs. Only the pool
+  of human pairs has no direction. A pair nothing could be compared of is in
+  no table and no pool; *Left out* says why.
+- **Raters go to the webview by label**, never by ID; the reviewer appraising
+  is marked as *you*, and a name two raters share is numbered.
+- **Own records that cannot be built** are a note in the report, which then
+  rests on the imports alone. Only damage is; a failing database is an error.
 
 ## Overview (plan `2026-12-07-overview-1-tab.md`)
 

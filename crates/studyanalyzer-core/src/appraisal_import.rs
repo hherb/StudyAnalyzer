@@ -3,7 +3,7 @@
 //! the row holds its whole text and what the list shows of it. An import
 //! belongs to the install, not to a reviewer, and is removed only by hand.
 //!
-//! Only the agreement view reads these files ([`imported_record_sets`]).
+//! Only the agreement view reads these files (`imported_record_sets`).
 //! Nothing here may reach the Evidence tab, compare, the run picker, the
 //! Overview or an export.
 
@@ -177,25 +177,27 @@ pub fn remove_import(db: &mut dyn Db, id: i64) -> Result<(), StoreError> {
 
 /// The record set of every imported file, in the order they were imported, for
 /// bmlib's `agreement_report`. A stored file that can no longer be read, or is
-/// not what was imported (by its SHA-256), is [`StoreError::Corrupt`] naming
-/// its reviewer and time, so that it can be removed by hand; it is never
-/// skipped.
-pub fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreError> {
+/// not what was imported (by its SHA-256), is [`StoreError::Corrupt`] with the
+/// times of its export and import, so that it can be found in the list (which
+/// shows the first to the minute and the day of the second) and removed by
+/// hand; it is never skipped. The message leaves its reviewer out: it reaches
+/// the log.
+pub(crate) fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreError> {
     fetch_all(
         db,
-        "SELECT sha256, reviewer_uuid, reviewer_name, exported_at, content
+        "SELECT sha256, exported_at, imported_at, content
          FROM imported_appraisal_files ORDER BY id",
         &[],
     )?
     .iter()
     .map(|r| {
         let damaged = |why: String| {
-            let (who, at) = match (label_of(r), r.get_str("exported_at")) {
-                (Ok(who), Ok(at)) => (who, at),
-                _ => ("an unknown reviewer".to_string(), "at an unknown time"),
-            };
+            let time = |column| r.get_str(column).unwrap_or("at an unknown time");
             StoreError::Corrupt(format!(
-                "the imported appraisal file of {who}, exported {at}: {why}"
+                "the appraisal file exported {} and imported {} (UTC) cannot be read: {why}. \
+                 Remove it in Settings, under Imported appraisals.",
+                time("exported_at"),
+                time("imported_at")
             ))
         };
         let text = |column| r.get_str(column).map_err(|e| damaged(e.to_string()));
@@ -210,7 +212,7 @@ pub fn imported_record_sets(db: &mut dyn Db) -> Result<Vec<RecordSet>, StoreErro
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::appraisal_export::tests::exportable;
     use crate::appraisal_export::{build_export, own_record_set, Built};
@@ -224,7 +226,7 @@ mod tests {
     use uuid::Uuid;
 
     /// `who`'s full export, as its file's text.
-    fn exported(c: &mut Connection, who: ReviewerId) -> String {
+    pub(crate) fn exported(c: &mut Connection, who: ReviewerId) -> String {
         match build_export(c, who, true).unwrap() {
             Built::File(f) => String::from_utf8(f.bytes).unwrap(),
             other => panic!("{other:?}"),
@@ -233,7 +235,7 @@ mod tests {
 
     /// `text` with the UUID of its reviewer and of each of its records
     /// replaced by a new one: the same answers from somebody else.
-    fn from_somebody_else(text: &str) -> String {
+    pub(crate) fn from_somebody_else(text: &str) -> String {
         let f = read_appraisal_file(text.as_bytes()).unwrap().file;
         let uuids = [&f.reviewer.uuid]
             .into_iter()
@@ -354,8 +356,8 @@ mod tests {
     }
 
     /// A stored file that was changed, is no text, or that bmlib no longer
-    /// reads is named (without its reviewer's whole ID), never skipped, and
-    /// can be removed.
+    /// reads is named by its times (without its reviewer, as the log gets the
+    /// message), never skipped, and can be removed.
     #[test]
     fn a_damaged_file_is_named() {
         let mut c = open_memory_store().unwrap();
@@ -372,16 +374,19 @@ mod tests {
             import_file(&mut c, text.as_bytes()).unwrap();
             let sql = format!("UPDATE imported_appraisal_files SET {damage}");
             execute(&mut c, &sql, &[]).unwrap();
-            let label = label(named.then(|| "Ada".into()), &uuid);
+            let file = imported_files(&mut c).unwrap().remove(0);
+            let times = format!(
+                "exported {} and imported {} ",
+                file.exported_at, file.imported_at
+            );
             match imported_record_sets(&mut c) {
                 Err(StoreError::Corrupt(m)) => {
-                    assert!(m.contains(&format!("file of {label}, exported 20")), "{m}");
-                    assert!(m.contains(says) && !m.contains(&uuid), "{m}");
+                    assert!(m.contains(&times) && m.contains(says), "{m}");
+                    assert!(!m.contains(&uuid[..8]) && !m.contains("Ada"), "{m}");
                 }
                 other => panic!("{other:?}"),
             }
-            let id = imported_files(&mut c).unwrap()[0].id;
-            remove_import(&mut c, id).unwrap();
+            remove_import(&mut c, file.id).unwrap();
             assert_eq!(imported_record_sets(&mut c).unwrap(), []);
         }
     }

@@ -78,7 +78,7 @@ pub(crate) fn appraising(
 ) -> Result<ReviewerId, CommandError> {
     let confirmed = *lock(&s.confirmed_reviewer);
     reviewers::appraising(db, confirmed).map_err(|e| {
-        log::info!("the Evidence weight tab needs a reviewer: {e}");
+        log::info!("no reviewer is chosen to appraise: {e}");
         CommandError::from(e)
     })
 }

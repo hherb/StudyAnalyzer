@@ -1,8 +1,9 @@
 //! The Tauri command layer: a thin shell over `studyanalyzer-core`.
 
 // The contract test's `json!` list of commands outgrows the default 128.
-#![cfg_attr(test, recursion_limit = "256")]
+#![cfg_attr(test, recursion_limit = "512")]
 
+mod agreement_commands;
 mod appraisal_commands;
 mod commands;
 #[cfg(test)]
@@ -244,6 +245,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         import_commands::imported_appraisals,
         import_commands::import_appraisals,
         import_commands::remove_imported_appraisals,
+        agreement_commands::agreement,
         appraisal_commands::appraisal,
         appraisal_commands::start_appraisal,
         appraisal_commands::confirm_appraisal,
