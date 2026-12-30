@@ -179,15 +179,16 @@ its follow-ups #176, #177, #179 and #180 in PR #181, #177 point 4 in PR
 only the first word) needs a device check in the main design's phase 4.
 
 Step 5, **the agreement view**, is designed in
-`2026-12-28-agreement-view-design.md` (approved 2026-12-29) and not
-started: how far humans agree with humans, machines with machines and
-machines with humans, per signalling question, domain and overall verdict,
-with the direction of each difference. Other reviewers come in only by
-their exported file, so StudyAnalyzer imports appraisal files after all
-and the separate senior reviewer app is dropped. Four steps, each its own
-PR and plan: bmlib's `quality::agreement` (Rust and Python); the import;
-the screen, which marks the imported papers as seen for its reader; and,
-later if wanted, the list of papers behind a count.
+`2026-12-28-agreement-view-design.md` (approved 2026-12-29): how far humans
+agree with humans, machines with machines and machines with humans, per
+signalling question, domain and overall verdict, with the direction of each
+difference. Other reviewers come in only by their exported file, so
+StudyAnalyzer imports appraisal files after all and the separate senior
+reviewer app is dropped. Four steps, each its own PR and plan: bmlib's
+`quality::agreement` (built, bmlib PR #981; plan
+`2026-12-29-agreement-1-bmlib.md`); the import; the screen, which marks the
+imported papers as seen for its reader; and, later if wanted, the list of
+papers behind a count.
 
 Then later: ROBINS-I and other tools, registry checks, and a study-type
 classifier trained on the collected labels.
