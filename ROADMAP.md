@@ -195,10 +195,13 @@ classifier trained on the collected labels.
 
 ## Phase 4: iPhone/iPad, then Android
 
-Starts with a **measurement spike**: embedder speed and memory on a real phone
-(F16 ≈ 1.1 GB, Q8_0 ≈ 0.6 GB). The plan then decides between Q8_0, embedding
-only when retrieval mode is needed, or both. Then StudyAnalyzer on each
-platform and MedicalFactChecker's sending side.
+The **measurement spike** is done (`spikes/embedder-phone/FINDINGS.md`): F16 is
+fast enough on an iPhone 13 Pro Max, and Q8_0 saves only download and storage.
+The search model is already loaded only when retrieval mode needs it. First
+bmlib **#990** (the embedder's batches take 1 MB per token) and **#74** (the
+iOS keychain feature), then phase 4's design and plan: StudyAnalyzer on each
+platform and MedicalFactChecker's sending side. Not measured yet: an iPhone or
+iPad with less memory, and Android.
 
 ## Later, outside the design
 

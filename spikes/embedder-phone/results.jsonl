@@ -1,0 +1,102 @@
+{"run": "Q8_0-512", "mb": {"footprint": 10, "left": 3210, "peak": 10, "resident": 34}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "Q8_0-512", "mb": {"footprint": 171, "left": 3049, "peak": 171, "resident": 829}, "s": 0.247, "step": "first query", "thermal": 2, "x": null}
+{"run": "Q8_0-512", "mb": {"footprint": 662, "left": 2558, "peak": 692, "resident": 1272}, "s": 16.323, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 3.4, "pass": 0}}
+{"run": "Q8_0-512", "mb": {"footprint": 691, "left": 2529, "peak": 692, "resident": 1301}, "s": 0.084, "step": "query", "thermal": 2, "x": null}
+{"run": "Q8_0-512", "mb": {"footprint": 87, "left": 3133, "peak": 692, "resident": 174}, "s": 0.0, "step": "unloaded", "thermal": 2, "x": null}
+{"run": "F16-0-paper-only", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 0}}
+{"run": "F16-0-paper-only", "mb": {"footprint": 151, "left": 3070, "peak": 151, "resident": 1346}, "s": 0.392, "step": "load", "thermal": 2, "x": null}
+{"run": "F16-0-paper-only", "mb": {"footprint": 174, "left": 3046, "peak": 174, "resident": 1370}, "s": 0.082, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-0-paper-only", "mb": {"footprint": 3135, "left": 85, "peak": 3221, "resident": 1850}, "s": 13.835, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 4.0, "pass": 0}}
+{"run": "F16-0-paper-only", "mb": {"footprint": 3136, "left": 85, "peak": 3221, "resident": 1837}, "s": 0.083, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-0-paper-only", "mb": {"footprint": 91, "left": 3129, "peak": 3221, "resident": 160}, "s": 0.0, "step": "unloaded", "thermal": 2, "x": null}
+{"run": "Q8_0-0", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 0}}
+{"run": "Q8_0-0", "mb": {"footprint": 151, "left": 3070, "peak": 151, "resident": 804}, "s": 0.86, "step": "load", "thermal": 2, "x": null}
+{"run": "Q8_0-0", "mb": {"footprint": 174, "left": 3046, "peak": 174, "resident": 801}, "s": 0.122, "step": "first query", "thermal": 2, "x": null}
+{"run": "Q8_0-0", "mb": {"footprint": 3135, "left": 85, "peak": 3221, "resident": 1971}, "s": 17.067, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 3.2, "pass": 0}}
+{"run": "Q8_0-0", "mb": {"footprint": 3135, "left": 85, "peak": 3221, "resident": 1977}, "s": 0.093, "step": "query", "thermal": 2, "x": null}
+{"run": "Q8_0-0", "mb": {"footprint": 91, "left": 3129, "peak": 3221, "resident": 130}, "s": 0.0, "step": "unloaded", "thermal": 2, "x": null}
+{"run": "F16-0", "mb": {"footprint": 5, "left": 3215, "peak": 5, "resident": 15}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 0}}
+{"run": "F16-0", "mb": {"footprint": 151, "left": 3069, "peak": 151, "resident": 1317}, "s": 1.343, "step": "load", "thermal": 2, "x": null}
+{"run": "F16-0", "mb": {"footprint": 175, "left": 3046, "peak": 175, "resident": 1340}, "s": 0.078, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-0", "mb": {"footprint": 3136, "left": 84, "peak": 3221, "resident": 2022}, "s": 9.046, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 6.1, "pass": 0}}
+{"run": "F16-0", "mb": {"footprint": 3136, "left": 84, "peak": 3221, "resident": 2025}, "s": 0.06, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-0", "error": "llama.cpp: Decode Error -2: unknown", "mb": {"footprint": 91, "left": 3129, "peak": 3221, "resident": 162}, "step": "failed"}
+{"run": "F16-1024", "mb": {"footprint": 7, "left": 3214, "peak": 7, "resident": 20}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 1024}}
+{"run": "F16-1024", "mb": {"footprint": 151, "left": 3069, "peak": 151, "resident": 1346}, "s": 0.435, "step": "load", "thermal": 2, "x": null}
+{"run": "F16-1024", "mb": {"footprint": 173, "left": 3047, "peak": 174, "resident": 1369}, "s": 0.056, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-1024", "mb": {"footprint": 1212, "left": 2008, "peak": 2232, "resident": 2317}, "s": 7.376, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 7.5, "pass": 0}}
+{"run": "F16-1024", "mb": {"footprint": 1212, "left": 2008, "peak": 2232, "resident": 2318}, "s": 0.054, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-1024", "mb": {"footprint": 1212, "left": 2009, "peak": 2232, "resident": 2318}, "s": 6.564, "step": "table batch", "thermal": 2, "x": null}
+{"run": "F16-1024", "mb": {"footprint": 90, "left": 3130, "peak": 2232, "resident": 154}, "s": 0.0, "step": "unloaded", "thermal": 2, "x": null}
+{"run": "F16-512", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512", "mb": {"footprint": 151, "left": 3070, "peak": 151, "resident": 1346}, "s": 0.417, "step": "load", "thermal": 2, "x": null}
+{"run": "F16-512", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1369}, "s": 0.055, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-512", "mb": {"footprint": 661, "left": 2559, "peak": 694, "resident": 1861}, "s": 13.755, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 4.0, "pass": 0}}
+{"run": "F16-512", "mb": {"footprint": 691, "left": 2530, "peak": 694, "resident": 1890}, "s": 0.082, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-512", "error": "a text of 558 tokens", "mb": {"footprint": 86, "left": 3134, "peak": 694, "resident": 194}, "step": "failed"}
+{"run": "F16-2048", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 2048}}
+{"run": "F16-2048", "mb": {"footprint": 174, "left": 3046, "peak": 174, "resident": 1369}, "s": 0.069, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-2048", "mb": {"footprint": 2242, "left": 978, "peak": 3221, "resident": 2418}, "s": 16.576, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 3.3, "pass": 0}}
+{"run": "F16-2048", "mb": {"footprint": 2258, "left": 962, "peak": 3221, "resident": 2434}, "s": 0.094, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-2048", "mb": {"footprint": 2257, "left": 963, "peak": 3221, "resident": 2385}, "s": 14.23, "step": "table batch", "thermal": 2, "x": null}
+{"run": "F16-2048", "mb": {"footprint": 88, "left": 3132, "peak": 3221, "resident": 162}, "s": 0.0, "step": "unloaded", "thermal": 2, "x": null}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 7, "left": 3214, "peak": 7, "resident": 19}, "s": 0.0, "step": "start", "thermal": 0, "x": {"characters": 36502, "chunks": 55, "context": 1024}}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 151, "left": 3070, "peak": 151, "resident": 1194}, "s": 1.379, "step": "load", "thermal": 0, "x": null}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 174, "left": 3047, "peak": 174, "resident": 1224}, "s": 0.054, "step": "first query", "thermal": 0, "x": null}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 1212, "left": 2008, "peak": 2240, "resident": 2005}, "s": 7.637, "step": "paper", "thermal": 0, "x": {"chunks_per_s": 7.2, "pass": 0}}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 1212, "left": 2008, "peak": 2240, "resident": 2009}, "s": 0.054, "step": "query", "thermal": 0, "x": null}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 1211, "left": 2009, "peak": 2240, "resident": 1949}, "s": 6.125, "step": "table batch", "thermal": 0, "x": null}
+{"run": "F16-1024-cooled-a", "mb": {"footprint": 90, "left": 3131, "peak": 2240, "resident": 152}, "s": 0.0, "step": "unloaded", "thermal": 0, "x": null}
+{"run": "F16-512-cooled-a", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512-cooled-a", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1333}, "s": 0.047, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-512-cooled-a", "mb": {"footprint": 678, "left": 2543, "peak": 694, "resident": 1781}, "s": 6.683, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.2, "pass": 0}}
+{"run": "F16-512-cooled-a", "mb": {"footprint": 691, "left": 2529, "peak": 694, "resident": 1795}, "s": 0.052, "step": "query", "thermal": 1, "x": null}
+{"run": "F16-512-cooled-a", "error": "a text of 558 tokens", "mb": {"footprint": 88, "left": 3132, "peak": 694, "resident": 159}, "step": "failed"}
+{"run": "F16-2048-cooled-a", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 2048}}
+{"run": "F16-2048-cooled-a", "mb": {"footprint": 151, "left": 3069, "peak": 151, "resident": 1346}, "s": 0.435, "step": "load", "thermal": 1, "x": null}
+{"run": "F16-2048-cooled-a", "mb": {"footprint": 174, "left": 3047, "peak": 174, "resident": 1369}, "s": 0.069, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-2048-cooled-a", "error": "Decode Error -2: unknown", "mb": {"footprint": 91, "left": 3129, "peak": 3221, "resident": 156}, "step": "failed"}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 1024}}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 150, "left": 3070, "peak": 151, "resident": 1184}, "s": 1.457, "step": "load", "thermal": 1, "x": null}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1215}, "s": 0.05, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 1212, "left": 2008, "peak": 2228, "resident": 1753}, "s": 7.57, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 7.3, "pass": 0}}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 1212, "left": 2008, "peak": 2228, "resident": 1767}, "s": 0.053, "step": "query", "thermal": 1, "x": null}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 1211, "left": 2009, "peak": 2228, "resident": 1748}, "s": 6.15, "step": "table batch", "thermal": 1, "x": null}
+{"run": "F16-1024-cooled-b", "mb": {"footprint": 90, "left": 3130, "peak": 2228, "resident": 151}, "s": 0.0, "step": "unloaded", "thermal": 1, "x": null}
+{"run": "F16-512-cooled-b", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 2, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512-cooled-b", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1333}, "s": 0.044, "step": "first query", "thermal": 2, "x": null}
+{"run": "F16-512-cooled-b", "mb": {"footprint": 661, "left": 2559, "peak": 694, "resident": 1826}, "s": 7.721, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 7.1, "pass": 0}}
+{"run": "F16-512-cooled-b", "mb": {"footprint": 691, "left": 2530, "peak": 694, "resident": 1856}, "s": 0.056, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-512-cooled-b", "error": "a text of 558 tokens", "mb": {"footprint": 86, "left": 3134, "peak": 694, "resident": 194}, "step": "failed"}
+{"run": "F16-512-background", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512-background", "mb": {"footprint": 151, "left": 3069, "peak": 151, "resident": 1346}, "s": 0.43, "step": "load", "thermal": 1, "x": null}
+{"run": "F16-512-background", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1369}, "s": 0.058, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-512-background", "mb": {"footprint": 683, "left": 2538, "peak": 694, "resident": 1783}, "s": 6.614, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.3, "pass": 0}}
+{"run": "F16-512-background", "mb": {"footprint": 691, "left": 2529, "peak": 697, "resident": 1809}, "s": 6.642, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.3, "pass": 1}}
+{"run": "F16-512-background", "mb": {"footprint": 662, "left": 2558, "peak": 697, "resident": 1755}, "s": 63.852, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 0.9, "pass": 2}}
+{"run": "F16-512-background", "mb": {"footprint": 678, "left": 2542, "peak": 697, "resident": 1771}, "s": 8.076, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 6.8, "pass": 3}}
+{"run": "F16-512-background", "mb": {"footprint": 662, "left": 2558, "peak": 697, "resident": 1755}, "s": 8.26, "step": "paper", "thermal": 2, "x": {"chunks_per_s": 6.7, "pass": 4}}
+{"run": "F16-512-background", "mb": {"footprint": 691, "left": 2529, "peak": 697, "resident": 1784}, "s": 0.059, "step": "query", "thermal": 2, "x": null}
+{"run": "F16-512-background", "error": "a text of 558 tokens", "mb": {"footprint": 89, "left": 3131, "peak": 697, "resident": 127}, "step": "failed"}
+{"run": "Q8_0-512-alternate-a", "mb": {"footprint": 4, "left": 3216, "peak": 4, "resident": 12}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "Q8_0-512-alternate-a", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 827}, "s": 0.045, "step": "first query", "thermal": 1, "x": null}
+{"run": "Q8_0-512-alternate-a", "mb": {"footprint": 673, "left": 2547, "peak": 1163, "resident": 1269}, "s": 7.254, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 7.6, "pass": 0}}
+{"run": "Q8_0-512-alternate-a", "mb": {"footprint": 687, "left": 2534, "peak": 1163, "resident": 1282}, "s": 0.047, "step": "query", "thermal": 1, "x": null}
+{"run": "Q8_0-512-alternate-a", "error": "a text of 558 tokens", "mb": {"footprint": 89, "left": 3131, "peak": 1163, "resident": 158}, "step": "failed"}
+{"run": "F16-512-alternate-a", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 18}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512-alternate-a", "mb": {"footprint": 150, "left": 3070, "peak": 151, "resident": 1311}, "s": 1.311, "step": "load", "thermal": 1, "x": null}
+{"run": "F16-512-alternate-a", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1333}, "s": 0.047, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-512-alternate-a", "mb": {"footprint": 677, "left": 2543, "peak": 694, "resident": 1773}, "s": 6.702, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.2, "pass": 0}}
+{"run": "F16-512-alternate-a", "mb": {"footprint": 691, "left": 2530, "peak": 694, "resident": 1786}, "s": 0.053, "step": "query", "thermal": 1, "x": null}
+{"run": "F16-512-alternate-a", "error": "a text of 558 tokens", "mb": {"footprint": 89, "left": 3131, "peak": 694, "resident": 156}, "step": "failed"}
+{"run": "Q8_0-512-alternate-b", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 19}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "Q8_0-512-alternate-b", "mb": {"footprint": 151, "left": 3069, "peak": 151, "resident": 804}, "s": 0.886, "step": "load", "thermal": 1, "x": null}
+{"run": "Q8_0-512-alternate-b", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 827}, "s": 0.045, "step": "first query", "thermal": 1, "x": null}
+{"run": "Q8_0-512-alternate-b", "mb": {"footprint": 673, "left": 2547, "peak": 693, "resident": 1333}, "s": 6.897, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.0, "pass": 0}}
+{"run": "Q8_0-512-alternate-b", "mb": {"footprint": 689, "left": 2531, "peak": 693, "resident": 1349}, "s": 0.048, "step": "query", "thermal": 1, "x": null}
+{"run": "Q8_0-512-alternate-b", "error": "a text of 558 tokens", "mb": {"footprint": 86, "left": 3134, "peak": 693, "resident": 194}, "step": "failed"}
+{"run": "F16-512-alternate-b", "mb": {"footprint": 6, "left": 3214, "peak": 6, "resident": 19}, "s": 0.0, "step": "start", "thermal": 1, "x": {"characters": 36502, "chunks": 55, "context": 512}}
+{"run": "F16-512-alternate-b", "mb": {"footprint": 173, "left": 3047, "peak": 173, "resident": 1333}, "s": 0.047, "step": "first query", "thermal": 1, "x": null}
+{"run": "F16-512-alternate-b", "mb": {"footprint": 677, "left": 2543, "peak": 694, "resident": 1842}, "s": 6.654, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.3, "pass": 0}}
+{"run": "F16-512-alternate-b", "mb": {"footprint": 691, "left": 2530, "peak": 694, "resident": 1855}, "s": 0.055, "step": "query", "thermal": 1, "x": null}
+{"run": "F16-512-alternate-b", "error": "a text of 558 tokens", "mb": {"footprint": 86, "left": 3134, "peak": 694, "resident": 194}, "step": "failed"}

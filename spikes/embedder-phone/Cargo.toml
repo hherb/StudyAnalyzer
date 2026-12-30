@@ -1,0 +1,24 @@
+# A measurement, not part of the app: its own workspace, so the root gates and
+# CI never build it.
+[workspace]
+
+[package]
+name = "embedder-phone"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# The app's own pin (root Cargo.toml), so the numbers are for the embedder it ships.
+bmlib = { git = "https://github.com/hherb/bmlib", rev = "ccac2838", default-features = false, features = ["embed"] }
+# bmlib's exact version: the smaller contexts bmlib's `Embedder` does not offer.
+llama-cpp-2 = "=0.1.159"
+libc = "0.2"
+serde_json = "1"
+
+[profile.release]
+debug = false

@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-31 (this session: the re-pin to bmlib `ccac2838`).
-Earlier sessions are in git history._
+_Last updated: 2026-12-31 (this session: the re-pin to bmlib `ccac2838`, and
+phase 4's measurement on an iPhone). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -167,10 +167,20 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Choose what comes next** (the maintainer's call; nothing is left in
-   flight): the agreement view's hand check and a release, since v0.3.0
-   (2026-12-26) has none of it; the main design's phase 4 (iPhone/iPad), which
-   starts with a measurement spike; or the open items below.
+1. **Phase 4 (iPhone/iPad), chosen 2026-12-31.** Its measurement is done
+   (`spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max): a paper is
+   indexed in about 7 s and the vectors match the Mac's, but bmlib's embedder
+   packs too many tokens into a batch, so a paper with large tables fails on
+   the phone and takes 8.6 GB on a Mac. In this order:
+   - **bmlib #990**: cap the batch (512 tokens measured best), in Rust and
+     Python. Needs the maintainer's ruling on `EMBEDDING_RECIPE_VERSION`
+     (below); then re-pin here.
+   - **#74**, a bmlib change: the keychain store's `protected` feature on iOS.
+     With it on, the whole app type-checks for iOS.
+   - Then phase 4's own design and plan.
+
+   Still open beside it: the agreement view's hand check and a release, since
+   v0.3.0 (2026-12-26) has none of it.
 2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export URL,
    unconfirmed (the retraction hand check's first download would show it).
    **#195** keeps what has no use yet: `check_shape` goes by today's
@@ -240,6 +250,12 @@ hand-off and phase 2's click-throughs) are in
   points to risk for 1.1, 1.2, 2.5, 2.6, 3.1, 3.2 and 5.1, *Yes* for the
   other 15, read from the colours of the RoB 2 guidance (pages 17, 28, 29,
   45, 54, 63 and 64).
+- **Decide for bmlib #990**: whether capping the embedder's batch bumps
+  `EMBEDDING_RECIPE_VERSION`. The vectors move only by noise (lowest cosine
+  0.999999 at 512), and a bump makes every stored paper index stale.
+- **Decide F16 or Q8_0 on phones**: Q8_0 saves no memory in use and no time,
+  only download and storage (0.63 GB against 1.16 GB). The findings advise
+  F16.
 - **Approve the design**, or note what changes.
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts

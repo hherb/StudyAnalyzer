@@ -1,0 +1,14 @@
+name: EmbedderPhone
+options:
+  deploymentTarget: { iOS: "17.0" }
+targets:
+  EmbedderPhone:
+    type: application
+    platform: iOS
+    sources: [app]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.bmlibrarian.studyanalyzer.embedderspike
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      LIBRARY_SEARCH_PATHS: $(SRCROOT)/target/ios/aarch64-apple-ios/release
+      OTHER_LDFLAGS: -lembedder_phone -lc++ -framework Metal -framework MetalKit -framework Accelerate -framework Foundation
