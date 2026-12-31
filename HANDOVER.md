@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-31 (this session: the re-pin to bmlib `ccac2838`).
-Earlier sessions are in git history._
+_Last updated: 2027-01-01 (this session: the re-pin to bmlib `ccac2838`, and
+phase 4's measurement on an iPhone). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -167,10 +167,20 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Choose what comes next** (the maintainer's call; nothing is left in
-   flight): the agreement view's hand check and a release, since v0.3.0
-   (2026-12-26) has none of it; the main design's phase 4 (iPhone/iPad), which
-   starts with a measurement spike; or the open items below.
+1. **Phase 4 (iPhone/iPad), chosen 2026-12-31.** Its measurement is done
+   (`spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max): with 512 tokens in
+   a batch a paper is indexed in about 7 s and the vectors match the Mac's. But
+   bmlib's embedder packs up to 8,192, so a batch of table-like chunks fails on
+   the phone and takes 8.6 GB on a Mac. In this order:
+   - **bmlib #990**: fixed in bmlib PR #994, open. Rust caps a batch at 512
+     tokens; Python needs llama-cpp-python 0.3.37 instead. Once it is merged,
+     re-pin here. The fixed embedder has not run on a phone yet.
+   - **#74**, a bmlib change: the keychain store's `protected` feature on iOS.
+     With it on, the whole app type-checks for iOS.
+   - Then phase 4's own design and plan.
+
+   Still open beside it: the agreement view's hand check and a release, since
+   v0.3.0 (2026-12-26) has none of it.
 2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export URL,
    unconfirmed (the retraction hand check's first download would show it).
    **#195** keeps what has no use yet: `check_shape` goes by today's

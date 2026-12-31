@@ -1151,3 +1151,14 @@ Plans `docs/superpowers/plans/2026-11-1{3,4}-library-*.md`, each with an
   of one paper apart (group them if split papers turn up), shows bmlib's
   `Debug` text for scan problems (surface diagnostics while developing), and
   a reopen puts back only the file the text was read from.
+
+## Phase 4: phones (measured in `spikes/embedder-phone/FINDINGS.md`)
+
+- **Phones use the Q8_0 search model** (`ARCTIC_EMBED_L_V2_Q8_0`; the
+  maintainer's decision, 2026-12-31); the desktop keeps F16. Q8_0 is about
+  0.5 GB smaller, as a download and in the phone's memory, and its vectors stay
+  close to F16's (lowest cosine 0.9995 over one paper). It gets no more out of
+  the limit iOS sets, so it does not replace the fix of bmlib #990.
+- **Capping the embedder's batch (bmlib #990) does not bump
+  `EMBEDDING_RECIPE_VERSION`** (the maintainer's decision, 2026-12-31): stored
+  sets stay valid.
