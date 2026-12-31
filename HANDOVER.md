@@ -172,9 +172,9 @@ Each merged phase's full notes are in git history (this file before
    indexed in about 7 s and the vectors match the Mac's, but bmlib's embedder
    packs too many tokens into a batch, so a paper with large tables fails on
    the phone and takes 8.6 GB on a Mac. In this order:
-   - **bmlib #990**: cap the batch (512 tokens measured best), in Rust and
-     Python, without a bump of `EMBEDDING_RECIPE_VERSION` (the maintainer's
-     ruling, 2026-12-31); then re-pin here.
+   - **bmlib #990**: fixed in bmlib PR #994, open. Rust caps a batch at 512
+     tokens; Python needs llama-cpp-python 0.3.37 instead. Once it is merged,
+     re-pin here. The fixed embedder has not run on a phone yet.
    - **#74**, a bmlib change: the keychain store's `protected` feature on iOS.
      With it on, the whole app type-checks for iOS.
    - Then phase 4's own design and plan.
