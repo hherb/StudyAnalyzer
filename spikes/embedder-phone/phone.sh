@@ -1,13 +1,15 @@
 #!/bin/bash
 # The measurement on a phone: `phone.sh install`, then `phone.sh model <file.gguf>`,
 # then `phone.sh run <file name> <context> <passes>`, and `phone.sh remove`.
+# `phone.sh vectors <file name>-<context>.bin <copy to>` fetches a run's vectors.
+# Needs Xcode, xcodegen and Rust's aarch64-apple-ios target.
 # DEVICE is the phone's identifier, TEAM the signing team, PROFILE the path of
 # a development profile that covers both (a wildcard one registers no app ID).
 # Signed by hand: Xcode takes no profile it manages itself in a manual build.
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=com.bmlibrarian.studyanalyzer.embedderspike
-case "$1" in
+case "${1:-}" in
 install)
     IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build --release --lib \
         --target aarch64-apple-ios --target-dir target/ios
@@ -39,5 +41,9 @@ vectors)
     ;;
 remove)
     xcrun devicectl device uninstall app --device "$DEVICE" "$APP"
+    ;;
+*)
+    echo "usage: $0 install|model|run|vectors|remove" >&2
+    exit 2
     ;;
 esac

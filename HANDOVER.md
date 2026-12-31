@@ -1,6 +1,6 @@
 # HANDOVER
 
-_Last updated: 2026-12-31 (this session: the re-pin to bmlib `ccac2838`, and
+_Last updated: 2027-01-01 (this session: the re-pin to bmlib `ccac2838`, and
 phase 4's measurement on an iPhone). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
@@ -168,9 +168,9 @@ Each merged phase's full notes are in git history (this file before
 ## Next
 
 1. **Phase 4 (iPhone/iPad), chosen 2026-12-31.** Its measurement is done
-   (`spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max): a paper is
-   indexed in about 7 s and the vectors match the Mac's, but bmlib's embedder
-   packs too many tokens into a batch, so a paper with large tables fails on
+   (`spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max): with 512 tokens in
+   a batch a paper is indexed in about 7 s and the vectors match the Mac's. But
+   bmlib's embedder packs up to 8,192, so a batch of table-like chunks fails on
    the phone and takes 8.6 GB on a Mac. In this order:
    - **bmlib #990**: fixed in bmlib PR #994, open. Rust caps a batch at 512
      tokens; Python needs llama-cpp-python 0.3.37 instead. Once it is merged,

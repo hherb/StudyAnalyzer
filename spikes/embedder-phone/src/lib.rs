@@ -31,13 +31,16 @@ const QUERY_RUNS: usize = 5;
 /// A cell of a results table: many tokens for its characters.
 const TABLE_CELL: &str = "0.83 (0.71–0.97), p=0.021; ";
 
+/// Any error of a run: it is printed, never handled.
 type Failure = Box<dyn std::error::Error>;
 
-/// What the run reports of the host it is on.
+/// Asks the host for its thermal state: iOS's 0 (nominal) to 3 (critical), -1 on
+/// a Mac, which is not asked.
 pub type HostState = extern "C" fn() -> c_int;
 
 /// This process's memory in MB: what the system charges it with now, the most
-/// it was ever charged with, and what it may still take (0 where not limited).
+/// it was ever charged with, what of it is in RAM (mapped weights included), and
+/// what it may still take (null on a Mac, which sets no limit).
 fn memory() -> Value {
     extern "C" {
         // In iOS's libSystem, but declared by `libc` for macOS only.
@@ -49,26 +52,28 @@ fn memory() -> Value {
     // SAFETY: a plain C struct of integers, filled by the call for our own pid.
     let usage = unsafe {
         let mut usage: libc::rusage_info_v4 = std::mem::zeroed();
-        proc_pid_rusage(
+        let code = proc_pid_rusage(
             libc::getpid(),
             libc::RUSAGE_INFO_V4,
             std::ptr::addr_of_mut!(usage).cast(),
         );
+        assert_eq!(code, 0, "proc_pid_rusage");
         usage
     };
     #[cfg(target_os = "ios")]
     // SAFETY: takes nothing and returns a number.
-    let left = unsafe { os_proc_available_memory() } as u64;
+    let left = Some(unsafe { os_proc_available_memory() } as u64);
     #[cfg(not(target_os = "ios"))]
-    let left = 0;
+    let left: Option<u64> = None;
     json!({
         "footprint": mb(usage.ri_phys_footprint),
         "peak": mb(usage.ri_lifetime_max_phys_footprint),
         "resident": mb(usage.ri_resident_size),
-        "left": mb(left),
+        "left": left.map(mb),
     })
 }
 
+/// Prints one step's JSON line: its time, the memory and the thermal state after it.
 fn say(step: &str, seconds: f64, thermal: HostState, extra: Value) {
     println!(
         "{}",
@@ -85,6 +90,8 @@ enum Engine {
 }
 
 impl Engine {
+    /// One vector per text, in order. A text longer than the context is an error,
+    /// never cut.
     fn embed(&mut self, texts: &[&str]) -> Result<Vec<Vec<f32>>, Failure> {
         match self {
             Engine::App(embedder) => Ok(embedder.embed_documents(texts)?),
@@ -130,6 +137,8 @@ impl Engine {
     }
 }
 
+/// The whole run: load, a question, the paper `passes` times (the first pass's
+/// vectors go to `vectors`), questions again, and one batch of table-like chunks.
 fn measure(
     model: &Path,
     vectors: &Path,
@@ -137,6 +146,8 @@ fn measure(
     passes: usize,
     thermal: HostState,
 ) -> Result<(), Failure> {
+    // Emptied first, so a run that fails leaves no earlier run's vectors behind.
+    std::fs::write(vectors, [])?;
     let article = bmlib::fulltext::jats_reader::parse(PAPER)?;
     let canonical = canonical_from_jats(&article);
     let chunks = chunk_canonical(&canonical, DEFAULT_MAX_CHARS, DEFAULT_OVERLAP_CHARS)?;
@@ -152,7 +163,8 @@ fn measure(
         "start",
         0.0,
         thermal,
-        json!({"chunks": texts.len(), "context": context,
+        json!({"model": model.file_name().map(|n| n.to_string_lossy()),
+        "chunks": texts.len(), "context": context,
         "characters": canonical.text.chars().count()}),
     );
 
@@ -165,7 +177,9 @@ fn measure(
             .ok_or("not one of bmlib's model files")?;
         Engine::App(Embedder::load_model(&pinned, model)?)
     } else {
-        let backend = LlamaBackend::init()?;
+        let mut backend = LlamaBackend::init()?;
+        // As bmlib does: its log would run into the JSON lines.
+        backend.void_logs();
         let params = LlamaModelParams::default().with_n_gpu_layers(999);
         let loaded = LlamaModel::load_from_file(&backend, model, &params)?;
         Engine::Sized(backend, loaded, context)

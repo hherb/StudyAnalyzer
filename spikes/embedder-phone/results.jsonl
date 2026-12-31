@@ -100,3 +100,41 @@
 {"run": "F16-512-alternate-b", "mb": {"footprint": 677, "left": 2543, "peak": 694, "resident": 1842}, "s": 6.654, "step": "paper", "thermal": 1, "x": {"chunks_per_s": 8.3, "pass": 0}}
 {"run": "F16-512-alternate-b", "mb": {"footprint": 691, "left": 2530, "peak": 694, "resident": 1855}, "s": 0.055, "step": "query", "thermal": 1, "x": null}
 {"run": "F16-512-alternate-b", "error": "a text of 558 tokens", "mb": {"footprint": 86, "left": 3134, "peak": 694, "resident": 194}, "step": "failed"}
+{"run": "mac-F16-0", "mb": {"footprint": 4, "left": null, "peak": 4, "resident": 11}, "s": 0.0, "step": "start", "thermal": -1, "x": {"characters": 36502, "chunks": 55, "context": 0, "model": "snowflake-arctic-embed-l-v2.0-F16.gguf"}}
+{"run": "mac-F16-0", "mb": {"footprint": 317, "left": null, "peak": 317, "resident": 1326}, "s": 0.538, "step": "load", "thermal": -1, "x": null}
+{"run": "mac-F16-0", "mb": {"footprint": 325, "left": null, "peak": 342, "resident": 1333}, "s": 0.039, "step": "first query", "thermal": -1, "x": null}
+{"run": "mac-F16-0", "mb": {"footprint": 334, "left": null, "peak": 3306, "resident": 1340}, "s": 1.661, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 33.1, "pass": 0}}
+{"run": "mac-F16-0", "mb": {"footprint": 339, "left": null, "peak": 3310, "resident": 1345}, "s": 1.567, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 35.1, "pass": 1}}
+{"run": "mac-F16-0", "mb": {"footprint": 340, "left": null, "peak": 3310, "resident": 1346}, "s": 0.029, "step": "query", "thermal": -1, "x": null}
+{"run": "mac-F16-0", "mb": {"footprint": 340, "left": null, "peak": 8561, "resident": 1200}, "s": 1.953, "step": "table batch", "thermal": -1, "x": null}
+{"run": "mac-F16-0", "mb": {"footprint": 260, "left": null, "peak": 8561, "resident": 149}, "s": 0.0, "step": "unloaded", "thermal": -1, "x": null}
+{"run": "mac-F16-512", "mb": {"footprint": 4, "left": null, "peak": 4, "resident": 11}, "s": 0.0, "step": "start", "thermal": -1, "x": {"characters": 36502, "chunks": 55, "context": 512, "model": "snowflake-arctic-embed-l-v2.0-F16.gguf"}}
+{"run": "mac-F16-512", "mb": {"footprint": 317, "left": null, "peak": 318, "resident": 1336}, "s": 0.356, "step": "load", "thermal": -1, "x": null}
+{"run": "mac-F16-512", "mb": {"footprint": 323, "left": null, "peak": 340, "resident": 1342}, "s": 0.024, "step": "first query", "thermal": -1, "x": null}
+{"run": "mac-F16-512", "mb": {"footprint": 326, "left": null, "peak": 845, "resident": 1344}, "s": 1.162, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 47.3, "pass": 0}}
+{"run": "mac-F16-512", "mb": {"footprint": 327, "left": null, "peak": 845, "resident": 1345}, "s": 1.065, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 51.6, "pass": 1}}
+{"run": "mac-F16-512", "mb": {"footprint": 327, "left": null, "peak": 845, "resident": 1345}, "s": 0.017, "step": "query", "thermal": -1, "x": null}
+{"run": "mac-F16-512", "error": "a text of 558 tokens", "mb": {"footprint": 255, "left": null, "peak": 845, "resident": 185}, "step": "failed"}
+{"run": "mac-F16-1024", "mb": {"footprint": 4, "left": null, "peak": 4, "resident": 10}, "s": 0.0, "step": "start", "thermal": -1, "x": {"characters": 36502, "chunks": 55, "context": 1024, "model": "snowflake-arctic-embed-l-v2.0-F16.gguf"}}
+{"run": "mac-F16-1024", "mb": {"footprint": 318, "left": null, "peak": 318, "resident": 1336}, "s": 0.372, "step": "load", "thermal": -1, "x": null}
+{"run": "mac-F16-1024", "mb": {"footprint": 327, "left": null, "peak": 343, "resident": 1345}, "s": 0.026, "step": "first query", "thermal": -1, "x": null}
+{"run": "mac-F16-1024", "mb": {"footprint": 334, "left": null, "peak": 1384, "resident": 1352}, "s": 1.101, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 50.0, "pass": 0}}
+{"run": "mac-F16-1024", "mb": {"footprint": 334, "left": null, "peak": 1384, "resident": 1352}, "s": 1.121, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 49.1, "pass": 1}}
+{"run": "mac-F16-1024", "mb": {"footprint": 334, "left": null, "peak": 1384, "resident": 1352}, "s": 0.017, "step": "query", "thermal": -1, "x": null}
+{"run": "mac-F16-1024", "mb": {"footprint": 334, "left": null, "peak": 1384, "resident": 1352}, "s": 0.778, "step": "table batch", "thermal": -1, "x": null}
+{"run": "mac-F16-1024", "mb": {"footprint": 256, "left": null, "peak": 1384, "resident": 192}, "s": 0.0, "step": "unloaded", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 4, "left": null, "peak": 4, "resident": 11}, "s": 0.0, "step": "start", "thermal": -1, "x": {"characters": 36502, "chunks": 55, "context": 0, "model": "snowflake-arctic-embed-l-v2.0-Q8_0.gguf"}}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 318, "left": null, "peak": 318, "resident": 804}, "s": 0.494, "step": "load", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 327, "left": null, "peak": 344, "resident": 813}, "s": 0.096, "step": "first query", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 340, "left": null, "peak": 3311, "resident": 823}, "s": 1.561, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 35.2, "pass": 0}}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 340, "left": null, "peak": 3312, "resident": 823}, "s": 1.526, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 36.0, "pass": 1}}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 341, "left": null, "peak": 3312, "resident": 825}, "s": 0.029, "step": "query", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 341, "left": null, "peak": 8561, "resident": 758}, "s": 1.912, "step": "table batch", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-0", "mb": {"footprint": 260, "left": null, "peak": 8561, "resident": 159}, "s": 0.0, "step": "unloaded", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 4, "left": null, "peak": 4, "resident": 11}, "s": 0.0, "step": "start", "thermal": -1, "x": {"characters": 36502, "chunks": 55, "context": 512, "model": "snowflake-arctic-embed-l-v2.0-Q8_0.gguf"}}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 321, "left": null, "peak": 321, "resident": 816}, "s": 0.326, "step": "load", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 328, "left": null, "peak": 344, "resident": 823}, "s": 0.026, "step": "first query", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 334, "left": null, "peak": 851, "resident": 828}, "s": 1.181, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 46.6, "pass": 0}}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 338, "left": null, "peak": 855, "resident": 833}, "s": 1.077, "step": "paper", "thermal": -1, "x": {"chunks_per_s": 51.1, "pass": 1}}
+{"run": "mac-Q8_0-512", "mb": {"footprint": 338, "left": null, "peak": 855, "resident": 833}, "s": 0.016, "step": "query", "thermal": -1, "x": null}
+{"run": "mac-Q8_0-512", "error": "a text of 558 tokens", "mb": {"footprint": 255, "left": null, "peak": 855, "resident": 197}, "step": "failed"}

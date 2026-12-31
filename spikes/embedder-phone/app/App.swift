@@ -9,12 +9,13 @@ func spikeRun(_ model: UnsafePointer<CChar>, _ vectors: UnsafePointer<CChar>, _ 
 @main
 struct SpikeApp: App {
     init() {
-        UIApplication.shared.isIdleTimerDisabled = true
         let environment = ProcessInfo.processInfo.environment
         let documents = URL.documentsDirectory
         let model = environment["MODEL"] ?? ""
-        let context = UInt32(environment["CONTEXT"] ?? "") ?? 0
-        let passes = UInt32(environment["PASSES"] ?? "") ?? 1
+        guard let context = UInt32(environment["CONTEXT"] ?? ""),
+              let passes = UInt32(environment["PASSES"] ?? "") else {
+            fatalError("CONTEXT and PASSES must be numbers")
+        }
         let thread = Thread {
             let code = spikeRun(documents.appending(path: model).path,
                                 documents.appending(path: "\(model)-\(context).bin").path,
@@ -28,6 +29,10 @@ struct SpikeApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { Text("Measuring the search model.\nLeave this open.").padding() }
+        WindowGroup {
+            Text("Measuring the search model.\nLeave this open.").padding()
+                // Not in `init`: there is no `UIApplication` yet, so it would do nothing.
+                .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        }
     }
 }

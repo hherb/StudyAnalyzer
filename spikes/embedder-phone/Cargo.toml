@@ -13,7 +13,7 @@ publish = false
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-# The app's own pin (root Cargo.toml), so the numbers are for the embedder it ships.
+# The app's pin when this was measured: the numbers are for that embedder.
 bmlib = { git = "https://github.com/hherb/bmlib", rev = "ccac2838", default-features = false, features = ["embed"] }
 # bmlib's exact version: the smaller contexts bmlib's `Embedder` does not offer.
 llama-cpp-2 = "=0.1.159"

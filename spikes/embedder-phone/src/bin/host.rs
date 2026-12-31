@@ -2,6 +2,7 @@
 
 use std::ffi::{c_int, CString};
 
+/// A Mac run does not ask for the thermal state.
 extern "C" fn no_thermal_state() -> c_int {
     -1
 }
