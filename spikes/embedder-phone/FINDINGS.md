@@ -89,10 +89,10 @@ the paper's index so far (`index_paper` stores nothing until it is done).
 
 1. **Fix bmlib #990 first**, with 512 tokens in a batch: the least memory, and
    no slower. The desktop gains too.
-2. **F16 is enough on this phone.** Q8_0 is no faster and gets no more out of
-   iOS's limit, but it is the smaller file (0.63 GB against 1.16 GB) and holds
-   about 0.5 GB less of the phone's memory. That could matter on a phone with
-   less of it, so measure one before settling. The choice is the maintainer's.
+2. **Phones use Q8_0** (the maintainer's decision, 2026-12-31). F16 is enough
+   on this phone, and Q8_0 is no faster and gets no more out of iOS's limit.
+   But it is the smaller file (0.63 GB against 1.16 GB) and holds about 0.5 GB
+   less of the phone's memory, which could matter on a phone with less of it.
 3. **Loading the model only when it is needed** is what the app does already:
    only a paper that does not fit the chat model's window needs it.
 4. **The app's own iOS build** has one compile error left, the keychain store's

@@ -250,10 +250,6 @@ hand-off and phase 2's click-throughs) are in
   points to risk for 1.1, 1.2, 2.5, 2.6, 3.1, 3.2 and 5.1, *Yes* for the
   other 15, read from the colours of the RoB 2 guidance (pages 17, 28, 29,
   45, 54, 63 and 64).
-- **Decide F16 or Q8_0 on phones**: Q8_0 is no faster and gets no more out of
-  iOS's limit, but holds about 0.5 GB less of the phone's memory and is the
-  smaller file (0.63 GB against 1.16 GB). F16 is enough on the iPhone 13 Pro
-  Max; a phone with less memory should be measured first.
 - **Approve the design**, or note what changes.
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
