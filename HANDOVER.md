@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2026-12-30 (this session: step 3 of the agreement view, the
-screen with its mark). Earlier sessions are in git history._
+_Last updated: 2026-12-31 (this session: the re-pin to bmlib `ccac2838`).
+Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,14 +19,22 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `48853101`, bmlib
-  `main` after the release of 0.15.1 (PR #982's merge). **New since the last
-  pin** (`50355658`): `quality::agreement` and `risk_answer` (PR #981). The
-  Overview matches outcomes by bmlib's `outcome_key`, which keeps a combining
-  mark in its word where ours split at some. The rest of 0.15.1 (bmlib-ffi,
-  Python's markupever cap) changes nothing here.
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `ccac2838`, bmlib
+  `main` after PR #987. **New since the last pin** (`48853101`, 0.15.1):
+  - bmlib #984 (PR #987): an appraisal file whose reviewer's name is longer
+    than 80 code points (our own limit, so no file of ours) is refused at
+    import, and a refusal shows at most 80 characters of a field name from the
+    file, a cut one ending in `…`, with control characters escaped;
+  - bmlib #958, its log lines (PR #986): the condensation harness logs a
+    failed batch and a dropped item, which our log file now holds. #958 stays
+    open.
 
-  From the pin before that (0.15.0, `50355658`):
+  From the pin before that (0.15.1, `48853101`): `quality::agreement` and
+  `risk_answer` (bmlib PR #981), and the Overview matches outcomes by bmlib's
+  `outcome_key`, which keeps a combining mark in its word where ours split at
+  some.
+
+  From the pin before that one (0.15.0, `50355658`):
   - bmlib #911: PRISMA's judgement type is `PrismaJudgement` and the
     transparency agent's `StatementJudgement`, renamed here; RoB 2's
     `Judgement` keeps its name. The stored and served words are the same;
@@ -163,20 +171,18 @@ Each merged phase's full notes are in git history (this file before
    flight): the agreement view's hand check and a release, since v0.3.0
    (2026-12-26) has none of it; the main design's phase 4 (iPhone/iPad), which
    starts with a measurement spike; or the open items below.
-2. **Open follow-ups.** bmlib **#984**: its appraisal file reader limits
-   neither a reviewer's name nor the file text a refusal quotes. **#189**
-   keeps one item: a 3xx from the export URL, unconfirmed (the retraction
-   hand check's first download would show it). **#195** keeps what has no use
-   yet: `check_shape` goes by today's statements (due when a prompt version
-   adds one); a second `open` resolving before the first's automatic run
-   (nothing reaches it today). Its unreadable earlier run is a note (the
-   error kind `unreadable`) in the Transparency tab and, with **#241**, in
-   the Evidence tab, where it sits above the tab's sides so a blind reviewer
-   sent there by the Overview sees it (the builder's call; DECISIONS,
-   *Transparency* and *Evidence weight*). **Not seen on screen**
-   (`docs/HAND-CHECKS.md`). PICO and PRISMA have no such note: a damaged run
-   of theirs fails the view (no issue; none was asked for). That a newer
-   build's run reads *earlier prompt* stays (the maintainer's call,
+2. **Open follow-ups.** **#189** keeps one item: a 3xx from the export URL,
+   unconfirmed (the retraction hand check's first download would show it).
+   **#195** keeps what has no use yet: `check_shape` goes by today's
+   statements (due when a prompt version adds one); a second `open` resolving
+   before the first's automatic run (nothing reaches it today). Its unreadable
+   earlier run is a note (the error kind `unreadable`) in the Transparency tab
+   and, with **#241**, in the Evidence tab, where it sits above the tab's
+   sides so a blind reviewer sent there by the Overview sees it (the builder's
+   call; DECISIONS, *Transparency* and *Evidence weight*). **Not seen on
+   screen** (`docs/HAND-CHECKS.md`). PICO and PRISMA have no such note: a
+   damaged run of theirs fails the view (no issue; none was asked for). That a
+   newer build's run reads *earlier prompt* stays (the maintainer's call,
    2026-12-11).
 3. **The appraisal's hand check** (owed, `docs/HAND-CHECKS.md`). The main
    design's phase 4 (mobile) must also check marking a sentence by touch on
