@@ -4,11 +4,11 @@ The measurement phase 4 of the design starts with: how fast the embedder is on
 a real iPhone, how much memory it takes, and whether it needs Q8_0.
 
 **Answer.** It works on an iPhone 13 Pro Max with the F16 file the app ships
-on the desktop, once bmlib puts fewer tokens in a batch. With 512, a paper is
-indexed in about 7 s and a question embedded in about 0.05 s. With bmlib's
-batches as they are, an ordinary paper reaches the limit iOS sets and a batch of
-table-like chunks fails
-([bmlib #990](https://github.com/hherb/bmlib/issues/990), since fixed in
+on the desktop, given fewer tokens in a batch than bmlib used when this was
+measured. With 512, a paper is indexed in about 7 s and a question embedded in
+about 0.05 s. With bmlib's batches as they were (up to 8,192 tokens), an
+ordinary paper reached the limit iOS sets and a batch of table-like chunks
+failed ([bmlib #990](https://github.com/hherb/bmlib/issues/990), since fixed in
 [bmlib PR #994](https://github.com/hherb/bmlib/pull/994)).
 
 ## How it was measured

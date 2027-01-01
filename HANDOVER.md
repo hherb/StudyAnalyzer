@@ -26,11 +26,11 @@ Each merged phase's full notes are in git history (this file before
     time (bmlib's numbers). Stored vectors stay valid;
   - #74 (bmlib PR #998): `KeyringVault` keeps API keys on iOS;
   - bmlib #972 (PRs #978, #989): a quote whose exact occurrences are all passed
-    over (just past a negation, or a lost exponent) is found near-verbatim
-    elsewhere however many they are; five of them hid every other place. A
-    quote can also now be refused, where the place found contradicts it. A
-    quote cited before keeps its stored citation. The 126 labelled quotes are
-    judged as before.
+    over (just past a negation, or a lost exponent) is now found near-verbatim
+    elsewhere when there are five or more of them; five used to hide every
+    other place. From 64 on it is still refused (bmlib #529). A quote can also
+    now be refused, where the place found contradicts it. A quote cited before
+    keeps its stored citation. The 126 labelled quotes are judged as before.
 
   From the pin before that (`ccac2838`):
   - bmlib #984 (PR #987): an appraisal file whose reviewer's name is longer
@@ -185,7 +185,8 @@ Each merged phase's full notes are in git history (this file before
    keychain (#74). The whole app type-checks for iOS without a warning, and
    bmlib's `keychain_vault` example, built from the pin, saves a key, overwrites
    it and reads it back in a simulator. There is no iOS project yet
-   (`src-tauri/gen` holds only schemas). **Not run on a phone**:
+   (`tauri ios init` has not been run; `.gitignore` leaves out all of
+   `src-tauri/gen`, where it would go). **Not run on a phone**:
    - the fixed embedder (the 512-token runs used a smaller llama.cpp context,
      not bmlib's own code);
    - the keychain. The app must be signed with an application identifier or a
@@ -269,9 +270,10 @@ hand-off and phase 2's click-throughs) are in
 - **Confirm bmlib PR #998's two calls**: on iOS a key is readable only while
   the phone is unlocked (an encrypted backup carries it to a new phone), and is
   not synced to iCloud.
-- **Confirm bmlib's calls in PRs #970 and #973** (bmlib's HANDOVER lists
+- **Confirm bmlib's calls in PRs #970, #973 and #978** (bmlib's HANDOVER lists
   them: a lost exponent follows #968's rule; #971's rule is confined to a
-  window that left the quote's article out).
+  window that left the quote's article out; below a threshold of about
+  0.85 a place beside one passed over can be lost, and ours is 0.98).
 - **Decide what is left of bmlib #958**: a refused reply when the request
   after it fails is only a log line (naming it needs a message an app would
   pin), and Python's `chat_json` retry lines carry the whole reply.

@@ -30,7 +30,7 @@
   file's expected outcome. `tests/handoff_contract.rs` reads them; a sender's
   own tests can too. See `docs/handoff-format.md`.
 - `rob2_algorithm.json`: bmlib's shared RoB 2 contract fixture, copied
-  unchanged from bmlib at rev `3c3d8822f998b40ab0aebf16506983b5f10a0417`
-  (`tests/fixtures/rob2_algorithm.json`), still the same at `2e032dba`.
+  unchanged from bmlib at rev `7212a9cb6a336b8916fa595b33cd63ac66d6d6dc`
+  (`tests/fixtures/rob2_algorithm.json`).
   `appraisal.rs`'s `derived_follows_bmlib` reads it. Compare it when bmlib is
   re-pinned, and copy it again if it changed.

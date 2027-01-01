@@ -389,10 +389,10 @@ mod tests {
     fn early_opened_holds_until_setup_once() {
         let early = EarlyOpened::default();
         let path = PathBuf::from("/x/b.studyanalyzer");
-        let item = (path, ARGUMENT);
-        assert_eq!(early.hold(item.clone(), ARGUMENT), None);
+        let item = (path, "a file");
+        assert_eq!(early.hold(item.clone(), "a file"), None);
         assert_eq!(early.take(), vec![item.clone()]);
-        assert_eq!(early.hold(item.clone(), ARGUMENT), Some(item));
+        assert_eq!(early.hold(item.clone(), "a file"), Some(item));
         assert!(early.take().is_empty());
     }
 
