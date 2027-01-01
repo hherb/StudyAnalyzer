@@ -8,8 +8,8 @@ on the desktop, once bmlib puts fewer tokens in a batch. With 512, a paper is
 indexed in about 7 s and a question embedded in about 0.05 s. With bmlib's
 batches as they are, an ordinary paper reaches the limit iOS sets and a batch of
 table-like chunks fails
-([bmlib #990](https://github.com/hherb/bmlib/issues/990), fixed in
-[bmlib PR #994](https://github.com/hherb/bmlib/pull/994), open).
+([bmlib #990](https://github.com/hherb/bmlib/issues/990), since fixed in
+[bmlib PR #994](https://github.com/hherb/bmlib/pull/994)).
 
 ## How it was measured
 
@@ -111,7 +111,7 @@ far (`index_paper` stores nothing until it is done).
 
 ## What follows for the plan
 
-1. **Fix bmlib #990 first** (bmlib PR #994, open), with 512 tokens in a batch:
+1. **Fix bmlib #990 first** (bmlib PR #994, merged), with 512 tokens in a batch:
    the least memory, no slower than 1,024 on the phone, and faster than bmlib's
    own batches on the Mac. The desktop gains too.
 2. **Phones use Q8_0** (the maintainer's decision, 2026-12-31). F16 is enough
@@ -122,10 +122,10 @@ far (`index_paper` stores nothing until it is done).
    only a conversation that does not fit the chat model's window needs it, or
    one with a model whose window is not known. Once loaded, it stays in memory
    until the app quits, which phase 4's design should look at.
-4. **The app's own iOS build** has one compile error left, the keychain store's
+4. **The app's own iOS build** had one compile error left, the keychain store's
    missing feature
    ([#74](https://github.com/hherb/StudyAnalyzer/issues/74); bmlib PR #998,
-   open). With it turned on, the whole app type-checks for iOS, but no key
+   merged). With it turned on, the whole app type-checks for iOS, but no key
    could be saved: the `keyring` crate's `v1` interface opens no store there,
    which that PR also fixes.
 

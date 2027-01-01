@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2027-01-01 (this session: #74, the iOS keychain, as bmlib PR
-#998). Earlier sessions are in git history._
+_Last updated: 2027-01-01 (this session: the re-pin to bmlib `7212a9cb`, which
+closes #74). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -19,8 +19,20 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `ccac2838`, bmlib
-  `main` after PR #987. **New since the last pin** (`48853101`, 0.15.1):
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7212a9cb`, bmlib
+  `main` after PR #998. **New since the last pin** (`ccac2838`):
+  - bmlib #990 (PR #994): the embedder packs at most 512 tokens into a batch,
+    so 16 table-like chunks take 0.8 GB on a Mac instead of 8.1, in half the
+    time (bmlib's numbers). Stored vectors stay valid;
+  - #74 (bmlib PR #998): `KeyringVault` keeps API keys on iOS;
+  - bmlib #972 (PRs #978, #989): a quote whose exact occurrences are all passed
+    over (just past a negation, or a lost exponent) is found near-verbatim
+    elsewhere however many they are; five of them hid every other place. A
+    quote can also now be refused, where the place found contradicts it. A
+    quote cited before keeps its stored citation. The 126 labelled quotes are
+    judged as before.
+
+  From the pin before that (`ccac2838`):
   - bmlib #984 (PR #987): an appraisal file whose reviewer's name is longer
     than 80 code points (our own limit, so no file of ours) is refused at
     import, and a refusal shows at most 80 characters of a field name from the
@@ -29,7 +41,7 @@ Each merged phase's full notes are in git history (this file before
     failed batch and a dropped item, which our log file now holds. #958 stays
     open.
 
-  From the pin before that (0.15.1, `48853101`): `quality::agreement` and
+  From the one before (0.15.1, `48853101`): `quality::agreement` and
   `risk_answer` (bmlib PR #981), and the Overview matches outcomes by bmlib's
   `outcome_key`, which keeps a combining mark in its word where ours split at
   some.
@@ -167,25 +179,17 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad), chosen 2026-12-31.** Its measurement is done
-   (`spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max): with 512 tokens in
-   a batch a paper is indexed in about 7 s and the vectors match the Mac's. But
-   bmlib's embedder packs up to 8,192, so a batch of table-like chunks fails on
-   the phone and takes 8.6 GB on a Mac. In this order:
-   - **bmlib #990**: fixed in bmlib PR #994, open. Rust caps a batch at 512
-     tokens; Python needs llama-cpp-python 0.3.37 instead. The fixed embedder
-     has not run on a phone yet.
-   - **#74**: fixed in bmlib PR #998, open. The missing `protected` feature
-     was half of it: the `keyring` crate's `v1` interface refuses every entry
-     on iOS, so `KeyringVault` now opens iOS's own store. bmlib's
-     `keychain_vault` example saved a key and read it back in a simulator;
-     **neither it nor the app has on a phone**, where the app must be signed
-     with an application identifier or a keychain access group, or every key
-     call fails. The whole app type-checks for iOS against that branch. Once
-     both are merged, re-pin here, repeat that check, close #74 and see to the
-     two unused items an iOS build warns of (`LINK_SCHEME` and `ARGUMENT` in
-     `src-tauri/src/handoff.rs`).
-   - Then phase 4's own design and plan.
+1. **Phase 4 (iPhone/iPad), chosen 2026-12-31: its design and plan.** What had
+   to come first is in the pin: the search model's memory (bmlib #990; measured
+   in `spikes/embedder-phone/FINDINGS.md`, iPhone 13 Pro Max) and the iOS
+   keychain (#74). The whole app type-checks for iOS without a warning, and
+   bmlib's `keychain_vault` example, built from the pin, saves a key, overwrites
+   it and reads it back in a simulator. There is no iOS project yet
+   (`src-tauri/gen` holds only schemas). **Not run on a phone**:
+   - the fixed embedder (the 512-token runs used a smaller llama.cpp context,
+     not bmlib's own code);
+   - the keychain. The app must be signed with an application identifier or a
+     keychain access group, or every key call fails.
 
    Still open beside it: the agreement view's hand check and a release, since
    v0.3.0 (2026-12-26) has none of it.
@@ -225,8 +229,8 @@ Each merged phase's full notes are in git history (this file before
    **#577** (point 3). #686 is in the pin (check the Windows key item's
    naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
    is never looked up; needs the maintainer's floor), **#70** (memory at the
-   cap, phase 4), **#74** (iOS keyring, bmlib PR #998). A Svelte component
-   documents itself in a `/** … */` at the top of its script (#14).
+   cap, phase 4). A Svelte component documents itself in a `/** … */` at the top
+   of its script (#14).
 
 ## Owed by the maintainer
 

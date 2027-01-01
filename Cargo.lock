@@ -366,8 +366,9 @@ dependencies = [
 [[package]]
 name = "bmlib"
 version = "0.6.0"
-source = "git+https://github.com/hherb/bmlib?rev=ccac2838#ccac2838d09b47aff581a838024bdda6a9fdb07a"
+source = "git+https://github.com/hherb/bmlib?rev=7212a9cb#7212a9cb6a336b8916fa595b33cd63ac66d6d6dc"
 dependencies = [
+ "apple-native-keyring-store",
  "chrono",
  "csv",
  "ego-tree",
@@ -4610,7 +4611,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

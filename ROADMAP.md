@@ -198,13 +198,12 @@ classifier trained on the collected labels.
 The **measurement spike** is done (`spikes/embedder-phone/FINDINGS.md`): the
 search model is fast enough on an iPhone 13 Pro Max, and phones get **Q8_0**
 (DECISIONS, *Phase 4*). The model is already loaded only when retrieval mode
-needs it, and then stays loaded until the app quits. First bmlib **#990** (the
-embedder's batches take 1 MB per token; fixed in bmlib PR #994, open) and
-**#74** (the iOS keychain; fixed in bmlib PR #998, open), then phase 4's design
-and plan: StudyAnalyzer on each platform, with `EMBEDDING_MODEL` set to Q8_0
-there (it is F16 everywhere today), and MedicalFactChecker's sending side. Not
-measured yet: the fixed embedder on a phone, an iPhone or iPad with less memory,
-and Android.
+needs it, and then stays loaded until the app quits. What had to come first,
+bmlib **#990** (the embedder's batches took 1 MB per token) and **#74** (the iOS
+keychain), is in our pin. Next is phase 4's design and plan: StudyAnalyzer on
+each platform, with `EMBEDDING_MODEL` set to Q8_0 there (it is F16 everywhere
+today), and MedicalFactChecker's sending side. Not measured yet: the fixed
+embedder on a phone, an iPhone or iPad with less memory, and Android.
 
 ## Later, outside the design
 
