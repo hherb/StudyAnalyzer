@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use bmlib::db::Db;
-use studyanalyzer_core::config::{HANDOFF_EXTENSION, LINK_SCHEME, MAX_HANDOFF_BYTES};
+#[cfg(desktop)]
+use studyanalyzer_core::config::LINK_SCHEME;
+use studyanalyzer_core::config::{HANDOFF_EXTENSION, MAX_HANDOFF_BYTES};
 use studyanalyzer_core::handoff::{parse_handoff, parse_link, Handoff};
 use studyanalyzer_core::handoff_store::{save_handoff, save_refused_handoff};
 use studyanalyzer_core::store::StoreError;
@@ -26,7 +28,8 @@ pub const FILES_DROPPED_EVENT: &str = "files-dropped";
 pub const HANDOFF_EVENT: &str = "handoff-received";
 
 /// The route of a hand-off named on a command line, for the log and any
-/// failure shown.
+/// failure shown. Only the desktop has command lines to read.
+#[cfg(desktop)]
 pub const ARGUMENT: &str = "a command-line argument";
 
 /// The cause shown for a hand-off that arrived when the app's state could not
@@ -386,10 +389,10 @@ mod tests {
     fn early_opened_holds_until_setup_once() {
         let early = EarlyOpened::default();
         let path = PathBuf::from("/x/b.studyanalyzer");
-        let item = (path, ARGUMENT);
-        assert_eq!(early.hold(item.clone(), ARGUMENT), None);
+        let item = (path, "a file");
+        assert_eq!(early.hold(item.clone(), "a file"), None);
         assert_eq!(early.take(), vec![item.clone()]);
-        assert_eq!(early.hold(item.clone(), ARGUMENT), Some(item));
+        assert_eq!(early.hold(item.clone(), "a file"), Some(item));
         assert!(early.take().is_empty());
     }
 
