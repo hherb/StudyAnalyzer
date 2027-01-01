@@ -14,6 +14,7 @@ mod grants;
 mod handoff;
 mod import_commands;
 mod overview_commands;
+mod phone;
 mod retraction_commands;
 mod reviewer_commands;
 mod state;
@@ -389,13 +390,16 @@ fn setup_handoffs(app: &AppHandle, current: Vec<tauri::Url>) {
     }
 }
 
+/// The label of the app's one window, as `tauri.conf.json` names it.
+pub(crate) const MAIN_WINDOW: &str = "main";
+
 /// A second launch on desktop: receives the hand-off files (relative to its
 /// working directory) and the links its arguments name, and brings the main
 /// window forward.
 #[cfg(desktop)]
 fn second_instance<R: Runtime>(app: &AppHandle<R>, args: Vec<String>, cwd: String) {
     handoff::receive_args(app, args, std::path::Path::new(&cwd));
-    let Some(window) = app.get_webview_window("main") else {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return log::error!("a second launch found no main window to show");
     };
     if let Err(e) = window.unminimize().and_then(|()| window.set_focus()) {
@@ -684,6 +688,17 @@ fn is_logged(record: &log::Metadata) -> bool {
         || (record.level() == log::Level::Debug && OURS.contains(&krate))
 }
 
+/// Loads the page again after the system ended the web page's process, as iOS
+/// does when memory is short (macOS can too); the window would otherwise stay
+/// blank. What the page held in memory is lost; what the app stored is not.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn page_ended<R: Runtime>(webview: &tauri::Webview<R>) {
+    log::warn!("the system ended the web page's process; loading the page again");
+    if let Err(e) = webview.reload() {
+        log::error!("the page could not be loaded again: {e}");
+    }
+}
+
 /// Builds and runs the app with its plugins (single instance first, on
 /// desktop, so a second launch hands over before anything else runs).
 ///
@@ -698,6 +713,8 @@ pub fn run() {
         .manage(SettleInbox::default());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(second_instance));
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let builder = builder.on_web_content_process_terminate(page_ended);
     match builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
@@ -716,6 +733,7 @@ pub fn run() {
             // A failure is shown to the user; on desktop the windows, which have
             // no state, stay hidden until the dialog exits the app.
             let current = listen_for_links(app.handle());
+            phone::fill_screen(app.handle());
             match setup_state(app) {
                 Ok(()) => {
                     settle_waiting(app.handle(), true);

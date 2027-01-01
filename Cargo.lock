@@ -4104,6 +4104,8 @@ dependencies = [
  "bmlib",
  "gethostname",
  "log",
+ "objc2",
+ "objc2-ui-kit",
  "rusqlite",
  "serde",
  "serde_json",

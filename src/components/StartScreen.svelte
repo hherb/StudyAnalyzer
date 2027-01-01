@@ -57,7 +57,7 @@
   <section>
     <h2>Open a paper</h2>
     <button class="primary" onclick={onpickfile} disabled={busy}>Open a file…</button>
-    <span class="muted">or drop a PDF, XML, HTML, Markdown or text file anywhere on this window</span>
+    <span class="muted drop-hint">or drop a PDF, XML, HTML, Markdown or text file anywhere on this window</span>
   </section>
 
   <section>
@@ -74,7 +74,7 @@
         onidentifier(ident);
       }}
     >
-      <input id="ident" type="text" bind:value={ident} />
+      <input id="ident" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" bind:value={ident} />
       <button disabled={busy || !ident.trim()}>Find</button>
     </form>
   </section>
@@ -110,6 +110,12 @@
 </div>
 
 <style>
+  /* A finger cannot drop a file. */
+  @media (hover: none) and (pointer: coarse) {
+    .drop-hint {
+      display: none;
+    }
+  }
   ul {
     list-style: none;
     padding: 0;

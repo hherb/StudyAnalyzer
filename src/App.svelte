@@ -506,7 +506,10 @@
     align-items: center;
     background: var(--accent);
     color: var(--paper-bg);
-    padding: 0.6rem 1rem;
+    /* Its colour reaches under a phone's notch and rounded corners, which #app (app.css) keeps clear of. */
+    margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+    padding: calc(0.6rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 0.6rem
+      calc(1rem + env(safe-area-inset-left));
     font-family: var(--sans);
   }
   .topbar button {

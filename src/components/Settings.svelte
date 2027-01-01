@@ -252,7 +252,7 @@
         <option value={OTHER}>Other…</option>
       </select>
     {:else}
-      <input id="model" type="text" bind:value={model} autocomplete="off" />
+      <input id="model" type="text" bind:value={model} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
       {#if typing}<p>
           <button type="button" class="link" onclick={() => (typing = false)}>Choose from {provider}'s list</button>
         </p>{/if}
@@ -297,7 +297,7 @@
     >
       <label for="key-{p.name}">{p.name}: {keyStatus(p)}</label>
       <div class="row">
-        <input id="key-{p.name}" type="password" autocomplete="off" bind:value={keys[p.name]} />
+        <input id="key-{p.name}" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" bind:value={keys[p.name]} />
         <button class="primary" disabled={saving || !keys[p.name]?.trim()}>Save key</button>
         <button type="button" disabled={saving || p.key_source !== "keychain"} onclick={() => removeKey(p.name)}>Remove key</button>
       </div>
@@ -320,7 +320,7 @@
   >
     <label for="email">Contact email</label>
     <p class="muted">Europe PMC and Unpaywall ask for an address with each request.</p>
-    <input id="email" type="email" bind:value />
+    <input id="email" type="email" autocapitalize="off" autocorrect="off" spellcheck="false" bind:value />
     <p><button class="primary" disabled={staying}>Save</button></p>
   </form>
   <h3>Debugging</h3>
