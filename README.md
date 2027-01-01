@@ -119,6 +119,9 @@ pnpm run check:web && pnpm run test:web && pnpm exec vite build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+# and that it compiles for iOS (once: rustup target add aarch64-apple-ios)
+IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy -p studyanalyzer-core -p studyanalyzer \
+  --all-targets --target aarch64-apple-ios -- -D warnings
 ```
 
 The logic lives in `crates/studyanalyzer-core` (no Tauri needed to test it),

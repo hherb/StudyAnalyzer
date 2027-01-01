@@ -42,8 +42,11 @@ Everything must pass before a commit.
   `pnpm run check:web`, `pnpm run test:web`, `pnpm exec vite build`,
   `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`,
-  `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`. A change to
-  these commands changes [ci.yml](.github/workflows/ci.yml) with it.
+  `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`, and for iOS
+  (after `rustup target add aarch64-apple-ios`)
+  `IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy -p studyanalyzer-core -p studyanalyzer --all-targets --target aarch64-apple-ios -- -D warnings`.
+  A change to these commands changes [ci.yml](.github/workflows/ci.yml) with
+  it.
 
 ## Coding rules
 
