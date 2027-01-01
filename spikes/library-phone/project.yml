@@ -1,0 +1,33 @@
+name: LibraryPhone
+options:
+  deploymentTarget: { iOS: "17.0" }
+targetTemplates:
+  Spike:
+    type: application
+    platform: iOS
+    sources: [{ path: app, excludes: ["*.plist"] }]
+    settings:
+      LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: $(SRCROOT)/target/ios/aarch64-apple-ios/release
+      LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/target/ios/aarch64-apple-ios-sim/release
+      ARCHS: arm64
+      OTHER_LDFLAGS: -llibrary_phone
+targets:
+  LibraryA:
+    templates: [Spike]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.bmlibrarian.studyanalyzer.libraryspike.a }
+    info:
+      path: app/Info-A.plist
+      properties: { SpikeApp: liba, CFBundleDisplayName: Library A, UILaunchScreen: {} }
+  LibraryB:
+    templates: [Spike]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.bmlibrarian.studyanalyzer.libraryspike.b }
+    info:
+      path: app/Info-B.plist
+      properties:
+        SpikeApp: libb
+        CFBundleDisplayName: Library B
+        UILaunchScreen: {}
+        CFBundleURLTypes: [{ CFBundleURLSchemes: [libraryspikeb] }]
+schemes:
+  Both:
+    build: { targets: { LibraryA: all, LibraryB: all } }
