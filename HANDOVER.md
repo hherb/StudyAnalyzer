@@ -1,7 +1,8 @@
 # HANDOVER
 
-_Last updated: 2027-01-01 (this session: phase 4's iOS design, a draft, and the
-test it rests on). Earlier sessions are in git history._
+_Last updated: 2027-01-01 (this session: phase 4's iOS design, approved, the
+test it rests on, and the plan of its step 1). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -179,15 +180,16 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad): the maintainer approves the design**,
-   `docs/superpowers/specs/2027-01-01-ios-design.md` (a draft), then the plan of
-   its step 1 (the app running on the iPhone). Its first version is reading and
-   asking, on one paper library shared with MedicalFactChecker. That two apps
-   can share a folder was tried on the maintainer's iPhone
-   (`spikes/library-phone/FINDINGS.md`). **Still owed by that test**: open both
-   test apps after the next restart of the phone; then delete *Library A* and
-   open *Library B*. After that `phone.sh remove` and delete the folder *Paper
-   library test* in Files.
+1. **Phase 4 (iPhone/iPad), step 1: the app running on the iPhone**, by the
+   plan `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md`, once the
+   maintainer has read it. The design
+   (`docs/superpowers/specs/2027-01-01-ios-design.md`) is approved: reading and
+   asking first, on one paper library shared with MedicalFactChecker. That two
+   apps can share a folder was tried on the maintainer's iPhone
+   (`spikes/library-phone/FINDINGS.md`). **Still owed by that test, before step
+   3**: open both test apps after the next restart of the phone; then delete
+   *Library A* and open *Library B*. After that `phone.sh remove` and delete
+   the folder *Paper library test* in Files.
 
    In the pin already: the search model's memory (bmlib #990) and the iOS
    keychain (#74). The whole app type-checks for iOS without a warning.

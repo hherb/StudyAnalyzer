@@ -1,7 +1,7 @@
 # StudyAnalyzer on iPhone and iPad
 
-_Design, 2027-01-01. Status: draft for approval. The iOS half of phase 4 of
-`2026-10-21-studyanalyzer-design.md` (MAIN). It extends
+_Design, 2027-01-01. Status: approved by the maintainer 2027-01-01. The iOS
+half of phase 4 of `2026-10-21-studyanalyzer-design.md` (MAIN). It extends
 `2026-11-13-shared-paper-library-design.md` (LIB) to iOS. Both apply where this
 says nothing._
 
