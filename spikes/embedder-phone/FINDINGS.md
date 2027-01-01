@@ -124,8 +124,10 @@ far (`index_paper` stores nothing until it is done).
    until the app quits, which phase 4's design should look at.
 4. **The app's own iOS build** has one compile error left, the keychain store's
    missing feature
-   ([#74](https://github.com/hherb/StudyAnalyzer/issues/74)). With it turned
-   on, the whole app type-checks for iOS.
+   ([#74](https://github.com/hherb/StudyAnalyzer/issues/74); bmlib PR #998,
+   open). With it turned on, the whole app type-checks for iOS, but no key
+   could be saved: the `keyring` crate's `v1` interface opens no store there,
+   which that PR also fixes.
 
 ## Not measured
 

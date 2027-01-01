@@ -1,7 +1,7 @@
 # HANDOVER
 
-_Last updated: 2027-01-01 (this session: the re-pin to bmlib `ccac2838`, and
-phase 4's measurement on an iPhone). Earlier sessions are in git history._
+_Last updated: 2027-01-01 (this session: #74, the iOS keychain, as bmlib PR
+#998). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -173,10 +173,18 @@ Each merged phase's full notes are in git history (this file before
    bmlib's embedder packs up to 8,192, so a batch of table-like chunks fails on
    the phone and takes 8.6 GB on a Mac. In this order:
    - **bmlib #990**: fixed in bmlib PR #994, open. Rust caps a batch at 512
-     tokens; Python needs llama-cpp-python 0.3.37 instead. Once it is merged,
-     re-pin here. The fixed embedder has not run on a phone yet.
-   - **#74**, a bmlib change: the keychain store's `protected` feature on iOS.
-     With it on, the whole app type-checks for iOS.
+     tokens; Python needs llama-cpp-python 0.3.37 instead. The fixed embedder
+     has not run on a phone yet.
+   - **#74**: fixed in bmlib PR #998, open. The missing `protected` feature
+     was half of it: the `keyring` crate's `v1` interface refuses every entry
+     on iOS, so `KeyringVault` now opens iOS's own store. bmlib's
+     `keychain_vault` example saved a key and read it back in a simulator;
+     **neither it nor the app has on a phone**, where the app must be signed
+     with an application identifier or a keychain access group, or every key
+     call fails. The whole app type-checks for iOS against that branch. Once
+     both are merged, re-pin here, repeat that check, close #74 and see to the
+     two unused items an iOS build warns of (`LINK_SCHEME` and `ARGUMENT` in
+     `src-tauri/src/handoff.rs`).
    - Then phase 4's own design and plan.
 
    Still open beside it: the agreement view's hand check and a release, since
@@ -217,8 +225,8 @@ Each merged phase's full notes are in git history (this file before
    **#577** (point 3). #686 is in the pin (check the Windows key item's
    naming on Windows). Ours: **#224** (a Chinese or Japanese quote in `“…”`
    is never looked up; needs the maintainer's floor), **#70** (memory at the
-   cap, phase 4), **#74** (iOS keyring, a bmlib change for phase 4). A Svelte
-   component documents itself in a `/** … */` at the top of its script (#14).
+   cap, phase 4), **#74** (iOS keyring, bmlib PR #998). A Svelte component
+   documents itself in a `/** … */` at the top of its script (#14).
 
 ## Owed by the maintainer
 
@@ -254,6 +262,9 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
+- **Confirm bmlib PR #998's two calls**: on iOS a key is readable only while
+  the phone is unlocked (an encrypted backup carries it to a new phone), and is
+  not synced to iCloud.
 - **Confirm bmlib's calls in PRs #970 and #973** (bmlib's HANDOVER lists
   them: a lost exponent follows #968's rule; #971's rule is confined to a
   window that left the quote's article out).
