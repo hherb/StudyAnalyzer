@@ -1,0 +1,18 @@
+# A test, not part of the app: its own workspace, so the root gates and CI
+# never build it.
+[workspace]
+
+[package]
+name = "library-phone"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# The app's pin when this was tried.
+bmlib = { git = "https://github.com/hherb/bmlib", rev = "7212a9cb", default-features = false }
+serde_json = "1"

@@ -200,10 +200,15 @@ search model is fast enough on an iPhone 13 Pro Max, and phones get **Q8_0**
 (DECISIONS, *Phase 4*). The model is already loaded only when retrieval mode
 needs it, and then stays loaded until the app quits. What had to come first,
 bmlib **#990** (the embedder's batches took 1 MB per token) and **#74** (the iOS
-keychain), is in our pin. Next is phase 4's design and plan: StudyAnalyzer on
-each platform, with `EMBEDDING_MODEL` set to Q8_0 there (it is F16 everywhere
-today), and MedicalFactChecker's sending side. Not measured yet: the fixed
-embedder on a phone, an iPhone or iPad with less memory, and Android.
+keychain), is in our pin. **iOS** is designed in
+`docs/superpowers/specs/2027-01-01-ios-design.md` (approved), in five steps:
+the app on the iPhone (planned, `2027-01-01-ios-1-app-on-iphone.md`), bmlib's
+rule for the library's folder, StudyAnalyzer's library on iOS,
+MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. Later on iOS: a
+library in iCloud Drive, a server address for Ollama, the other tabs by touch,
+export and import. **Android** gets its own test and design. Not measured yet:
+the fixed embedder on a phone, an iPhone or iPad with less memory, and
+Android.
 
 ## Later, outside the design
 
