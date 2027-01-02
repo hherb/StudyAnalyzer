@@ -44,6 +44,7 @@ pub mod retraction_watch;
 pub mod retrieval;
 pub mod retry;
 pub mod reviewers;
+pub mod running_work;
 pub mod schema;
 pub mod store;
 pub mod transparency;

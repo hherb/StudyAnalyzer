@@ -31,6 +31,7 @@ use studyanalyzer_core::prisma_view::{self, PrismaRunView, PrismaView};
 use studyanalyzer_core::prompt::{reply_tokens, running_window};
 use studyanalyzer_core::retrieval::build_service;
 use studyanalyzer_core::reviewers::{self, ReviewerId};
+use studyanalyzer_core::running_work::{self, Interrupted, Work};
 use studyanalyzer_core::store::{self, PaperId, PaperSummary, StoreError};
 use studyanalyzer_core::view::{
     self, ConversationView, InterrogatorView, PaperView, PicoRunView, PicoView,
@@ -852,10 +853,44 @@ pub(crate) fn run_room(
     Ok((window, reply))
 }
 
+/// Runs `run` as `work`, on record while it runs (core's `running_work`), so
+/// that the next launch can name it if the app is ended meanwhile. The record
+/// goes when `run` returns, whatever it returns; a failure to remove it is
+/// logged, and the next launch then names work that did end.
+fn recorded<T>(
+    db: &mut dyn bmlib::db::Db,
+    work: &Work,
+    run: impl FnOnce(&mut dyn bmlib::db::Db) -> Result<T, CommandError>,
+) -> Result<T, CommandError> {
+    running_work::began(db, work)?;
+    let result = run(db);
+    if let Err(e) = running_work::ended(db, work) {
+        log::error!("the record of running work could not be removed: {e}");
+    }
+    result
+}
+
+/// The work that was running when the app was last ended, once: later calls
+/// give nothing.
+fn take_interrupted_with(s: &AppState) -> Vec<Interrupted> {
+    std::mem::take(&mut *lock(&s.interrupted))
+}
+
+/// What was running when the app was last ended (an answer, a PICO
+/// extraction), for the page to name at launch. Given once: the page loaded
+/// again while the app runs is not told twice.
+#[tauri::command]
+pub async fn take_interrupted<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Vec<Interrupted>, CommandError> {
+    blocking(app, |s| Ok(take_interrupted_with(s))).await
+}
+
 /// Asks `question` of the paper `paper_id` with the chosen model, streaming
 /// events to `on_event`; returns the conversation the turn went into. The
 /// model and the paper's text are checked before the provider is reached, so
 /// a paper without full text is refused as such even offline or keyless.
+/// While the answer is written it is on record ([`recorded`]).
 fn ask_with(
     s: &AppState,
     paper_id: &str,
@@ -875,16 +910,22 @@ fn ask_with(
             log::warn!("an answer event could not reach the window: {e}");
         }
     };
-    let mut asker = Asker {
-        db: &mut db,
-        llm: &client,
-        embedder: &s.embedder,
-        model,
-        window,
-        reply_tokens,
+    let work = Work::Answer {
+        paper_id: paper_id.to_string(),
+        question: question.to_string(),
     };
-    let id = interrogate::ask_loading_embedder(&mut asker, &paper, question, stop, &mut send)
-        .map_err(|e| CommandError::from_ask(e, &provider))?;
+    let id = recorded(&mut db, &work, |db| {
+        let mut asker = Asker {
+            db,
+            llm: &client,
+            embedder: &s.embedder,
+            model,
+            window,
+            reply_tokens,
+        };
+        interrogate::ask_loading_embedder(&mut asker, &paper, question, stop, &mut send)
+            .map_err(|e| CommandError::from_ask(e, &provider))
+    })?;
     Ok(view::conversation_view(&mut db, id)?)
 }
 
@@ -1093,7 +1134,7 @@ pub async fn pico_run<R: Runtime>(
 /// Runs PICO on the paper `paper_id` with the chosen model and returns the
 /// tab's view. The model, the paper's text and the provider's key are checked
 /// before the provider is reached. A long paper's condensation reports to
-/// `on_event`.
+/// `on_event`. While the run goes it is on record ([`recorded`]).
 fn run_pico_with(
     s: &AppState,
     paper_id: &str,
@@ -1114,18 +1155,23 @@ fn run_pico_with(
     let (window, reply_tokens) = run_room(s, &mut db, &client, &provider, &model)?;
     let mut chat = pico::pico_chat(&client, &model, window, stop);
     let condenser = pico::pico_condenser_model(&client, &model, window, stop);
-    let mut ctx = PicoContext {
-        db: &mut db,
-        chat: &mut chat,
-        condenser_model: &condenser,
-        model,
-        window,
-        reply_tokens,
-        retry_delay: RETRY_BASE_DELAY,
-        on_event: event_sink(on_event, "PICO"),
+    let work = Work::Pico {
+        paper_id: paper_id.to_string(),
     };
-    pico::run_pico(&mut ctx, &paper, force, stop)
-        .map_err(|e| CommandError::from_pico(e, &provider))?;
+    recorded(&mut db, &work, |db| {
+        let mut ctx = PicoContext {
+            db,
+            chat: &mut chat,
+            condenser_model: &condenser,
+            model,
+            window,
+            reply_tokens,
+            retry_delay: RETRY_BASE_DELAY,
+            on_event: event_sink(on_event, "PICO"),
+        };
+        pico::run_pico(&mut ctx, &paper, force, stop)
+            .map_err(|e| CommandError::from_pico(e, &provider))
+    })?;
     stored_view("PICO", view::pico_view(&mut db, &paper))
 }
 
@@ -1900,6 +1946,64 @@ pub(crate) mod tests {
         }));
         assert!(unwound.is_err());
         assert!(with_claim(&slot, slot.try_begin(), PICO_RUNNING, |_| Ok(())).is_ok());
+    }
+
+    /// Work is on record while it runs and no longer once it ends, whether
+    /// it finished, failed or was stopped: only work cut off with the app
+    /// is named at the next launch.
+    #[test]
+    fn work_is_on_record_only_while_it_runs() {
+        use studyanalyzer_core::config::RUNNING_ANSWER_KEY;
+        use studyanalyzer_core::running_work::{interrupted, Work};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let work = Work::Answer {
+            paper_id: p.as_str().into(),
+            question: "q".into(),
+        };
+        let ends: [fn() -> Result<(), CommandError>; 3] = [
+            || Ok(()),
+            || Err(CommandError::internal("the provider failed")),
+            || Err(CommandError::new(ErrorKind::Cancelled, "stopped".into())),
+        ];
+        for end in ends {
+            let result = recorded(&mut db, &work, |db| {
+                assert!(store::get_setting(db, RUNNING_ANSWER_KEY)
+                    .unwrap()
+                    .is_some());
+                end()
+            });
+            assert_eq!(result.is_ok(), end().is_ok(), "the run's own result");
+            assert!(interrupted(&mut db).unwrap().is_empty());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What was interrupted is given once: the page, loaded again while the
+    /// app runs, is not told twice, nor of an answer that is running now.
+    #[test]
+    fn interrupted_work_is_given_once() {
+        use studyanalyzer_core::running_work::{began, Interrupted, Work, WorkKind};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        *lock(&s.interrupted) = vec![Interrupted {
+            kind: WorkKind::Pico,
+            paper_id: "p".into(),
+            title: "T".into(),
+            question: None,
+        }];
+        assert_eq!(take_interrupted_with(&s).len(), 1);
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let running = Work::Answer {
+            paper_id: p.as_str().into(),
+            question: "q".into(),
+        };
+        began(&mut db, &running).unwrap();
+        assert!(take_interrupted_with(&s).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A run with no model chosen is refused before the provider is reached,

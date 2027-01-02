@@ -2021,6 +2021,20 @@ export const HANDOFF_EVENT = "handoff-received";
 
 /** The hand-offs waiting to be opened, refusals included, newest first. */
 export const pendingHandoffs = () => invoke<HandoffSummary[]>("pending_handoffs");
+
+/** Work that was running when the app was last closed: an answer or a PICO extraction, which store nothing until they end. */
+export interface Interrupted {
+  /** What it was. */
+  kind: "answer" | "pico";
+  /** The paper it was about. */
+  paper_id: string;
+  /** That paper's title. */
+  title: string;
+  /** An answer's question; null for PICO. */
+  question: string | null;
+}
+/** What was running when the app was last closed, given once: a later call (the page loaded again) gets nothing. */
+export const takeInterrupted = () => invoke<Interrupted[]>("take_interrupted");
 /**
  * Opens a waiting hand-off (a lookup by its identifiers when it carries no full text, which
  * `cancelLookup` stops). Rejects with `needs_email` for such a lookup without a contact email; the

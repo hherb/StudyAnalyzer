@@ -60,6 +60,7 @@ use studyanalyzer_core::retraction::{RetractionState, RetractionView, Unanswered
 use studyanalyzer_core::reviewers::{
     add_reviewer, choose_reviewer, give_consent, reviewers_view, ReviewersView,
 };
+use studyanalyzer_core::running_work::{Interrupted, WorkKind};
 use studyanalyzer_core::store::{
     create_paper, open_memory_store, save_canonical, save_source, NewSource, PaperSummary,
     PlaceCounts, SourcePlace, StoredCanonical,
@@ -251,6 +252,7 @@ fn commands() -> Value {
         "download_embedder": {"onProgress": "channel"},
         "cancel_download": {},
         "pending_handoffs": {},
+        "take_interrupted": {},
         "open_handoff": {"id": "number"},
         "discard_handoff": {"id": "number"},
     })
@@ -260,7 +262,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 36] = [
+const RETURN_TYPES: [(&str, &str); 37] = [
     ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
@@ -292,6 +294,7 @@ const RETURN_TYPES: [(&str, &str); 36] = [
     ("EmbedderStatus", "EmbedderStatus"),
     ("Option<GrantedFile>", "GrantedFile | null"),
     ("Vec<HandoffSummary>", "HandoffSummary[]"),
+    ("Vec<Interrupted>", "Interrupted[]"),
     ("LibraryStatus", "LibraryStatus"),
     ("Option<LibrarySettled>", "LibrarySettled | null"),
     ("Option<Changed>", "Changed | null"),
@@ -1633,6 +1636,18 @@ fn contract() -> Value {
             expensive_network: false,
         },
         "granted_file": GrantedFile { id: 1, name: "paper.pdf".into() },
+        "interrupted_answer": Interrupted {
+            kind: WorkKind::Answer,
+            paper_id: "p1".into(),
+            title: "A trial of X".into(),
+            question: Some("Was it blinded?".into()),
+        },
+        "interrupted_pico": Interrupted {
+            kind: WorkKind::Pico,
+            paper_id: "p1".into(),
+            title: "A trial of X".into(),
+            question: None,
+        },
         "files_dropped_event": FILES_DROPPED_EVENT,
         "handoff_event": HANDOFF_EVENT,
         "library_settled_event": LIBRARY_SETTLED_EVENT,

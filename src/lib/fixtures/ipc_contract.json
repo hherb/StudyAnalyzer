@@ -4612,6 +4612,7 @@
     "stop_pico": {},
     "stop_prisma": {},
     "stop_transparency": {},
+    "take_interrupted": {},
     "transparency": {
       "paperId": "string"
     },
@@ -7459,6 +7460,18 @@
         "turns": 3
       }
     ]
+  },
+  "interrupted_answer": {
+    "kind": "answer",
+    "paper_id": "p1",
+    "question": "Was it blinded?",
+    "title": "A trial of X"
+  },
+  "interrupted_pico": {
+    "kind": "pico",
+    "paper_id": "p1",
+    "question": null,
+    "title": "A trial of X"
   },
   "left_out_reasons": [
     "not_blind",
@@ -11411,6 +11424,7 @@
     "stop_pico": "boolean",
     "stop_prisma": "boolean",
     "stop_transparency": "boolean",
+    "take_interrupted": "Interrupted[]",
     "transparency": "TransparencyView",
     "transparency_run": "TransparencyRunView",
     "update_reviewer": "ReviewersView",

@@ -519,6 +519,13 @@ pub const REVIEWER_NAME_MAX_CHARS: usize = 80;
 /// The settings key holding the id of the reviewer now appraising.
 pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
 
+/// The `settings` row kept while an answer is being written (`running_work`):
+/// left behind, it tells the next launch what was cut off.
+pub const RUNNING_ANSWER_KEY: &str = "running_answer";
+
+/// The `settings` row kept while a PICO extraction runs (`running_work`).
+pub const RUNNING_PICO_KEY: &str = "running_pico";
+
 /// What the reader is told when the Evidence weight tab needs a reviewer
 /// chosen first.
 pub const CHOOSE_REVIEWER_FIRST: &str = "Choose who is appraising first.";

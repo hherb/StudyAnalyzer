@@ -105,6 +105,15 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     let mut db = open_store(&data_dir.join(DB_FILE_NAME))?;
     let (library_access, library_launch_note) = resume_library(&mut db);
+    // Read before any command can begin work of its own.
+    let interrupted = studyanalyzer_core::running_work::interrupted(&mut db)?;
+    for work in &interrupted {
+        log::warn!(
+            "the app was ended while {:?} work on paper {} was running",
+            work.kind,
+            work.paper_id
+        );
+    }
     drop(db);
     let state = AppState {
         embedder: AppState::embedder_slot(&data_dir),
@@ -127,6 +136,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_access: Mutex::new(library_access),
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
+        interrupted: Mutex::new(interrupted),
     };
     if let Some(models) = state.embedder.path().parent() {
         phone::keep_out_of_backup(models);
@@ -272,6 +282,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         commands::download_embedder,
         commands::cancel_download,
         commands::pending_handoffs,
+        commands::take_interrupted,
         commands::open_handoff,
         commands::discard_handoff,
     ]

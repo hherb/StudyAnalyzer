@@ -19,6 +19,7 @@ use studyanalyzer_core::library::{configured_with, Configured};
 use studyanalyzer_core::limit::Limit;
 use studyanalyzer_core::llm_settings::SecretStore;
 use studyanalyzer_core::reviewers::ReviewerId;
+use studyanalyzer_core::running_work::Interrupted;
 use studyanalyzer_core::store::open_store;
 
 use crate::error::CommandError;
@@ -98,6 +99,9 @@ pub struct AppState {
     /// The Retraction Watch index this launch and its refresh (design
     /// 2026-12-08, §5.1).
     pub retraction: RetractionSlot,
+    /// The work that was running when the app was last ended, read at
+    /// launch, until the page takes it (`take_interrupted`).
+    pub interrupted: Mutex<Vec<Interrupted>>,
 }
 
 /// This installation's label in the shared library's records: the app and
@@ -360,6 +364,7 @@ impl AppState {
             library_access: Mutex::new(None),
             library_launch_note: Mutex::new(None),
             retraction: RetractionSlot::default(),
+            interrupted: Mutex::new(Vec::new()),
         }
     }
 
