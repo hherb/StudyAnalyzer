@@ -1,0 +1,8 @@
+xcuserdata/
+build/
+Externals/
+# Made from project.yml by `xcodegen generate`, and not committed: a build for
+# a device writes the builder's signing team into the project, and every build
+# merges src-tauri/Info.ios.plist into the plist.
+*.xcodeproj/
+studyanalyzer_iOS/Info.plist

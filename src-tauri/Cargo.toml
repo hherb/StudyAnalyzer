@@ -33,6 +33,13 @@ gethostname = "1.1.0"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 
+# iOS only: what the phone needs of UIKit and Foundation (`src/phone/ios.rs`).
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSError", "NSNotification", "NSOperation", "NSString", "NSURL", "NSValue"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "UIApplication", "UIResponder", "UIView", "UIScrollView"] }
+
 [dev-dependencies]
 uuid.workspace = true
 # The mock runtime, so the contract test can invoke every command.

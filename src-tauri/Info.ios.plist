@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  The scene life cycle, which iOS 26 and later require: without this
+	  manifest UIKit ends the app as it launches (a black flash, a crash
+	  report, and nothing in the app's own log). tao 0.36 and later turn the
+	  scene life cycle on when the manifest is present, whatever it holds, so
+	  the key says only what it means to UIKit: this app has one window.
+
+	  Tauri merges this file over the generated Info.plist when it builds,
+	  not at `tauri ios init`: look in the built app to see that it landed.
+	-->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+
+	<!--
+	  A file opened from another app arrives as a copy in the app's own
+	  Documents/Inbox, never as the other app's file: the app stores the
+	  paper's bytes and deletes the copy (`copies.rs`).
+	-->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+</dict>
+</plist>

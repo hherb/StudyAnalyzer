@@ -19,6 +19,7 @@ use studyanalyzer_core::library::{configured_with, Configured};
 use studyanalyzer_core::limit::Limit;
 use studyanalyzer_core::llm_settings::SecretStore;
 use studyanalyzer_core::reviewers::ReviewerId;
+use studyanalyzer_core::running_work::Interrupted;
 use studyanalyzer_core::store::open_store;
 
 use crate::error::CommandError;
@@ -71,9 +72,9 @@ pub struct AppState {
     /// so it is asked once per model.
     pub limits: Mutex<HashMap<String, ModelLimits>>,
     /// The search model, kept under app data (not the cache, so a cache clear
-    /// does not cost another 1.1 GB download), loaded once needed. Unloaded
-    /// before the app exits: on Metal, llama.cpp aborts at exit while a model
-    /// is loaded.
+    /// does not cost another download of 1.1 GB, or 0.6 GB on a phone or
+    /// tablet), loaded once needed. Unloaded before the app exits: on Metal,
+    /// llama.cpp aborts at exit while a model is loaded.
     pub embedder: ModelSlot<Embedder>,
     /// The files the user chose or dropped, by grant (the webview can only pass a grant back, never a path).
     pub grants: FileGrants,
@@ -98,6 +99,15 @@ pub struct AppState {
     /// The Retraction Watch index this launch and its refresh (design
     /// 2026-12-08, §5.1).
     pub retraction: RetractionSlot,
+    /// The work that was running when the app was last ended, read at
+    /// launch, until the page takes it (`take_interrupted`).
+    pub interrupted: Mutex<Vec<Interrupted>>,
+    /// Set when the system ended the web page's process (the page is then
+    /// loaded again), until the new page asks (`take_page_reloaded`).
+    pub page_ended: AtomicBool,
+    /// The folders iOS copies handed-over files into (`copies::inboxes`):
+    /// a file read from one is deleted. Empty off iOS.
+    pub inboxes: Vec<PathBuf>,
 }
 
 /// This installation's label in the shared library's records: the app and
@@ -360,6 +370,9 @@ impl AppState {
             library_access: Mutex::new(None),
             library_launch_note: Mutex::new(None),
             retraction: RetractionSlot::default(),
+            interrupted: Mutex::new(Vec::new()),
+            page_ended: AtomicBool::new(false),
+            inboxes: Vec::new(),
         }
     }
 

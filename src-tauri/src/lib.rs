@@ -8,12 +8,14 @@ mod appraisal_commands;
 mod commands;
 #[cfg(test)]
 mod contract;
+mod copies;
 mod error;
 mod evidence_commands;
 mod grants;
 mod handoff;
 mod import_commands;
 mod overview_commands;
+mod phone;
 mod retraction_commands;
 mod reviewer_commands;
 mod state;
@@ -24,9 +26,12 @@ use std::sync::Mutex;
 
 use bmlib::secrets::KeyBundle;
 use studyanalyzer_core::bookmark::Access;
-use studyanalyzer_core::config::{DB_FILE_NAME, KEYCHAIN_SERVICE, LOG_FILES_KEPT, LOG_FILE_BYTES};
+use studyanalyzer_core::config::{
+    DB_FILE_NAME, KEYCHAIN_SERVICE, LEFT_OVER_COPY_AGE, LOG_FILES_KEPT, LOG_FILE_BYTES,
+};
 use studyanalyzer_core::library::{SettleFailed, Settled};
 use studyanalyzer_core::library_setting::{self, Resumed};
+use studyanalyzer_core::running_work::{self, Interrupted};
 use studyanalyzer_core::store::open_store;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime};
@@ -96,6 +101,46 @@ fn report_startup_failure(app: &tauri::AppHandle, error: &dyn std::error::Error)
     });
 }
 
+/// The folders iOS copies handed-over files into (`copies::inboxes`, none
+/// off iOS), logged once per launch. With the app's folder unknown there are
+/// none, which is logged: the copies are then kept.
+fn phone_inboxes(app: &tauri::App) -> Vec<std::path::PathBuf> {
+    match app.path().home_dir() {
+        Ok(home) => {
+            let inboxes = copies::inboxes(&home, &app.config().identifier);
+            if !inboxes.is_empty() {
+                log::info!("copies of files handed to the app are deleted from {inboxes:?}");
+            }
+            inboxes
+        }
+        Err(e) => {
+            log::warn!("the app's folder is unknown, so copies iOS makes of files are kept: {e}");
+            Vec::new()
+        }
+    }
+}
+
+/// The work the app was ended during (`running_work::interrupted`), logged.
+/// A failure to read it is logged and shown, and names nothing: the app
+/// starts all the same, and the record is kept for the next launch.
+fn interrupted_work(app: &AppHandle, db: &mut rusqlite::Connection) -> Vec<Interrupted> {
+    let interrupted = running_work::interrupted(db).unwrap_or_else(|e| {
+        handoff::show_error(
+            app,
+            format!("What was running when the app was last closed could not be read: {e}"),
+        );
+        Vec::new()
+    });
+    for work in &interrupted {
+        log::warn!(
+            "the app was ended while {:?} work on paper {} was running",
+            work.kind,
+            work.paper_id
+        );
+    }
+    interrupted
+}
+
 /// Creates the app's directories, opens the database and registers the state.
 fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
@@ -104,7 +149,6 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     let mut db = open_store(&data_dir.join(DB_FILE_NAME))?;
     let (library_access, library_launch_note) = resume_library(&mut db);
-    drop(db);
     let state = AppState {
         embedder: AppState::embedder_slot(&data_dir),
         data_dir,
@@ -126,10 +170,21 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_access: Mutex::new(library_access),
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
+        interrupted: Default::default(),
+        page_ended: Default::default(),
+        inboxes: phone_inboxes(app),
     };
+    if let Some(models) = state.embedder.path().parent() {
+        phone::keep_out_of_backup(models);
+    }
     std::fs::create_dir_all(state.scratch_dir())?;
     clear_scratch(&state.scratch_dir());
+    copies::clear_left_over(&state.inboxes, LEFT_OVER_COPY_AGE);
     std::fs::create_dir_all(state.fulltext_dir())?;
+    // Read last, as the read forgets the work: nothing after it can fail and
+    // lose what it names. Before any command can begin work of its own.
+    *lock(&state.interrupted) = interrupted_work(app.handle(), &mut db);
+    drop(db);
     app.manage(state);
     Ok(())
 }
@@ -268,6 +323,8 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         commands::download_embedder,
         commands::cancel_download,
         commands::pending_handoffs,
+        commands::take_interrupted,
+        commands::take_page_reloaded,
         commands::open_handoff,
         commands::discard_handoff,
     ]
@@ -389,13 +446,16 @@ fn setup_handoffs(app: &AppHandle, current: Vec<tauri::Url>) {
     }
 }
 
+/// The label of the app's one window, as `tauri.conf.json` names it.
+pub(crate) const MAIN_WINDOW: &str = "main";
+
 /// A second launch on desktop: receives the hand-off files (relative to its
 /// working directory) and the links its arguments name, and brings the main
 /// window forward.
 #[cfg(desktop)]
 fn second_instance<R: Runtime>(app: &AppHandle<R>, args: Vec<String>, cwd: String) {
     handoff::receive_args(app, args, std::path::Path::new(&cwd));
-    let Some(window) = app.get_webview_window("main") else {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return log::error!("a second launch found no main window to show");
     };
     if let Err(e) = window.unminimize().and_then(|()| window.set_focus()) {
@@ -684,6 +744,29 @@ fn is_logged(record: &log::Metadata) -> bool {
         || (record.level() == log::Level::Debug && OURS.contains(&krate))
 }
 
+/// Loads the page again after the system ended the web page's process, as iOS
+/// does when memory is short (macOS can too); the window would otherwise stay
+/// blank. What the page held in memory is lost; what the app stored is not,
+/// and work that runs goes on. The new page is told (`take_page_reloaded`).
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn page_ended<R: Runtime>(webview: &tauri::Webview<R>) {
+    log::warn!("the system ended the web page's process; loading the page again");
+    if let Some(s) = webview.try_state::<AppState>() {
+        s.page_ended
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    if let Err(e) = webview.reload() {
+        // The page is gone, so only a dialog of the system's can say it.
+        handoff::show_error(
+            webview.app_handle(),
+            format!(
+                "The system ended StudyAnalyzer's page, and it could not be loaded again ({e}). \
+                 Close the app and open it again."
+            ),
+        );
+    }
+}
+
 /// Builds and runs the app with its plugins (single instance first, on
 /// desktop, so a second launch hands over before anything else runs).
 ///
@@ -695,27 +778,34 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(handoff::EarlyOpened::default())
         .manage(handoff::EarlyLinks::default())
-        .manage(SettleInbox::default());
+        .manage(SettleInbox::default())
+        .manage(phone::Awake::default());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(second_instance));
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let builder = builder.on_web_content_process_terminate(page_ended);
+    let log = tauri_plugin_log::Builder::default()
+        .filter(is_logged)
+        .max_file_size(LOG_FILE_BYTES)
+        .rotation_strategy(RotationStrategy::KeepSome(LOG_FILES_KEPT))
+        .targets([
+            Target::new(TargetKind::Stdout),
+            Target::new(TargetKind::LogDir { file_name: None }),
+        ]);
+    // On a phone the plugin's lines carry neither time nor level unless a
+    // timezone is named.
+    #[cfg(mobile)]
+    let log = log.timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseUtc);
     match builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_log::Builder::default()
-                .filter(is_logged)
-                .max_file_size(LOG_FILE_BYTES)
-                .rotation_strategy(RotationStrategy::KeepSome(LOG_FILES_KEPT))
-                .targets([
-                    Target::new(TargetKind::Stdout),
-                    Target::new(TargetKind::LogDir { file_name: None }),
-                ])
-                .build(),
-        )
+        .plugin(log.build())
         .setup(|app| {
             // A failure is shown to the user; on desktop the windows, which have
             // no state, stay hidden until the dialog exits the app.
             let current = listen_for_links(app.handle());
+            phone::fill_screen(app.handle());
+            phone::start(app.handle());
             match setup_state(app) {
                 Ok(()) => {
                     settle_waiting(app.handle(), true);
@@ -732,6 +822,9 @@ pub fn run() {
         .on_window_event(|window, event| {
             files_dropped(window, event);
             settle_on_focus(window, event);
+            if let tauri::WindowEvent::Focused(focused) = event {
+                phone::focus_changed(window.app_handle(), *focused);
+            }
         })
         .invoke_handler(handler())
         .build(tauri::generate_context!())

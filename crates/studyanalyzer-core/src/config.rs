@@ -422,8 +422,30 @@ pub const ANSWER_TEMPERATURE: f64 = 0.0;
 /// How many passages a retrieval prompt carries.
 pub const RETRIEVAL_PASSAGES: usize = 8;
 
-/// The embedding model passages are found with.
+/// The embedding model passages are found with: 16-bit (1.1 GB) on a
+/// computer, 8-bit (0.6 GB) on a phone or tablet (DECISIONS, *Phase 4*).
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub const EMBEDDING_MODEL: bmlib::embed::ModelFile = bmlib::embed::ARCTIC_EMBED_L_V2_F16;
+
+/// The embedding model passages are found with: 8-bit (0.6 GB) on a phone
+/// or tablet, 16-bit (1.1 GB) on a computer (DECISIONS, *Phase 4*).
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub const EMBEDDING_MODEL: bmlib::embed::ModelFile = bmlib::embed::ARCTIC_EMBED_L_V2_Q8_0;
+
+/// Whether providers that run on the same computer as the app (Ollama, oMLX)
+/// are offered: not on a phone or tablet, which cannot run them (design
+/// 2027-01-01, §6; a server of the user's own needs an address setting, later).
+pub const LOCAL_MODELS: bool = !cfg!(any(target_os = "ios", target_os = "android"));
+
+/// How long a question about the network's cost waits for the system's first
+/// word on it, at launch (design 2027-01-01, §6). With none by then the
+/// network counts as mobile data: a large download asks or waits.
+pub const NETWORK_ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How long a file iOS copied into the app may lie in its inbox before a
+/// launch deletes it (design 2027-01-01, §5). Long enough that a file being
+/// opened at launch is never taken for one left behind.
+pub const LEFT_OVER_COPY_AGE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// The folder under app storage the embedding model is kept in.
 pub const EMBEDDER_SUBDIR: &str = "models";
@@ -501,6 +523,13 @@ pub const REVIEWER_NAME_MAX_CHARS: usize = 80;
 
 /// The settings key holding the id of the reviewer now appraising.
 pub const CURRENT_REVIEWER_KEY: &str = "current_reviewer";
+
+/// The `settings` row kept while an answer is being written (`running_work`):
+/// left behind, it tells the next launch what was cut off.
+pub const RUNNING_ANSWER_KEY: &str = "running_answer";
+
+/// The `settings` row kept while a PICO extraction runs (`running_work`).
+pub const RUNNING_PICO_KEY: &str = "running_pico";
 
 /// What the reader is told when the Evidence weight tab needs a reviewer
 /// chosen first.

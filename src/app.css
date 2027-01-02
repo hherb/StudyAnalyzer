@@ -115,12 +115,20 @@ input[type="email"] {
   font-size: 0.85rem;
 }
 
-/* The Interrogator fills the window below the bar (it puts `fill` on #app); chat and paper scroll on their own. */
+/* A phone's notch, rounded corners and home bar (index.html's `viewport-fit=cover`): the app keeps clear of them,
+   and the top bar (App.svelte) reaches under them with its colour. */
+#app {
+  box-sizing: border-box;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* The Interrogator fills the window below the bar (it puts `fill` on #app); chat and paper scroll on their own.
+   `--app-height` (lib/viewport.ts) is the part of the window a phone's keyboard leaves free. */
 #app.fill {
   display: flex;
   flex-direction: column;
   height: 100vh; /* for WebKit without dvh */
-  height: 100dvh;
+  height: var(--app-height, 100dvh);
 }
 .interrogator {
   flex: 1;

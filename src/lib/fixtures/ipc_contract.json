@@ -4453,6 +4453,7 @@
       "id": "number"
     },
     "download_embedder": {
+      "mobileDataAgreed": "boolean",
       "onProgress": "channel"
     },
     "edit_appraisal": {
@@ -4612,6 +4613,8 @@
     "stop_pico": {},
     "stop_prisma": {},
     "stop_transparency": {},
+    "take_interrupted": {},
+    "take_page_reloaded": {},
     "transparency": {
       "paperId": "string"
     },
@@ -4713,6 +4716,7 @@
   },
   "embedder_status": {
     "downloaded": false,
+    "expensive_network": false,
     "size_bytes": 1157672160
   },
   "evidence_condensed": {
@@ -7458,6 +7462,18 @@
         "turns": 3
       }
     ]
+  },
+  "interrupted_answer": {
+    "kind": "answer",
+    "paper_id": "p1",
+    "question": "Was it blinded?",
+    "title": "A trial of X"
+  },
+  "interrupted_pico": {
+    "kind": "pico",
+    "paper_id": "p1",
+    "question": null,
+    "title": "A trial of X"
   },
   "left_out_reasons": [
     "not_blind",
@@ -11410,6 +11426,8 @@
     "stop_pico": "boolean",
     "stop_prisma": "boolean",
     "stop_transparency": "boolean",
+    "take_interrupted": "Interrupted[]",
+    "take_page_reloaded": "boolean | null",
     "transparency": "TransparencyView",
     "transparency_run": "TransparencyRunView",
     "update_reviewer": "ReviewersView",

@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,6 +15,7 @@ use studyanalyzer_core::config::{
     NO_FULL_TEXT_YET, PAPER_FILE_EXTENSIONS, RETRIEVAL_ATTEMPTS, RETRY_BASE_DELAY,
 };
 use studyanalyzer_core::conversations;
+use studyanalyzer_core::embedder::EmbedderError;
 use studyanalyzer_core::evidence_store::clear_too_long;
 use studyanalyzer_core::handoff_store::{self, HandoffSummary};
 use studyanalyzer_core::interrogate::{self, AnswerEvent, Asker};
@@ -31,6 +32,7 @@ use studyanalyzer_core::prisma_view::{self, PrismaRunView, PrismaView};
 use studyanalyzer_core::prompt::{reply_tokens, running_window};
 use studyanalyzer_core::retrieval::build_service;
 use studyanalyzer_core::reviewers::{self, ReviewerId};
+use studyanalyzer_core::running_work::{self, Interrupted, Work};
 use studyanalyzer_core::store::{self, PaperId, PaperSummary, StoreError};
 use studyanalyzer_core::view::{
     self, ConversationView, InterrogatorView, PaperView, PicoRunView, PicoView,
@@ -45,7 +47,9 @@ use crate::state::{lock, AppState, Claim, EndLookup, Release, StopSlot};
 use crate::{LibrarySettled, SettleInbox};
 
 /// Runs `work` on a blocking thread with the managed state; `internal` when
-/// the state is missing (a failed startup).
+/// the state is missing (a failed startup). The device is kept awake from
+/// now until the work ends (`phone::keep_awake`), so every command that
+/// takes a while is covered here.
 pub(crate) async fn blocking<R: Runtime, T, F>(
     app: AppHandle<R>,
     work: F,
@@ -54,9 +58,13 @@ where
     T: Send + 'static,
     F: FnOnce(&AppState) -> Result<T, CommandError> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || match app.try_state::<AppState>() {
-        Some(state) => work(&state),
-        None => Err(CommandError::internal("the app did not start")),
+    let awake = crate::phone::keep_awake(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _awake = awake;
+        match app.try_state::<AppState>() {
+            Some(state) => work(&state),
+            None => Err(CommandError::internal("the app did not start")),
+        }
     })
     .await
     .map_err(|e| CommandError::internal(format!("background task failed: {e}")))?
@@ -227,6 +235,17 @@ pub async fn pick_file<R: Runtime>(app: AppHandle<R>) -> Result<Option<GrantedFi
     .await
 }
 
+/// Reads the file behind `grant` as an open request, spending the grant
+/// ([`granted_path`]). A copy iOS made of the file is deleted once it is
+/// read, and also when it cannot be read: the grant is spent either way, and
+/// the request holds the bytes.
+fn granted_request(s: &AppState, grant: u64) -> Result<OpenRequest, CommandError> {
+    let path = granted_path(s, grant)?;
+    let request = read_for_open(&path);
+    crate::copies::delete_copy(&path, &s.inboxes);
+    request
+}
+
 /// Opens a file the user chose or dropped, by its grant.
 #[tauri::command]
 pub async fn open_file<R: Runtime>(
@@ -234,7 +253,7 @@ pub async fn open_file<R: Runtime>(
     grant: u64,
 ) -> Result<OpenOutcome, CommandError> {
     blocking(app, move |s| {
-        let req = read_for_open(&granted_path(s, grant)?)?;
+        let req = granted_request(s, grant)?;
         with_context(s, None, |ctx| Ok(open::open(ctx, req)?))
     })
     .await
@@ -430,7 +449,7 @@ pub async fn attach_file<R: Runtime>(
     grant: u64,
 ) -> Result<OpenOutcome, CommandError> {
     blocking(app, move |s| {
-        let req = read_for_open(&granted_path(s, grant)?)?;
+        let req = granted_request(s, grant)?;
         with_context(s, None, |ctx| Ok(open::attach(ctx, &paper_id, req)?))
     })
     .await
@@ -846,10 +865,65 @@ pub(crate) fn run_room(
     Ok((window, reply))
 }
 
+/// Runs `run` as `work`, on record while it runs (core's `running_work`), so
+/// that the next launch can name it if the app is ended meanwhile. The record
+/// goes when `run` returns, whatever it returns, and when it panics (a
+/// defect: the app was not ended; the panic goes on to the caller). A failure
+/// to remove it is logged, and the next launch then names work that did end.
+fn recorded<T>(
+    db: &mut dyn bmlib::db::Db,
+    work: &Work,
+    run: impl FnOnce(&mut dyn bmlib::db::Db) -> Result<T, CommandError>,
+) -> Result<T, CommandError> {
+    running_work::began(db, work)?;
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut *db)));
+    if let Err(e) = running_work::ended(db, work) {
+        log::error!("the record of running work could not be removed: {e}");
+    }
+    result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+/// The work that was running when the app was last ended, once: later calls
+/// give nothing.
+fn take_interrupted_with(s: &AppState) -> Vec<Interrupted> {
+    std::mem::take(&mut *lock(&s.interrupted))
+}
+
+/// What was running when the app was last ended (an answer, a PICO
+/// extraction), for the page to name at launch. Given once: the page loaded
+/// again while the app runs is not told twice.
+#[tauri::command]
+pub async fn take_interrupted<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Vec<Interrupted>, CommandError> {
+    blocking(app, |s| Ok(take_interrupted_with(s))).await
+}
+
+/// Whether the system ended the web page since this was last asked (the page
+/// was then loaded again, `page_ended` in lib.rs), told once: `None` when it
+/// did not, else whether an answer is still being written, which the new
+/// page cannot see.
+fn take_page_reloaded_with(s: &AppState) -> Option<bool> {
+    s.page_ended
+        .swap(false, Ordering::SeqCst)
+        .then(|| s.answer_stop.busy())
+}
+
+/// Whether the system ended the web page and loaded it again (`null` when it
+/// did not), with whether an answer is still being written, for the new page
+/// to say at its start. Given once.
+#[tauri::command]
+pub async fn take_page_reloaded<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Option<bool>, CommandError> {
+    blocking(app, |s| Ok(take_page_reloaded_with(s))).await
+}
+
 /// Asks `question` of the paper `paper_id` with the chosen model, streaming
 /// events to `on_event`; returns the conversation the turn went into. The
 /// model and the paper's text are checked before the provider is reached, so
 /// a paper without full text is refused as such even offline or keyless.
+/// While the answer is written it is on record ([`recorded`]).
 fn ask_with(
     s: &AppState,
     paper_id: &str,
@@ -869,16 +943,22 @@ fn ask_with(
             log::warn!("an answer event could not reach the window: {e}");
         }
     };
-    let mut asker = Asker {
-        db: &mut db,
-        llm: &client,
-        embedder: &s.embedder,
-        model,
-        window,
-        reply_tokens,
+    let work = Work::Answer {
+        paper_id: paper_id.to_string(),
+        question: question.to_string(),
     };
-    let id = interrogate::ask_loading_embedder(&mut asker, &paper, question, stop, &mut send)
-        .map_err(|e| CommandError::from_ask(e, &provider))?;
+    let id = recorded(&mut db, &work, |db| {
+        let mut asker = Asker {
+            db,
+            llm: &client,
+            embedder: &s.embedder,
+            model,
+            window,
+            reply_tokens,
+        };
+        interrogate::ask_loading_embedder(&mut asker, &paper, question, stop, &mut send)
+            .map_err(|e| CommandError::from_ask(e, &provider))
+    })?;
     Ok(view::conversation_view(&mut db, id)?)
 }
 
@@ -1087,7 +1167,7 @@ pub async fn pico_run<R: Runtime>(
 /// Runs PICO on the paper `paper_id` with the chosen model and returns the
 /// tab's view. The model, the paper's text and the provider's key are checked
 /// before the provider is reached. A long paper's condensation reports to
-/// `on_event`.
+/// `on_event`. While the run goes it is on record ([`recorded`]).
 fn run_pico_with(
     s: &AppState,
     paper_id: &str,
@@ -1108,18 +1188,23 @@ fn run_pico_with(
     let (window, reply_tokens) = run_room(s, &mut db, &client, &provider, &model)?;
     let mut chat = pico::pico_chat(&client, &model, window, stop);
     let condenser = pico::pico_condenser_model(&client, &model, window, stop);
-    let mut ctx = PicoContext {
-        db: &mut db,
-        chat: &mut chat,
-        condenser_model: &condenser,
-        model,
-        window,
-        reply_tokens,
-        retry_delay: RETRY_BASE_DELAY,
-        on_event: event_sink(on_event, "PICO"),
+    let work = Work::Pico {
+        paper_id: paper_id.to_string(),
     };
-    pico::run_pico(&mut ctx, &paper, force, stop)
-        .map_err(|e| CommandError::from_pico(e, &provider))?;
+    recorded(&mut db, &work, |db| {
+        let mut ctx = PicoContext {
+            db,
+            chat: &mut chat,
+            condenser_model: &condenser,
+            model,
+            window,
+            reply_tokens,
+            retry_delay: RETRY_BASE_DELAY,
+            on_event: event_sink(on_event, "PICO"),
+        };
+        pico::run_pico(&mut ctx, &paper, force, stop)
+            .map_err(|e| CommandError::from_pico(e, &provider))
+    })?;
     stored_view("PICO", view::pico_view(&mut db, &paper))
 }
 
@@ -1452,6 +1537,9 @@ pub struct EmbedderStatus {
     pub downloaded: bool,
     /// The download's size in bytes.
     pub size_bytes: u64,
+    /// Whether the device is on mobile data (a network iOS calls expensive),
+    /// where the download asks once more. Always false off iOS.
+    pub expensive_network: bool,
 }
 
 /// How far the search-model download has got.
@@ -1463,7 +1551,9 @@ pub struct DownloadProgress {
     pub total: u64,
 }
 
-/// Whether the search model is downloaded: cheap, it neither hashes nor loads it.
+/// Whether the search model is downloaded (it neither hashes nor loads it),
+/// its size, and whether the device is on mobile data (on iOS this can wait
+/// up to `NETWORK_ANSWER_WAIT` for iOS's first word).
 #[tauri::command]
 pub async fn embedder_status<R: Runtime>(
     app: AppHandle<R>,
@@ -1472,37 +1562,78 @@ pub async fn embedder_status<R: Runtime>(
         Ok(EmbedderStatus {
             downloaded: s.embedder.downloaded(),
             size_bytes: EMBEDDING_MODEL.size,
+            expensive_network: crate::phone::network_is_expensive(),
         })
     })
     .await
 }
 
-/// Downloads the search model (once; 1.1 GB) into app storage and loads it,
-/// reporting progress to `on_progress`. [`cancel_download`] stops it
-/// (`cancelled`, nothing kept).
+/// What the user reads when the search-model download stops because the
+/// device moved to mobile data, which they were not asked about.
+const STOPPED_ON_MOBILE_DATA: &str = "This device is now on mobile data, so the download was \
+    stopped. Download again to be asked about mobile data, or wait for another network.";
+
+/// Stops a search-model download that finds itself on mobile data the user
+/// has not `agreed` to (design 2027-01-01, §6): one begun on another network
+/// is tried again when its connection breaks, and would else fetch the whole
+/// model over mobile data unasked. True when it stops the download, by
+/// setting `stop`, which ends it as a cancel ([`download_result`]).
+fn held_off_mobile_data(agreed: bool, expensive: impl Fn() -> bool, stop: &AtomicBool) -> bool {
+    let held = !agreed && expensive();
+    if held {
+        stop.store(true, Ordering::SeqCst);
+    }
+    held
+}
+
+/// A download's result for the page: one that [`held_off_mobile_data`]
+/// stopped (`held`) says so, and is not the user's cancel, which would
+/// close the offer without a word.
+fn download_result(result: Result<(), EmbedderError>, held: bool) -> Result<(), CommandError> {
+    match result {
+        Err(EmbedderError::Cancelled) if held => {
+            Err(CommandError::internal(STOPPED_ON_MOBILE_DATA))
+        }
+        other => Ok(other?),
+    }
+}
+
+/// Downloads the search model (once; 1.1 GB, 0.6 GB on a phone or tablet)
+/// into app storage and loads it, reporting progress to `on_progress`.
+/// [`cancel_download`] stops it (`cancelled`, nothing kept). Without
+/// `mobile_data_agreed` (the user's yes to the second question) it stops
+/// itself once the device is on mobile data, and says so.
 #[tauri::command]
 pub async fn download_embedder<R: Runtime>(
     app: AppHandle<R>,
     on_progress: Channel<DownloadProgress>,
+    mobile_data_agreed: bool,
 ) -> Result<(), CommandError> {
     // Registered before the blocking task is queued, so a Cancel pressed at once is not lost.
     let stop = app.try_state::<AppState>().map(|s| s.download_stop.begin());
     blocking(app, move |s| {
         let claim = stop.ok_or_else(|| CommandError::internal("the app did not start"))?;
         let release = Release::new(&s.download_stop, claim);
+        let held = std::cell::Cell::new(false);
         let mut progress = |done, total| {
+            let expensive = crate::phone::network_is_expensive;
+            if !held.get() && held_off_mobile_data(mobile_data_agreed, expensive, release.flag()) {
+                log::warn!("the device moved to mobile data: the model download is stopped");
+                held.set(true);
+            }
             if let Err(e) = on_progress.send(DownloadProgress { done, total }) {
                 log::warn!("download progress could not reach the window: {e}");
             }
         };
         let url = s.embedder.model().url();
-        Ok(s.embedder.download(
+        let result = s.embedder.download(
             &url,
             release.flag(),
             RETRIEVAL_ATTEMPTS,
             RETRY_BASE_DELAY,
             &mut progress,
-        )?)
+        );
+        download_result(result, held.get())
     })
     .await
 }
@@ -1597,6 +1728,27 @@ pub(crate) mod tests {
         };
         forget_launch_note(&s, &Err::<(), _>(switched));
         assert_eq!(note(&s), None);
+    }
+
+    /// A command counts as work that keeps the device awake for as long as
+    /// it runs, and no longer, also one that fails.
+    #[test]
+    fn a_command_keeps_the_device_awake_while_it_runs() {
+        use crate::phone::Awake;
+        let (s, _dir) = temp_state();
+        let (app, h) = mock_app(s);
+        app.manage(Awake::default());
+        let inner = h.clone();
+        let during = tauri::async_runtime::block_on(blocking(h.clone(), move |_| {
+            Ok(inner.state::<Awake>().working())
+        }));
+        assert!(during.unwrap());
+        assert!(!app.state::<Awake>().working());
+        let failed = tauri::async_runtime::block_on(blocking(h, |_| {
+            Err::<(), _>(CommandError::internal("x"))
+        }));
+        assert!(failed.is_err());
+        assert!(!app.state::<Awake>().working());
     }
 
     /// A mock app managing `s`, and its handle.
@@ -1890,6 +2042,161 @@ pub(crate) mod tests {
         }));
         assert!(unwound.is_err());
         assert!(with_claim(&slot, slot.try_begin(), PICO_RUNNING, |_| Ok(())).is_ok());
+    }
+
+    /// A granted file that is a copy iOS made is deleted once it is read, and
+    /// also when it cannot be read: its grant is spent either way. The
+    /// user's own file (no inboxes, as off iOS) is left where it is.
+    #[test]
+    fn a_granted_copy_is_deleted_once_read() {
+        let (mut s, dir) = temp_state();
+        let inbox = dir.join("Inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let (copy, large) = (inbox.join("paper.pdf"), inbox.join("large.pdf"));
+        std::fs::write(&copy, b"%PDF-1.4").unwrap();
+        std::fs::File::create(&large)
+            .unwrap()
+            .set_len(MAX_PDF_BYTES as u64 + 1)
+            .unwrap();
+        let grant = |s: &AppState, path: &Path| s.grants.replace(vec![path.to_path_buf()])[0].id;
+
+        let own = grant(&s, &copy);
+        assert!(granted_request(&s, own).is_ok());
+        assert!(copy.exists(), "no inboxes: the user's own file");
+
+        s.inboxes = vec![inbox.clone()];
+        let id = grant(&s, &copy);
+        assert!(matches!(
+            granted_request(&s, id),
+            Ok(OpenRequest::File { name: Some(name), bytes }) if name == "paper.pdf" && bytes == b"%PDF-1.4"
+        ));
+        assert!(!copy.exists());
+        let id = grant(&s, &large);
+        assert_eq!(
+            granted_request(&s, id).unwrap_err().kind,
+            ErrorKind::TooLarge
+        );
+        assert!(!large.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Work is on record while it runs and no longer once it ends, whether
+    /// it finished, failed or was stopped: only work cut off with the app
+    /// is named at the next launch.
+    #[test]
+    fn work_is_on_record_only_while_it_runs() {
+        use studyanalyzer_core::config::RUNNING_ANSWER_KEY;
+        use studyanalyzer_core::running_work::{interrupted, Work};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let work = Work::Answer {
+            paper_id: p.as_str().into(),
+            question: "q".into(),
+        };
+        let ends: [fn() -> Result<(), CommandError>; 3] = [
+            || Ok(()),
+            || Err(CommandError::internal("the provider failed")),
+            || Err(CommandError::new(ErrorKind::Cancelled, "stopped".into())),
+        ];
+        for end in ends {
+            let result = recorded(&mut db, &work, |db| {
+                assert!(store::get_setting(db, RUNNING_ANSWER_KEY)
+                    .unwrap()
+                    .is_some());
+                end()
+            });
+            assert_eq!(result.is_ok(), end().is_ok(), "the run's own result");
+            assert!(interrupted(&mut db).unwrap().is_empty());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A run that panics (a defect) is off the record too: the app was not
+    /// ended, so the next launch must not say it was. The panic goes on to
+    /// the caller.
+    #[test]
+    fn a_run_that_panics_is_off_the_record() {
+        use studyanalyzer_core::running_work::{interrupted, Work};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let work = Work::Pico {
+            paper_id: p.as_str().into(),
+        };
+        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            recorded(&mut db, &work, |_| -> Result<(), CommandError> {
+                panic!("a run crashed")
+            })
+        }));
+        assert!(unwound.is_err(), "the panic reaches the caller");
+        assert!(interrupted(&mut db).unwrap().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The page is told once that the system ended and reloaded it, with
+    /// whether an answer is still being written.
+    #[test]
+    fn a_reloaded_page_is_told_once() {
+        let (s, _dir) = temp_state();
+        assert_eq!(take_page_reloaded_with(&s), None);
+        s.page_ended.store(true, Ordering::SeqCst);
+        assert_eq!(take_page_reloaded_with(&s), Some(false));
+        assert_eq!(take_page_reloaded_with(&s), None);
+        let _answering = s.answer_stop.begin();
+        s.page_ended.store(true, Ordering::SeqCst);
+        assert_eq!(take_page_reloaded_with(&s), Some(true));
+    }
+
+    /// A download stops itself on mobile data the user did not agree to, and
+    /// only then; the page is told why, not that the user cancelled.
+    #[test]
+    fn a_download_stops_on_mobile_data_not_agreed_to() {
+        let stop = AtomicBool::new(false);
+        assert!(!held_off_mobile_data(false, || false, &stop));
+        assert!(!held_off_mobile_data(true, || true, &stop));
+        assert!(!stop.load(Ordering::SeqCst));
+        assert!(held_off_mobile_data(false, || true, &stop));
+        assert!(stop.load(Ordering::SeqCst));
+        let stopped = download_result(Err(EmbedderError::Cancelled), true).unwrap_err();
+        assert_eq!(
+            (stopped.kind, stopped.message.as_str()),
+            (ErrorKind::Internal, STOPPED_ON_MOBILE_DATA)
+        );
+        assert_eq!(
+            download_result(Err(EmbedderError::Cancelled), false)
+                .unwrap_err()
+                .kind,
+            ErrorKind::Cancelled
+        );
+        assert!(download_result(Ok(()), false).is_ok());
+    }
+
+    /// What was interrupted is given once: the page, loaded again while the
+    /// app runs, is not told twice, nor of an answer that is running now.
+    #[test]
+    fn interrupted_work_is_given_once() {
+        use studyanalyzer_core::running_work::{began, Interrupted, Work, WorkKind};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        *lock(&s.interrupted) = vec![Interrupted {
+            kind: WorkKind::Pico,
+            paper_id: "p".into(),
+            title: "T".into(),
+            question: None,
+        }];
+        assert_eq!(take_interrupted_with(&s).len(), 1);
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let running = Work::Answer {
+            paper_id: p.as_str().into(),
+            question: "q".into(),
+        };
+        began(&mut db, &running).unwrap();
+        assert!(take_interrupted_with(&s).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A run with no model chosen is refused before the provider is reached,

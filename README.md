@@ -67,8 +67,9 @@ you ask.
    shows where the key comes from.
 3. A paper too long for the model's context window (or any paper, while the
    window is unknown) is answered from its best passages. That needs a
-   search model (1.1 GB), which the app offers to download the first time it
-   is needed. It is downloaded once and kept in the app's data directory.
+   search model (1.1 GB; 0.6 GB on a phone or tablet), which the app offers
+   to download the first time it is needed. It is downloaded once and kept
+   in the app's data directory.
 
 ## How it fits in
 
@@ -99,6 +100,11 @@ macOS first, then Linux and Windows, then iPhone and iPad, then Android. The
 plan is to distribute through the Apple App Store and Google Play eventually.
 It will always be buildable from source here.
 
+For the iPhone the first step is built: reading a paper and asking about it,
+with a hosted model, on the app's own storage. It runs in the iOS simulator
+and has not been through its checks on a phone yet. The paper library shared
+with other apps and *Open in StudyAnalyzer* on iOS come later.
+
 ## Building from source
 
 You need Rust (stable), Node 22+ and pnpm, plus the platform prerequisites
@@ -119,7 +125,31 @@ pnpm run check:web && pnpm run test:web && pnpm exec vite build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+# and that it compiles for iOS (once: rustup target add aarch64-apple-ios)
+IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy -p studyanalyzer-core -p studyanalyzer \
+  --all-targets --target aarch64-apple-ios -- -D warnings
 ```
+
+For an iPhone or the iOS simulator you also need Xcode, xcodegen
+(`brew install xcodegen`) and Rust's targets
+(`rustup target add aarch64-apple-ios aarch64-apple-ios-sim`):
+
+```sh
+scripts/ios.sh sim        # builds for the simulator and prints the app's path
+xcrun simctl install booted <that path>
+xcrun simctl launch booted com.bmlibrarian.studyanalyzer
+
+PROFILE=<a development .mobileprovision> scripts/ios.sh phone
+DEVICE=<an id from `xcrun devicectl list devices`> scripts/ios.sh install
+```
+
+The script builds what Tauri's own build does and signs the result with a
+provisioning profile your Mac already has (Xcode's wildcard profile will do),
+so nothing is registered in your Apple developer account. Tauri's own build
+(`xcodegen generate` once in `src-tauri/gen/apple`, then
+`APPLE_DEVELOPMENT_TEAM=<team id> pnpm tauri ios build`) signs automatically;
+it has not been run here. Keep the team id, the profile and the device id out
+of the repository.
 
 The logic lives in `crates/studyanalyzer-core` (no Tauri needed to test it),
 `src-tauri` holds the commands, and `src/` the Svelte interface. bmlib is a

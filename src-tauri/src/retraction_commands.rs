@@ -31,6 +31,9 @@ use crate::state::{lock, AppState};
 /// Overview and the status line read them again.
 pub const RETRACTION_WATCH_EVENT: &str = "retraction-watch";
 
+/// Why there is no index while a first download is held back on mobile data.
+const WAITING_FOR_NETWORK: &str = "waiting for a network other than mobile data";
+
 /// Seconds in an hour, to give a wait in hours as a [`Duration`].
 const SECONDS_PER_HOUR: f64 = 3600.0;
 
@@ -68,6 +71,10 @@ pub struct RetractionSlot {
     /// Whether the last refresh kept a stale copy for want of a contact
     /// email, so one is downloaded as soon as an email is set.
     pub waits_on_email: AtomicBool,
+    /// Whether the last refresh held a download back because the device was
+    /// on mobile data, so the next Overview opened off mobile data makes it
+    /// (nothing watches the network).
+    pub waits_on_network: AtomicBool,
 }
 
 impl Default for RetractionSlot {
@@ -79,6 +86,7 @@ impl Default for RetractionSlot {
             retry_at: Mutex::new(None),
             status: Mutex::new(RetractionWatchStatus::default()),
             waits_on_email: AtomicBool::new(false),
+            waits_on_network: AtomicBool::new(false),
         }
     }
 }
@@ -89,9 +97,14 @@ impl Default for RetractionSlot {
 /// `today`, once the slot's `retry_at` has come (a stored failure keeps
 /// the download itself back for [`RETRACTION_WATCH_RETRY_HOURS`] too), or
 /// at once for a stale copy kept for want of an email, once `email_set`.
-pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, today: &str) -> bool {
+/// A refresh held back on mobile data waits for the network alone: not
+/// wanted while the network is `expensive`, wanted the moment it is not.
+pub fn wants_refresh(slot: &RetractionSlot, email_set: bool, expensive: bool, today: &str) -> bool {
     if slot.running.load(Ordering::SeqCst) {
         return false;
+    }
+    if slot.waits_on_network.load(Ordering::SeqCst) {
+        return !expensive;
     }
     let waited = lock(&slot.retry_at).is_none_or(|at| Instant::now() >= at);
     match &*lock(&slot.index) {
@@ -117,10 +130,14 @@ impl Drop for Running<'_> {
 }
 
 /// Refreshes the index off the main thread, unless a refresh runs
-/// ([`refresh_with`]), telling the webview by [`RETRACTION_WATCH_EVENT`].
+/// ([`refresh_with`]), telling the webview by [`RETRACTION_WATCH_EVENT`]. The
+/// device is kept awake meanwhile: a download cut off by the screen locking
+/// would count as a failed refresh, and the next one waits a day.
 pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
+    let awake = crate::phone::keep_awake(&app);
     tauri::async_runtime::spawn_blocking(move || {
+        let _awake = awake;
         let Some(state) = app.try_state::<AppState>() else {
             log::error!("no app state; the Retraction Watch database is not refreshed");
             return;
@@ -130,12 +147,14 @@ pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
                 log::error!("the webview was not told of the Retraction Watch database: {e}");
             }
         };
-        refresh_with(&state, &export_client(), &tell);
+        let hold = crate::phone::network_is_expensive();
+        refresh_with(&state, &export_client(), hold, &tell);
     });
 }
 
-/// One refresh of `s`'s index over `http` (core's `refresh`), unless one
-/// runs: a copy loaded is put in the slot at once, and at the end the slot
+/// One refresh of `s`'s index over `http` (core's `refresh`; `hold`: the
+/// device is on mobile data, so nothing is downloaded), unless one runs: a
+/// copy loaded is put in the slot at once, and at the end the slot
 /// holds the copy loaded for this launch or why there is none, and the
 /// status what could not be done. A database failure keeps an index already
 /// built. `changed` is called after each change. A database failure is
@@ -144,7 +163,7 @@ pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
 /// at every Overview open (#189). After either, the next refresh waits for
 /// the slot's `retry_at` even if this one was started for a new email:
 /// `changed` reloads the Overview, which would else start it over at once.
-pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
+pub fn refresh_with(s: &AppState, http: &dyn HttpClient, hold: bool, changed: &dyn Fn()) {
     if s.retraction.running.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -170,6 +189,7 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
             &places,
             http,
             email.as_deref(),
+            hold,
             RETRIEVAL_ATTEMPTS,
             RETRY_BASE_DELAY,
             &mut on_loaded,
@@ -190,9 +210,13 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
             s.retraction
                 .waits_on_email
                 .store(r.no_email, Ordering::SeqCst);
+            s.retraction
+                .waits_on_network
+                .store(r.held, Ordering::SeqCst);
             *lock(&s.retraction.index) = match (r.loaded, r.no_email, &r.error) {
                 (Some(l), _, _) => IndexState::Ready(l),
                 (None, true, _) => IndexState::NoEmail,
+                (None, false, _) if r.held => IndexState::Unusable(WAITING_FOR_NETWORK.into()),
                 (None, false, Some(why)) => IndexState::Unusable(why.clone()),
                 (None, false, None) => IndexState::Unusable("no copy could be used".into()),
             };
@@ -209,6 +233,7 @@ pub fn refresh_with(s: &AppState, http: &dyn HttpClient, changed: &dyn Fn()) {
             // From here the wait decides the next try, whatever the index held: a refresh
             // started for a new email would else be started over by its own event.
             s.retraction.waits_on_email.store(false, Ordering::SeqCst);
+            s.retraction.waits_on_network.store(false, Ordering::SeqCst);
             let mut index = lock(&s.retraction.index);
             if matches!(*index, IndexState::Waiting | IndexState::NoEmail) {
                 *index = IndexState::Unusable(e.message.clone());
@@ -336,43 +361,120 @@ mod tests {
     #[test]
     fn wants_refresh_follows_the_slot() {
         let today = "2026-12-08";
-        assert!(wants_refresh(&slot(IndexState::Waiting, None), true, today));
+        assert!(wants_refresh(
+            &slot(IndexState::Waiting, None),
+            true,
+            false,
+            today
+        ));
         let running = slot(IndexState::Waiting, None);
         running.running.store(true, Ordering::SeqCst);
-        assert!(!wants_refresh(&running, true, today));
+        assert!(!wants_refresh(&running, true, false, today));
         assert!(!wants_refresh(
             &slot(IndexState::NoEmail, None),
+            false,
             false,
             today
         ));
         assert!(wants_refresh(
             &slot(IndexState::NoEmail, Some(HOUR)),
             true,
+            false,
             today
         ));
         let unusable = || IndexState::Unusable("x".into());
-        assert!(!wants_refresh(&slot(unusable(), Some(HOUR)), true, today));
-        assert!(wants_refresh(&slot(unusable(), Some(DUE)), true, today));
+        assert!(!wants_refresh(
+            &slot(unusable(), Some(HOUR)),
+            true,
+            false,
+            today
+        ));
+        assert!(wants_refresh(
+            &slot(unusable(), Some(DUE)),
+            true,
+            false,
+            today
+        ));
         assert!(!wants_refresh(
             &slot(ready("2026-12-01"), None),
             true,
+            false,
             today
         ));
         assert!(!wants_refresh(
             &slot(ready("2026-10-01"), Some(HOUR)),
             true,
+            false,
             today
         ));
         assert!(wants_refresh(
             &slot(ready("2026-10-01"), Some(DUE)),
             true,
+            false,
             today
         ));
-        assert!(wants_refresh(&slot(ready("2026-10-01"), None), true, today));
+        assert!(wants_refresh(
+            &slot(ready("2026-10-01"), None),
+            true,
+            false,
+            today
+        ));
         let kept = slot(ready("2026-10-01"), Some(HOUR));
         kept.waits_on_email.store(true, Ordering::SeqCst);
-        assert!(!wants_refresh(&kept, false, today));
-        assert!(wants_refresh(&kept, true, today), "an email was set");
+        assert!(!wants_refresh(&kept, false, false, today));
+        assert!(wants_refresh(&kept, true, false, today), "an email was set");
+    }
+
+    /// A refresh held back on mobile data is not wanted while the device
+    /// is on it, and is wanted the moment it is not, whatever the wait says:
+    /// else the Overview would start it over at each of its own events, or
+    /// leave it for a day once the network is free.
+    #[test]
+    fn a_held_refresh_waits_for_the_network_alone() {
+        let today = "2026-12-08";
+        let held = |index, retry_in| {
+            let s = slot(index, retry_in);
+            s.waits_on_network.store(true, Ordering::SeqCst);
+            s
+        };
+        let waiting = || IndexState::Unusable(WAITING_FOR_NETWORK.into());
+        for retry_in in [Some(HOUR), Some(DUE), None] {
+            assert!(!wants_refresh(
+                &held(waiting(), retry_in),
+                true,
+                true,
+                today
+            ));
+            assert!(wants_refresh(
+                &held(waiting(), retry_in),
+                true,
+                false,
+                today
+            ));
+            assert!(!wants_refresh(
+                &held(ready("2026-10-01"), retry_in),
+                true,
+                true,
+                today
+            ));
+            assert!(wants_refresh(
+                &held(ready("2026-10-01"), retry_in),
+                true,
+                false,
+                today
+            ));
+        }
+        let running = held(waiting(), None);
+        running.running.store(true, Ordering::SeqCst);
+        assert!(!wants_refresh(&running, true, false, today));
+        // One not held follows the wait as ever, on mobile data too: its
+        // refresh is then the one that is held.
+        assert!(wants_refresh(
+            &slot(IndexState::Waiting, None),
+            true,
+            true,
+            today
+        ));
     }
 
     /// A client that must never be asked.
@@ -392,7 +494,7 @@ mod tests {
         let (s, dir) = temp_state();
         std::fs::create_dir_all(&dir).unwrap();
         let told = std::sync::atomic::AtomicUsize::new(0);
-        refresh_with(&s, &Never, &|| {
+        refresh_with(&s, &Never, false, &|| {
             told.fetch_add(1, Ordering::SeqCst);
         });
         assert!(matches!(*lock(&s.retraction.index), IndexState::NoEmail));
@@ -403,6 +505,32 @@ mod tests {
         assert!(told.load(Ordering::SeqCst) >= 1);
         assert!(lock(&s.retraction.retry_at).is_some());
         assert!(!s.retraction.running.load(Ordering::SeqCst));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// On mobile data, with an email and no copy, a refresh asks nothing
+    /// and leaves the index waiting for another network: no error for the
+    /// status line, and the slot held. The next refresh off mobile data
+    /// clears that.
+    #[test]
+    fn a_refresh_on_mobile_data_waits_for_another_network() {
+        let (s, dir) = state_with_email();
+        refresh_with(&s, &Never, true, &|| {});
+        assert!(matches!(
+            &*lock(&s.retraction.index),
+            IndexState::Unusable(why) if why == WAITING_FOR_NETWORK
+        ));
+        assert_eq!(
+            *lock(&s.retraction.status),
+            RetractionWatchStatus::default()
+        );
+        assert!(s.retraction.waits_on_network.load(Ordering::SeqCst));
+        assert!(!wants_refresh(&s.retraction, true, true, "2026-12-10"));
+        assert!(wants_refresh(&s.retraction, true, false, "2026-12-10"));
+        let mut db = s.connect().unwrap();
+        studyanalyzer_core::retraction_store::set_failure(&mut db, "x").unwrap();
+        refresh_with(&s, &Never, false, &|| {});
+        assert!(!s.retraction.waits_on_network.load(Ordering::SeqCst));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -433,7 +561,7 @@ mod tests {
         )
         .unwrap();
         let before = Instant::now();
-        refresh_with(&s, &Never, &|| {});
+        refresh_with(&s, &Never, false, &|| {});
         assert!(matches!(&*lock(&s.retraction.index), IndexState::Unusable(why) if why == "x"));
         let at = lock(&s.retraction.retry_at).expect("a next try is set");
         assert!(at <= Instant::now() + HOUR, "an hour is left, not a day");
@@ -441,7 +569,7 @@ mod tests {
             at > before + HOUR - MINUTE,
             "and not less: it is not due yet"
         );
-        assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
+        assert!(!wants_refresh(&s.retraction, true, false, "2026-12-10"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -470,7 +598,7 @@ mod tests {
         let (s, dir) = state_with_email();
         let told = std::sync::atomic::AtomicUsize::new(0);
         let before = Instant::now();
-        refresh_with(&s, &Panics, &|| {
+        refresh_with(&s, &Panics, false, &|| {
             told.fetch_add(1, Ordering::SeqCst);
         });
         assert!(matches!(
@@ -484,7 +612,7 @@ mod tests {
         );
         assert_eq!(told.load(Ordering::SeqCst), 1);
         assert!(!s.retraction.running.load(Ordering::SeqCst));
-        assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
+        assert!(!wants_refresh(&s.retraction, true, false, "2026-12-10"));
         let at = lock(&s.retraction.retry_at).expect("a next try is set");
         assert!(
             at > before + retry_wait() - MINUTE && at <= Instant::now() + retry_wait(),
@@ -504,15 +632,27 @@ mod tests {
             let (s, dir) = state_with_email();
             *lock(&s.retraction.index) = index;
             s.retraction.waits_on_email.store(true, Ordering::SeqCst);
-            assert!(wants_refresh(&s.retraction, true, "2026-12-10"));
-            refresh_with(&s, &Panics, &|| {});
-            assert!(!wants_refresh(&s.retraction, true, "2026-12-10"));
+            assert!(wants_refresh(&s.retraction, true, false, "2026-12-10"));
+            refresh_with(&s, &Panics, false, &|| {});
+            assert!(!wants_refresh(&s.retraction, true, false, "2026-12-10"));
             assert_eq!(
                 matches!(*lock(&s.retraction.index), IndexState::Ready(_)),
                 built
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// A refresh held back on mobile data that fails once the network is
+    /// another is not wanted again at once either.
+    #[test]
+    fn a_failed_refresh_for_a_free_network_is_not_started_over() {
+        let (s, dir) = state_with_email();
+        s.retraction.waits_on_network.store(true, Ordering::SeqCst);
+        assert!(wants_refresh(&s.retraction, true, false, "2026-12-10"));
+        refresh_with(&s, &Panics, false, &|| {});
+        assert!(!wants_refresh(&s.retraction, true, false, "2026-12-10"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A panic's message is kept whether it was formatted or a literal;
@@ -538,7 +678,7 @@ mod tests {
         bmlib::library::ExportStore::at(&dir.join(bmlib::library::RETRACTION_WATCH_DIR))
             .save(csv.as_bytes(), "2000-01-01")
             .unwrap();
-        refresh_with(&s, &Never, &|| {});
+        refresh_with(&s, &Never, false, &|| {});
         assert!(matches!(*lock(&s.retraction.index), IndexState::Ready(_)));
         assert!(s.retraction.waits_on_email.load(Ordering::SeqCst));
         assert!(!lock(&s.retraction.status).problems.is_empty());
@@ -550,7 +690,7 @@ mod tests {
     fn a_running_refresh_is_not_doubled() {
         let (s, _dir) = temp_state();
         s.retraction.running.store(true, Ordering::SeqCst);
-        refresh_with(&s, &Never, &|| panic!("nothing changed"));
+        refresh_with(&s, &Never, false, &|| panic!("nothing changed"));
         assert!(lock(&s.retraction.retry_at).is_none());
         assert!(matches!(*lock(&s.retraction.index), IndexState::Waiting));
         assert!(s.retraction.running.load(Ordering::SeqCst));
@@ -564,7 +704,7 @@ mod tests {
         // A file where the data folder should be: the database cannot open.
         std::fs::write(&dir, b"x").unwrap();
         *lock(&s.retraction.index) = ready("2026-12-01");
-        refresh_with(&s, &Never, &|| {});
+        refresh_with(&s, &Never, false, &|| {});
         assert!(matches!(*lock(&s.retraction.index), IndexState::Ready(_)));
         assert!(lock(&s.retraction.status).error.is_some());
         assert!(!s.retraction.running.load(Ordering::SeqCst));

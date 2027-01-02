@@ -12,8 +12,13 @@ Svelte frontend in `src/`. Phase 2b's code exists too: the Interrogator
 model settings and API keys in the OS keychain), and Phase 2c's: the PICO tab
 (runs stored per canonical text, condensed within the model's window, cited
 by the paper's own spans), and Phase 2d's: the hand-off file and link, single
-instance, and file grants (the webview never holds a path). bmlib is a git dependency
-pinned by `rev` in the root `Cargo.toml`. The source of truth is
+instance, and file grants (the webview never holds a path). Phase 4's first
+iOS step exists (design
+[2027-01-01](docs/superpowers/specs/2027-01-01-ios-design.md)): what the
+Xcode project is generated from in `src-tauri/gen/apple` (`project.yml` and
+sources), the calls into iOS in `src-tauri/src/phone/`, and `scripts/ios.sh`
+to build for the simulator or a phone. bmlib is a git dependency pinned by
+`rev` in the root `Cargo.toml`. The source of truth is
 [docs/superpowers/specs/2026-10-21-studyanalyzer-design.md](docs/superpowers/specs/2026-10-21-studyanalyzer-design.md);
 read it before any work. Items marked *decided* or *my call* are settled; §11
 lists what is left to the builder. Each phase (§9) gets its own implementation
@@ -42,8 +47,11 @@ Everything must pass before a commit.
   `pnpm run check:web`, `pnpm run test:web`, `pnpm exec vite build`,
   `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`,
-  `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`. A change to
-  these commands changes [ci.yml](.github/workflows/ci.yml) with it.
+  `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`, and for iOS
+  (after `rustup target add aarch64-apple-ios`)
+  `IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy -p studyanalyzer-core -p studyanalyzer --all-targets --target aarch64-apple-ios -- -D warnings`.
+  A change to these commands changes [ci.yml](.github/workflows/ci.yml) with
+  it.
 
 ## Coding rules
 

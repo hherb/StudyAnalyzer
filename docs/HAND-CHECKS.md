@@ -10,6 +10,62 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
+- **On the iPhone: phase 4's step 1** (plan
+  `2027-01-01-ios-1-app-on-iphone.md`, Task 9; nothing of it has run on a
+  phone). Build and install with `scripts/ios.sh phone` and
+  `scripts/ios.sh install` (README, *Building from source*). The app's log is
+  `Library/Application Support/com.bmlibrarian.studyanalyzer/logs/StudyAnalyzer.log`
+  in its container (`xcrun devicectl device copy from … --domain-type
+  appDataContainer`); on a phone its times are UTC.
+  - The screen: [ ] the start screen keeps clear of the notch and the home
+    bar, with no blank strip at the bottom; [ ] light and dark (in dark mode
+    the status bar's clock on the light-blue bar was hard to read in the
+    simulator); [ ] rotation, also with the keyboard up; [ ] the keyboard does
+    not cover the question box, and the page does not stay scrolled after it
+    goes; [ ] no *drop a file* hint; [ ] held upright, a paper's tabs take two
+    or three rows and every one can be tapped, *Interrogator* included (the
+    row used to run off both sides), and the page does not pan sideways;
+    [ ] an iPad: the split layout, and *Chat | Paper* when narrow.
+  - Reading and asking: [ ] save a model key, swipe the app away, open it and
+    ask (the key is read back from the keychain); [ ] Settings offers no
+    Ollama or oMLX; [ ] open a paper from Files, by identifier and by paste;
+    [ ] a DOI typed with `--` in it arrives as typed (iOS turns two hyphens
+    into a dash where it corrects text); [ ] ask, and tap a citation (it flips
+    to *Paper*, scrolled to the highlighted place); [ ] run PICO; [ ] a long
+    PDF's *Original* tab scrolls to its end and back without the app being
+    ended.
+  - The search model: [ ] a paper too long for the model's window offers the
+    0.6 GB download, and on Wi-Fi it downloads and the answer follows;
+    [ ] with Wi-Fi off, *Download* asks once more (*Download on mobile data*,
+    *Not now*), and *Not now* downloads nothing; [ ] start the download on
+    Wi-Fi and turn Wi-Fi off: it stops and says the device is on mobile data,
+    and *Download* then asks; [ ] press *Download* and at once *Cancel*: the
+    offer closes and nothing downloads; [ ] with an email set and no
+    Retraction Watch copy, on mobile data the Overview says it waits for a
+    network other than mobile data, and back on Wi-Fi the next Overview opened
+    downloads it.
+  - Runs and leaving the app: [ ] the screen stays on through a long answer
+    (auto-lock at 30 seconds) and locks again after; [ ] leave the app during
+    an answer for a minute and come back: it finished or goes on, and the log
+    has *the app left the front with work running* and *is given back*;
+    [ ] ask about a long paper that needs the search model and leave the app
+    for five seconds **while it is indexing**: the answer follows, or the
+    error can be understood (#255 expects "Could not find passages … norm is
+    below 1e-12", as iOS refuses GPU work from an app not in front; note which
+    on #255); [ ] leave it for ten minutes: what came back is an error like
+    any failed request, and nothing is shown as complete that is not;
+    [ ] swipe the app away during an answer: the next launch names the paper,
+    and opening it puts the question back in its box; [ ] the same for PICO
+    (*Open the paper to start it again*).
+  - Files: [ ] after a PDF was opened from Files, `tmp/…-Inbox` in the app's
+    container is empty; [ ] a `.studyanalyzer` file opened with the app from
+    Files is received, and `Documents/Inbox` is empty after.
+  - Measure with Instruments (`xcrun xctrace record`, *Activity Monitor*), the
+    app and its web page together, and write both peaks into DECISIONS,
+    *Phase 4*, and on #70: [ ] a paper that needs the search model, read from
+    a PDF, with the *Original* tab open; [ ] a hand-off file near
+    `MAX_HANDOFF_BYTES` (134 MiB). If iOS ends the app in either, that is the
+    finding.
 - **Import an appraisal file** (Settings → *Reviewers* → *Imported
   appraisals*), with one from *Export all*: [ ] the file dialog takes several
   files at once and offers only `.json`; [ ] each file is named with what it

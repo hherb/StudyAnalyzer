@@ -963,6 +963,8 @@
   }
   .tabs {
     display: flex;
+    /* A phone held upright is narrower than the row: it then takes further rows, so every tab can be reached. */
+    flex-wrap: wrap;
   }
   .tabs button[aria-selected="true"],
   .pane-switch button[aria-pressed="true"] {

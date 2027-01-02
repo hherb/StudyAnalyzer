@@ -410,4 +410,42 @@ pub fn clear_left_over(inboxes: &[PathBuf], max_age: Duration);
 
 ## Changed while building
 
-_(filled in as the plan is carried out)_
+Tasks 1 to 8 are built; Task 9's phone checks are owed
+(`docs/HAND-CHECKS.md`). What differs from the plan above:
+
+- **Task 1.** No `Signing.xcconfig`: xcodegen copies a team from it into the
+  project file, as Tauri's device build does, so `*.xcodeproj` and the
+  generated `Info.plist` are git-ignored instead and the team is given at
+  build time. The project links Accelerate (llama.cpp). `tauri ios build`
+  refuses the simulator on this Mac (no runtime of Xcode's own SDK version),
+  and for a device it may register the app in the developer account, so
+  `scripts/ios.sh` builds both, unsigned, and signs a device build with an
+  existing profile. A test import needed gating for the iOS lint to pass.
+- **Task 2.** The blank strip at the bottom came from the web view's scroll
+  view insetting its content; `phone::fill_screen` turns that off, which
+  brought `phone.rs` and `phone/ios.rs` forward from Task 5. The page scrolls
+  back to the top only in the fill layout at scale 1. Keyboard and rotation
+  were not seen (no taps in the simulator without taking over the screen).
+- **Task 3.** Seen in a browser over a 300-page PDF, not in the Mac app.
+- **Task 5.** The Retraction Watch refresh holds the awake guard too. A model
+  unloaded mid-answer is loaded again by the next embedding call. The
+  screen-on change is not logged. Leaving the app during a run was not seen
+  in the simulator; the memory warning and the backup exclusion were.
+- **Task 6.** A held refresh comes before the stored-failure check.
+  `NetworkCost::set` says whether the value is news (one log line per change).
+  *Not now* declines. Network.framework is linked by the Xcode project.
+  Nothing starts the refresh when the network changes by itself.
+- **Task 7.** The bracket `recorded` is what the commands' tests exercise (an
+  ask reaches the provider before it begins). A kept question is given once.
+- **Task 8.** The copy is deleted as soon as it is read. One log line per
+  launch names the inboxes.
+- **Task 9.** A signed release build is made and checked for its application
+  identifier; it is not installed. bmlib #1006 is filed. The measurements and
+  the checks with the maintainer are owed.
+- **After the whole-branch review.** A download begun off mobile data stops
+  itself once the device is on it (`download_embedder` takes the user's yes).
+  A page the system reloaded says so, with whether an answer still runs
+  (`take_page_reloaded`). Nothing is loaded after the exit's unload. A run
+  that panics is taken off the record (Task 7 left its row). *Download* is
+  dead while the network is read. `scripts/ios.sh` honours
+  `CARGO_TARGET_DIR`. A phone's log lines carry time and level.

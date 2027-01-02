@@ -67,6 +67,7 @@ jobs:
         if: hashFiles('Cargo.toml') != ''
         with:
           components: clippy, rustfmt
+          targets: aarch64-apple-ios
 
       - uses: Swatinem/rust-cache@v2
         if: hashFiles('Cargo.toml') != ''
@@ -88,3 +89,12 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --workspace
+
+      # The app and its tests must compile for iOS; nothing is run there.
+      - name: Lint the Rust for iOS
+        if: hashFiles('Cargo.toml') != ''
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        run: >-
+          cargo clippy -p studyanalyzer-core -p studyanalyzer --all-targets
+          --target aarch64-apple-ios -- -D warnings

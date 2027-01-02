@@ -14,6 +14,7 @@
   import { AGREEMENT_LABELS } from "./lib/agreement";
   import * as api from "./lib/api";
   import { LOOKING, OPENING, handoffBusyText, nextHandoff, waitingNote } from "./lib/handoff";
+  import { interruptedLine, questionOnOpen, reloadedLine } from "./lib/interrupted";
   import { settledNote, unreachableNote } from "./lib/library";
   import { retractionStatusLine } from "./lib/overview";
   import { bannerNotes, bannerText, retryIdentifier } from "./lib/paper";
@@ -50,8 +51,10 @@
   let showingOlder = $state(false);
   /** How many user-started flows (a lookup, an open, a pick, a retry...) are under way; a hand-off waits for 0. */
   let flows = $state(0);
-  /** Hand-off messages (a refusal, a failed listing or setup): kept until dismissed, as `run` clears `error`. */
+  /** Hand-off messages (a refusal, a failed listing or setup) and the lines naming work the app was closed during: kept until dismissed, as `run` clears `error`. */
   let handoffNotices = $state<string[]>([]);
+  /** The questions the app was closed while answering, by paper, each put back in its paper's box when that paper next opens. */
+  const keptQuestions = new Map<string, string>();
   /** The status line while the paper library cannot be reached (or its state could not be read), else null. */
   let libraryNote = $state<string | null>(null);
   /** The status line from the last settle (files moved, files still waiting, or its failure), or null; cleared by the next `run`. */
@@ -108,7 +111,9 @@
     if (outcome.status === "ready") {
       const v = await run(() => api.paperView(outcome.paper_id));
       if (v) {
-        if (v.paper_id !== view?.paper_id) question = "";
+        question = questionOnOpen(v.paper_id, view?.paper_id, question, keptQuestions);
+        // Given once: the paper's box is empty the next time it opens.
+        if (v.paper_id !== view?.paper_id) keptQuestions.delete(v.paper_id);
         view = v;
         notices = outcome.notices;
         screen = "paper";
@@ -374,6 +379,31 @@
       failed.slice(1).forEach((err) => api.logFailure("startup", err));
       if (failed.length) throw { ...failed[0], message: failed.map((f) => f.message).join(" ") };
     });
+    // What the app was closed during (an answer, a PICO extraction) is named, and the question kept for its paper.
+    api
+      .takeInterrupted()
+      .then((list) => {
+        for (const i of list) {
+          if (i.question !== null) keptQuestions.set(i.paper_id, i.question);
+          noteHandoff(interruptedLine(i));
+        }
+      })
+      .catch((e) => {
+        const err = api.toCommandError(e);
+        api.logFailure("interrupted work", err);
+        noteHandoff(`What was running when the app was last closed could not be read: ${err.message}`);
+      });
+    // The system ended the page and loaded it again: said once, with whether an answer still runs unseen.
+    api
+      .takePageReloaded()
+      .then((answering) => {
+        if (answering !== null) noteHandoff(reloadedLine(answering));
+      })
+      .catch((e) => {
+        const err = api.toCommandError(e);
+        api.logFailure("page reloaded", err);
+        noteHandoff(`Whether the system loaded the page again could not be read: ${err.message}`);
+      });
     let unlisten: (() => void) | undefined;
     let unlistenHandoff: (() => void) | undefined;
     // Subscribed before the first listing: an arrival between the two is then not lost.
@@ -506,7 +536,10 @@
     align-items: center;
     background: var(--accent);
     color: var(--paper-bg);
-    padding: 0.6rem 1rem;
+    /* Its colour reaches under a phone's notch and rounded corners, which #app (app.css) keeps clear of. */
+    margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+    padding: calc(0.6rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 0.6rem
+      calc(1rem + env(safe-area-inset-left));
     font-family: var(--sans);
   }
   .topbar button {

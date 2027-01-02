@@ -198,17 +198,19 @@ classifier trained on the collected labels.
 The **measurement spike** is done (`spikes/embedder-phone/FINDINGS.md`): the
 search model is fast enough on an iPhone 13 Pro Max, and phones get **Q8_0**
 (DECISIONS, *Phase 4*). The model is already loaded only when retrieval mode
-needs it, and then stays loaded until the app quits. What had to come first,
-bmlib **#990** (the embedder's batches took 1 MB per token) and **#74** (the iOS
-keychain), is in our pin. **iOS** is designed in
-`docs/superpowers/specs/2027-01-01-ios-design.md` (approved), in five steps:
-the app on the iPhone (planned, `2027-01-01-ios-1-app-on-iphone.md`), bmlib's
-rule for the library's folder, StudyAnalyzer's library on iOS,
-MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. Later on iOS: a
-library in iCloud Drive, a server address for Ollama, the other tabs by touch,
-export and import. **Android** gets its own test and design. Not measured yet:
-the fixed embedder on a phone, an iPhone or iPad with less memory, and
-Android.
+needs it, and then stays loaded until the app quits, or on iOS until a memory
+warning unloads it. What had to come first, bmlib **#990** (the embedder's
+batches took 1 MB per token) and **#74** (the iOS keychain), is in our pin.
+**iOS** is designed in `docs/superpowers/specs/2027-01-01-ios-design.md`
+(approved), in five steps: the app on the iPhone (built, PR #254; its phone
+checks owed: HANDOVER, *Next*), bmlib's rule for the library's folder,
+StudyAnalyzer's library on iOS, MedicalFactChecker's, and *Open in
+StudyAnalyzer* on iOS. Later on iOS: a library in iCloud Drive, a server
+address for Ollama, the other tabs by touch, export and import, a download
+that continues after a break (bmlib #1006), and the Retraction Watch refresh
+starting by itself when the phone leaves mobile data. **Android** gets its own
+test and design. Not measured yet: the app and the fixed embedder on a phone,
+an iPhone or iPad with less memory, and Android.
 
 ## Later, outside the design
 

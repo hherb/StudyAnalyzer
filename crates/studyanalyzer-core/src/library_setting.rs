@@ -886,6 +886,7 @@ fn bookmark_of(root: &Path) -> Result<Option<String>, String> {
 mod tests {
     use super::*;
     use crate::identifiers::Identifiers;
+    #[cfg(target_os = "macos")]
     use crate::library::configured;
     use crate::store::{create_paper, open_memory_store, save_source, source_by_id, NewSource};
     use bmlib::library::{find_digest, sha256_hex};

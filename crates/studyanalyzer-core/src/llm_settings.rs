@@ -16,7 +16,7 @@ use bmlib::secrets::API_KEYS_ACCOUNT;
 pub use bmlib::secrets::{MemorySecrets, SecretError, SecretErrorKind, SecretStore};
 use serde::Serialize;
 
-use crate::config::{CONTEXT_TOKENS_KEY, KEYCHAIN_SERVICE, LLM_MODEL_KEY};
+use crate::config::{CONTEXT_TOKENS_KEY, KEYCHAIN_SERVICE, LLM_MODEL_KEY, LOCAL_MODELS};
 use crate::store::{delete_setting, get_setting, set_setting, StoreError};
 
 /// What can go wrong reading or changing the settings.
@@ -197,14 +197,39 @@ pub fn key_for_asking(
     }
 }
 
+/// Whether `spec`'s provider is offered: one that runs on the same computer
+/// as the app only where `local_models` are ([`LOCAL_MODELS`] in the app).
+pub fn offered(spec: &ProviderSpec, local_models: bool) -> bool {
+    local_models || !spec.is_local
+}
+
+/// What choosing or using `provider` is refused with where it is not
+/// [`offered`].
+fn not_offered(provider: &str) -> SettingsError {
+    SettingsError::Invalid(format!(
+        "{provider} runs on the same computer as the app, which a phone or tablet cannot do. \
+         Choose another provider in Settings."
+    ))
+}
+
 /// A client for `model`'s provider with its key (see [`key_for_asking`]),
 /// and the provider's name. A local provider's keychain entry is not read.
 ///
 /// # Errors
-/// [`SettingsError::Invalid`] for an unknown provider; as [`key_for_asking`].
+/// [`SettingsError::Invalid`] for an unknown provider, or one this device
+/// cannot use ([`offered`]); as [`key_for_asking`].
 pub fn llm_client(
     model: &str,
     secrets: &dyn SecretStore,
+) -> Result<(String, LlmClient), SettingsError> {
+    llm_client_where(model, secrets, LOCAL_MODELS)
+}
+
+/// [`llm_client`], with whether local models are offered given.
+fn llm_client_where(
+    model: &str,
+    secrets: &dyn SecretStore,
+    local_models: bool,
 ) -> Result<(String, LlmClient), SettingsError> {
     let (provider, _) = parse_model_string(Some(model), DEFAULT_PROVIDER);
     let specs = provider_specs();
@@ -213,6 +238,9 @@ pub fn llm_client(
             "the model {model:?} names no known provider ({provider:?})"
         ))
     })?;
+    if !offered(spec, local_models) {
+        return Err(not_offered(&provider));
+    }
     let mut client = LlmClient::new(Arc::new(UreqClient::new()));
     if spec.requires_api_key() {
         client.api_key = key_for_asking(spec, secrets)?;
@@ -274,16 +302,27 @@ pub fn context_tokens(db: &mut dyn Db) -> Result<Option<u64>, SettingsError> {
     }
 }
 
-/// Reads the model, the window limit and each provider's key status.
+/// Reads the model, the window limit and the key status of each provider
+/// this device can use ([`offered`]).
 pub fn llm_settings(
     db: &mut dyn Db,
     secrets: &dyn SecretStore,
+) -> Result<LlmSettings, SettingsError> {
+    llm_settings_where(db, secrets, LOCAL_MODELS)
+}
+
+/// [`llm_settings`], with whether local models are offered given.
+fn llm_settings_where(
+    db: &mut dyn Db,
+    secrets: &dyn SecretStore,
+    local_models: bool,
 ) -> Result<LlmSettings, SettingsError> {
     let model = get_setting(db, LLM_MODEL_KEY)?;
     let context_tokens = context_tokens(db)?;
     let mut providers = Vec::new();
     let mut keychain_error: Option<String> = None;
-    for spec in provider_specs().values() {
+    let specs = provider_specs();
+    for spec in specs.values().filter(|s| offered(s, local_models)) {
         let needs_key = spec.requires_api_key();
         // Local providers are not asked; after one failure the keychain is not asked again.
         let source = if !needs_key {
@@ -321,17 +360,27 @@ pub fn llm_settings(
     })
 }
 
-/// Remembers the chosen `provider:model`; refuses an empty model or an unknown provider.
+/// Remembers the chosen `provider:model`; refuses an empty model, an unknown
+/// provider, or one this device cannot use ([`offered`]).
 pub fn set_model(db: &mut dyn Db, model: &str) -> Result<(), SettingsError> {
+    set_model_where(db, model, LOCAL_MODELS)
+}
+
+/// [`set_model`], with whether local models are offered given.
+fn set_model_where(db: &mut dyn Db, model: &str, local_models: bool) -> Result<(), SettingsError> {
     let model = model.trim();
     let (provider, name) = parse_model_string(Some(model), DEFAULT_PROVIDER);
     if model.is_empty() || name.is_empty() {
         return Err(SettingsError::Invalid("the model is empty".into()));
     }
-    if !provider_specs().contains_key(provider.as_str()) {
+    let specs = provider_specs();
+    let Some(spec) = specs.get(provider.as_str()) else {
         return Err(SettingsError::Invalid(format!(
             "unknown provider {provider:?}"
         )));
+    };
+    if !offered(spec, local_models) {
+        return Err(not_offered(&provider));
     }
     Ok(set_setting(db, LLM_MODEL_KEY, model)?)
 }
@@ -391,6 +440,61 @@ mod tests {
             assert_ne!(p.key_source, Some(KeySource::Keychain));
         }
         assert!(api_key(&specs["openai"], &Broken).is_err());
+    }
+
+    /// What a provider that runs on the app's own computer is refused with
+    /// where that cannot be done.
+    const OLLAMA_REFUSED: &str = "ollama runs on the same computer as the app, which a phone \
+                                  or tablet cannot do. Choose another provider in Settings.";
+
+    /// A provider that runs on the app's own computer is offered only where
+    /// local models are; a hosted one always.
+    #[test]
+    fn local_providers_are_offered_only_where_local_models_are() {
+        let specs = provider_specs();
+        for spec in specs.values() {
+            assert!(offered(spec, true), "{}", spec.name);
+            assert_eq!(offered(spec, false), !spec.is_local, "{}", spec.name);
+        }
+        assert!(!offered(&specs["ollama"], false) && !offered(&specs["omlx"], false));
+        assert!(offered(&specs["anthropic"], false));
+    }
+
+    /// Without local models Settings lists every hosted provider and no
+    /// local one.
+    #[test]
+    fn without_local_models_settings_list_hosted_providers_only() {
+        let mut db = open_memory_store().unwrap();
+        let s = llm_settings_where(&mut db, &MemorySecrets::default(), false).unwrap();
+        let names: Vec<&str> = s.providers.iter().map(|p| p.name.as_str()).collect();
+        assert!(!names.contains(&"ollama") && !names.contains(&"omlx"));
+        let hosted = provider_specs().values().filter(|s| !s.is_local).count();
+        assert_eq!(names.len(), hosted);
+        // With them, as before: every provider.
+        let all = llm_settings_where(&mut db, &MemorySecrets::default(), true).unwrap();
+        assert_eq!(all.providers.len(), provider_specs().len());
+    }
+
+    /// Without local models a local provider cannot be chosen, and one
+    /// chosen earlier cannot be used; both say why. A hosted one still can.
+    #[test]
+    fn without_local_models_a_local_provider_is_refused_in_words() {
+        let mut db = open_memory_store().unwrap();
+        let secrets = MemorySecrets::default();
+        let refused = set_model_where(&mut db, "ollama:m", false).unwrap_err();
+        assert_eq!(refused.to_string(), OLLAMA_REFUSED);
+        assert_eq!(get_setting(&mut db, LLM_MODEL_KEY).unwrap(), None);
+
+        set_model_where(&mut db, "ollama:m", true).unwrap();
+        let refused = llm_client_where("ollama:m", &secrets, false).err().unwrap();
+        assert_eq!(refused.to_string(), OLLAMA_REFUSED);
+        assert!(llm_client_where("ollama:m", &secrets, true).is_ok());
+
+        set_model_where(&mut db, "deepseek:m", false).unwrap();
+        assert_eq!(
+            get_setting(&mut db, LLM_MODEL_KEY).unwrap().as_deref(),
+            Some("deepseek:m")
+        );
     }
 
     /// A store whose reads fail with one kind, as a damaged, doubled or

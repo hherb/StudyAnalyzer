@@ -45,7 +45,11 @@ fn overview_with(
     let retraction = retraction::retraction_view(&mut db, &paper, &index, email_set)?;
     let view = overview_view::overview_view(&mut db, &paper, reviewer, reveal, retraction)?;
     let today = today(&mut db)?;
-    Ok((view, wants_refresh(&s.retraction, email_set, &today)))
+    let expensive = crate::phone::network_is_expensive();
+    Ok((
+        view,
+        wants_refresh(&s.retraction, email_set, expensive, &today),
+    ))
 }
 
 /// What the Overview tab opens with. `reveal` is *Show the machine's
