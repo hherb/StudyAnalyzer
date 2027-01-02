@@ -4713,6 +4713,7 @@
   },
   "embedder_status": {
     "downloaded": false,
+    "expensive_network": false,
     "size_bytes": 1157672160
   },
   "evidence_condensed": {

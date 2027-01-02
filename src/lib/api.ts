@@ -1647,6 +1647,8 @@ export interface EmbedderStatus {
   downloaded: boolean;
   /** The download's size in bytes. */
   size_bytes: number;
+  /** Whether the device is on mobile data, where the download asks once more (always false off a phone or tablet). */
+  expensive_network: boolean;
 }
 /** How far the search-model download has got, in bytes. */
 export interface DownloadProgress {

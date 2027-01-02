@@ -437,6 +437,11 @@ pub const EMBEDDING_MODEL: bmlib::embed::ModelFile = bmlib::embed::ARCTIC_EMBED_
 /// 2027-01-01, §6; a server of the user's own needs an address setting, later).
 pub const LOCAL_MODELS: bool = !cfg!(any(target_os = "ios", target_os = "android"));
 
+/// How long a question about the network's cost waits for the system's first
+/// word on it, at launch (design 2027-01-01, §6). With none by then the
+/// network counts as mobile data: a large download asks or waits.
+pub const NETWORK_ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// The folder under app storage the embedding model is kept in.
 pub const EMBEDDER_SUBDIR: &str = "models";
 

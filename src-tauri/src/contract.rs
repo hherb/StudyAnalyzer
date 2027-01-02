@@ -1630,6 +1630,7 @@ fn contract() -> Value {
         "embedder_status": EmbedderStatus {
             downloaded: false,
             size_bytes: EMBEDDING_MODEL.size,
+            expensive_network: false,
         },
         "granted_file": GrantedFile { id: 1, name: "paper.pdf".into() },
         "files_dropped_event": FILES_DROPPED_EVENT,

@@ -3,6 +3,7 @@
    * The offer to download the search model, shown when an answer needs passages
    * and the model is missing (or its file is broken): the question, then a
    * progress bar while it downloads. *Cancel* stops the download, or declines it.
+   * On mobile data *Download* asks once more first, and *Not now* declines.
    * `downloading`: whether the download is running (bindable, read by the parent).
    * `ondone`: called once the model is downloaded and loaded.
    * `oncancel`: called when the user declines or cancels.
@@ -10,7 +11,7 @@
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
-  import { embedderPrompt } from "../lib/interrogator";
+  import { embedderPrompt, mobileDataPrompt } from "../lib/interrogator";
 
   let {
     downloading = $bindable(false),
@@ -26,6 +27,8 @@
 
   /** The download's size in bytes, once known. */
   let size = $state<number | null>(null);
+  /** Whether the second question, asked on mobile data, is showing. */
+  let asking = $state(false);
   /** The running download's progress; null before its first report. */
   let progress = $state<api.DownloadProgress | null>(null);
   /** Counts downloads started, so a re-sent cancel never reaches a later download than the one it was pressed on. */
@@ -45,8 +48,24 @@
       .catch((e) => report("embedder status", e));
   });
 
+  /** *Download*: reads the network again, and on mobile data asks once more instead of downloading. A failure to read it downloads nothing. */
+  async function press() {
+    try {
+      const status = await api.embedderStatus();
+      size = status.size_bytes;
+      if (status.expensive_network) {
+        asking = true;
+        return;
+      }
+    } catch (e) {
+      return report("embedder status", e);
+    }
+    await download();
+  }
+
   /** Downloads and loads the model; a cancel closes the offer, a failure leaves it open to try again. */
   async function download() {
+    asking = false;
     downloading = true;
     downloadCount++;
     progress = null;
@@ -75,14 +94,18 @@
 </script>
 
 <div class="offer" role="status">
-  <span>{embedderPrompt(size)}</span>
+  <span>{asking ? mobileDataPrompt(size) : embedderPrompt(size)}</span>
   {#if downloading}
     <progress max={progress?.total || undefined} value={progress?.done} aria-label="Search model download"></progress>
     {#if progress?.total}<span>{Math.floor((progress.done / progress.total) * 100)} %</span>{/if}
+    <button onclick={cancel}>Cancel</button>
+  {:else if asking}
+    <button class="primary" onclick={download}>Download on mobile data</button>
+    <button onclick={() => oncancel()}>Not now</button>
   {:else}
-    <button class="primary" onclick={download}>Download</button>
+    <button class="primary" onclick={press}>Download</button>
+    <button onclick={cancel}>Cancel</button>
   {/if}
-  <button onclick={cancel}>Cancel</button>
 </div>
 
 <style>

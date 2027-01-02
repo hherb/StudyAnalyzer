@@ -1,10 +1,11 @@
 //! The calls into iOS (UIKit and Foundation through `objc2`), for [`super`].
 
 use std::cell::Cell;
+use std::ffi::{c_char, c_void, CStr};
 use std::path::Path;
 use std::ptr::NonNull;
 
-use block2::RcBlock;
+use block2::{DynBlock, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{msg_send, MainThreadMarker};
@@ -17,12 +18,42 @@ use objc2_ui_kit::{
 };
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::Awake;
+use super::{Awake, NETWORK_COST};
 use crate::state::AppState;
 use crate::MAIN_WINDOW;
 
 /// What iOS calls the time it gives to finish work, in its own logs.
 const BACKGROUND_TASK_NAME: &str = "StudyAnalyzer: finishing the running work";
+
+/// The name of the queue iOS reports network changes on, in its own tools.
+const NETWORK_QUEUE: &CStr = c"com.bmlibrarian.studyanalyzer.network";
+
+// Network.framework's path monitor, declared by hand: no crate in the
+// dependency tree binds it. The static library cannot ask for the framework
+// itself, so the Xcode project names it too (`project.yml`).
+#[link(name = "Network", kind = "framework")]
+extern "C" {
+    /// A monitor of the device's route to the internet (`nw_path_monitor_t`).
+    fn nw_path_monitor_create() -> *mut c_void;
+    /// The queue the monitor calls its handler on; needed before it starts.
+    fn nw_path_monitor_set_queue(monitor: *mut c_void, queue: *mut c_void);
+    /// The handler, copied by the monitor, called with each new route
+    /// (`nw_path_t`), the first soon after the start.
+    fn nw_path_monitor_set_update_handler(
+        monitor: *mut c_void,
+        handler: &DynBlock<dyn Fn(*mut c_void)>,
+    );
+    /// Starts the monitor.
+    fn nw_path_monitor_start(monitor: *mut c_void);
+    /// Whether the route uses mobile data or a personal hotspot.
+    fn nw_path_is_expensive(path: *mut c_void) -> bool;
+}
+
+extern "C" {
+    /// A new serial queue (libdispatch, part of the system library); `attr`
+    /// null is serial.
+    fn dispatch_queue_create(label: *const c_char, attr: *const c_void) -> *mut c_void;
+}
 
 thread_local! {
     /// The time iOS gave to finish work after the app left the front, while
@@ -118,10 +149,48 @@ fn end_background_task(main: MainThreadMarker, why: &str) {
     }
 }
 
-/// Listens for iOS's memory warning for as long as the app runs
-/// ([`super::start`]). The model is dropped on a thread of its own, so the
-/// main thread does not wait for the memory to be freed.
+/// Keeps [`NETWORK_COST`] current for as long as the app runs: iOS says on a
+/// queue of its own what the network costs, soon after this and at each
+/// change. A change is logged.
+fn watch_network() {
+    let changed = RcBlock::new(|path: *mut c_void| {
+        // SAFETY: iOS hands the handler a route that lives for this call.
+        let expensive = unsafe { nw_path_is_expensive(path) };
+        if NETWORK_COST.set(expensive) {
+            log::info!(
+                "the network is {} now",
+                if expensive {
+                    "mobile data or a hotspot, so large downloads ask or wait"
+                } else {
+                    "not mobile data"
+                }
+            );
+        }
+    });
+    // SAFETY: the calls are made as Network.framework documents them: queue
+    // and handler set before the start. The monitor and its queue are never
+    // released, as they are used until the app ends; the monitor keeps its
+    // own copy of the handler.
+    unsafe {
+        let monitor = nw_path_monitor_create();
+        let queue = dispatch_queue_create(NETWORK_QUEUE.as_ptr(), std::ptr::null());
+        if monitor.is_null() || queue.is_null() {
+            // Unknown then counts as mobile data: downloads ask or wait.
+            return log::error!(
+                "iOS gave no way to watch the network; it is taken for mobile data"
+            );
+        }
+        nw_path_monitor_set_queue(monitor, queue);
+        nw_path_monitor_set_update_handler(monitor, &changed);
+        nw_path_monitor_start(monitor);
+    }
+}
+
+/// Listens for iOS's memory warning and watches the network's cost for as
+/// long as the app runs ([`super::start`]). The model is dropped on a thread
+/// of its own, so the main thread does not wait for the memory to be freed.
 pub fn start<R: Runtime>(app: &AppHandle<R>) {
+    watch_network();
     let handle = app.clone();
     let warned = RcBlock::new(move |_: NonNull<NSNotification>| {
         let handle = handle.clone();

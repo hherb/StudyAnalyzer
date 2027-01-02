@@ -7,8 +7,13 @@ mod ios;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
+use studyanalyzer_core::config::NETWORK_ANSWER_WAIT;
 use tauri::{AppHandle, Manager, Runtime};
+
+use crate::state::lock;
 
 /// Counts the work that must not be cut off (an answer, a PICO, a download):
 /// while there is any, the screen stays on, and work still running when the
@@ -97,9 +102,59 @@ fn awake_changed<R: Runtime>(app: &AppHandle<R>) {
     let _ = app;
 }
 
+/// What the network costs, once iOS has said: whether it is one iOS calls
+/// expensive (mobile data, a personal hotspot).
+pub struct NetworkCost {
+    /// What iOS said last; none until it has.
+    known: Mutex<Option<bool>>,
+    /// Wakes those waiting for the first word.
+    said: Condvar,
+}
+
+impl NetworkCost {
+    /// Nothing known yet.
+    pub const fn new() -> Self {
+        NetworkCost {
+            known: Mutex::new(None),
+            said: Condvar::new(),
+        }
+    }
+
+    /// Keeps what iOS says now; true when that is news. Only iOS says.
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    pub fn set(&self, expensive: bool) -> bool {
+        let news = lock(&self.known).replace(expensive) != Some(expensive);
+        self.said.notify_all();
+        news
+    }
+
+    /// Whether the network is expensive, waiting up to `wait` for iOS's
+    /// first word. Still unknown then: true, the careful answer.
+    pub fn expensive(&self, wait: Duration) -> bool {
+        let (known, _) = self
+            .said
+            .wait_timeout_while(lock(&self.known), wait, |known| known.is_none())
+            .unwrap_or_else(PoisonError::into_inner);
+        known.unwrap_or(true)
+    }
+}
+
+/// The cost of this device's network, kept current by iOS ([`start`]).
+static NETWORK_COST: NetworkCost = NetworkCost::new();
+
+/// Whether the device is on a network iOS calls expensive (mobile data, a
+/// personal hotspot), on which a large download asks first or waits (design
+/// 2027-01-01, §6). Always false off iOS. Just after launch it waits up to
+/// [`NETWORK_ANSWER_WAIT`] for iOS's first word, so it is not for the main
+/// thread.
+pub fn network_is_expensive() -> bool {
+    cfg!(target_os = "ios") && NETWORK_COST.expensive(NETWORK_ANSWER_WAIT)
+}
+
 /// Starts what iOS reports by itself: a memory warning unloads the search
-/// model unless it is in use (it is loaded again when next needed). Does
-/// nothing off iOS.
+/// model unless it is in use (it is loaded again when next needed), and the
+/// network's cost is kept for [`network_is_expensive`]. Does nothing off
+/// iOS.
 pub fn start<R: Runtime>(app: &AppHandle<R>) {
     #[cfg(target_os = "ios")]
     ios::start(app);
@@ -185,6 +240,53 @@ mod tests {
         assert!(app.state::<Awake>().working(), "the first still runs");
         drop(guard);
         assert!(!app.state::<Awake>().working());
+    }
+
+    /// What iOS said last is the answer, at once.
+    #[test]
+    fn network_cost_answers_what_was_said_last() {
+        let cost = NetworkCost::new();
+        assert!(cost.set(false), "news");
+        let asked = std::time::Instant::now();
+        assert!(!cost.expensive(Duration::from_secs(600)));
+        assert!(
+            asked.elapsed() < Duration::from_secs(300),
+            "it did not wait"
+        );
+        assert!(!cost.set(false), "the same again is no news");
+        assert!(cost.set(true));
+        assert!(cost.expensive(Duration::ZERO));
+        assert!(cost.set(false));
+        assert!(!cost.expensive(Duration::ZERO));
+    }
+
+    /// Until iOS has said, the network counts as expensive, after the wait.
+    #[test]
+    fn an_unknown_network_counts_as_expensive() {
+        let cost = NetworkCost::new();
+        assert!(cost.expensive(Duration::from_millis(10)));
+    }
+
+    /// An answer that comes during the wait is taken, and ends it.
+    #[test]
+    fn an_answer_during_the_wait_is_taken() {
+        let cost = NetworkCost::new();
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                std::thread::sleep(Duration::from_millis(20));
+                cost.set(false);
+            });
+            let asked = std::time::Instant::now();
+            assert!(!cost.expensive(Duration::from_secs(600)));
+            assert!(asked.elapsed() < Duration::from_secs(300));
+        });
+    }
+
+    /// Off iOS no network is expensive.
+    #[cfg(not(target_os = "ios"))]
+    #[test]
+    fn no_network_is_expensive_off_ios() {
+        assert!(!network_is_expensive());
     }
 
     /// Without the counter (a test's bare app) a guard does nothing.

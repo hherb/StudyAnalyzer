@@ -6,6 +6,7 @@ import {
   earlierLabel,
   embedderPrompt,
   keyStatus,
+  mobileDataPrompt,
   modelChoices,
   parseContextTokens,
   parseSqliteUtc,
@@ -65,6 +66,14 @@ describe("interrogator helpers", () => {
     );
     expect(embedderPrompt(null)).toBe(
       "Answering from this paper needs the search model (downloaded once). Download it?",
+    );
+  });
+  test("mobileDataPrompt asks once more, naming the phone's model size", () => {
+    expect(mobileDataPrompt(634_554_720)).toBe(
+      "This device is on mobile data. Download 0.6 GB now? Keep StudyAnalyzer open until it is done.",
+    );
+    expect(mobileDataPrompt(null)).toBe(
+      "This device is on mobile data. Download now? Keep StudyAnalyzer open until it is done.",
     );
   });
   test("keyStatus names where the key comes from", () => {

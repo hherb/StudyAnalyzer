@@ -95,6 +95,9 @@ pub struct Refreshed {
     pub loaded: Option<Arc<LoadedExport>>,
     /// No contact email is set, so nothing could be downloaded.
     pub no_email: bool,
+    /// A download was due and was held back, because the device is on
+    /// mobile data (the caller's `hold`).
+    pub held: bool,
     /// Why the download failed or was refused, or the earlier failure that
     /// keeps it from being tried again yet; already logged and stored.
     pub error: Option<String>,
@@ -257,7 +260,9 @@ struct Candidate<'a> {
 /// failure is stored and returned as `error`, and the stale copy stays
 /// loaded; without an email a stale copy is kept, and a problem says so. A
 /// stored failure that cannot be read is removed, with a problem saying so,
-/// and the download goes ahead.
+/// and the download goes ahead. With `hold` (the device is on mobile data,
+/// design 2027-01-01, §6) a download that is due is not made: `held` is
+/// set, and a stale copy is kept with a problem saying what it waits for.
 ///
 /// Putting a copy in use writes this installation's record, keeps its
 /// notice count, removes the copies no record names (bmlib's
@@ -267,11 +272,13 @@ struct Candidate<'a> {
 /// # Errors
 ///
 /// A database failure. Everything else is in [`Refreshed`].
+#[allow(clippy::too_many_arguments)]
 pub fn refresh(
     db: &mut dyn Db,
     places: &Places,
     http: &dyn HttpClient,
     email: Option<&str>,
+    hold: bool,
     attempts: u32,
     base_delay: Duration,
     on_loaded: &mut dyn FnMut(Arc<LoadedExport>),
@@ -306,6 +313,18 @@ pub fn refresh(
         out.no_email = true;
         return Ok(out);
     };
+    if hold {
+        log::info!("on mobile data: the Retraction Watch export is not downloaded");
+        if let Some(l) = &out.loaded {
+            out.problems.push(said(format!(
+                "the copy from {} is out of date; a new one is downloaded once this device is \
+                 off mobile data",
+                l.copy.downloaded_on
+            )));
+        }
+        out.held = true;
+        return Ok(out);
+    }
     let recent = match recent_failure(db) {
         // A record of a failure only holds the next download back, so a
         // damaged one is removed and said, never left to fail every refresh
@@ -684,12 +703,28 @@ mod tests {
         http: &dyn HttpClient,
         email: Option<&str>,
     ) -> (Refreshed, Vec<String>) {
+        run_with(db, p, http, email, false)
+    }
+
+    /// [`run`], on mobile data when `hold`.
+    fn run_with(
+        db: &mut dyn bmlib::db::Db,
+        p: &Places,
+        http: &dyn HttpClient,
+        email: Option<&str>,
+        hold: bool,
+    ) -> (Refreshed, Vec<String>) {
         let mut seen = Vec::new();
-        let r = refresh(db, p, http, email, 2, Duration::ZERO, &mut |l: Arc<
-            LoadedExport,
-        >| {
-            seen.push(l.copy.name.clone())
-        })
+        let r = refresh(
+            db,
+            p,
+            http,
+            email,
+            hold,
+            2,
+            Duration::ZERO,
+            &mut |l: Arc<LoadedExport>| seen.push(l.copy.name.clone()),
+        )
         .unwrap();
         (r, seen)
     }
@@ -941,6 +976,44 @@ mod tests {
             "{:?}",
             r.problems
         );
+    }
+
+    /// On mobile data (`hold`) nothing is requested. With no copy the
+    /// refresh is held, which is no error, whatever failed before; a stale
+    /// copy is kept, and a problem says what it waits for; a fresh copy is
+    /// used as ever. No email still reads as no email.
+    #[test]
+    fn a_held_refresh_downloads_nothing() {
+        let mut db = open_memory_store().unwrap();
+        let p = own_places(&folder());
+        let (r, _) = run_with(&mut db, &p, &Never, Some("a@b.org"), true);
+        assert!(r.held && r.loaded.is_none() && r.error.is_none() && !r.no_email);
+        assert!(r.problems.is_empty(), "{:?}", r.problems);
+        set_failure(&mut db, "the download failed").unwrap();
+        let (r, _) = run_with(&mut db, &p, &Never, Some("a@b.org"), true);
+        assert!(r.held && r.error.is_none() && r.retry_in.is_none());
+        clear_failure(&mut db).unwrap();
+        let (r, _) = run_with(&mut db, &p, &Never, None, true);
+        assert!(r.no_email && !r.held);
+
+        let old = days_ago(&mut db, 40);
+        p.write.save(&export(2), &old).unwrap();
+        let (r, seen) = run_with(&mut db, &p, &Never, Some("a@b.org"), true);
+        assert!(r.held && r.error.is_none());
+        assert_eq!(seen.len(), 1, "the stale copy is loaded");
+        assert_eq!(
+            r.problems,
+            vec![format!(
+                "the copy from {old} is out of date; a new one is downloaded once this device is \
+                 off mobile data"
+            )]
+        );
+
+        let today = crate::retraction_store::today(&mut db).unwrap();
+        p.write.save(&export(3), &today).unwrap();
+        let (r, _) = run_with(&mut db, &p, &Never, Some("a@b.org"), true);
+        assert!(!r.held);
+        assert_eq!(r.loaded.unwrap().index.len(), 3);
     }
 
     /// With no copy recorded in use, a download is checked against the

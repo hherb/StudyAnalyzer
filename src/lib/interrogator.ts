@@ -51,6 +51,12 @@ export function embedderPrompt(sizeBytes: number | null): string {
   return `Answering from this paper needs the search model (${size}downloaded once). Download it?`;
 }
 
+/** The second question before the search-model download on mobile data, naming its size when known. */
+export function mobileDataPrompt(sizeBytes: number | null): string {
+  const size = sizeBytes === null ? "" : `${(sizeBytes / BYTES_PER_GB).toFixed(1)} GB `;
+  return `This device is on mobile data. Download ${size}now? Keep StudyAnalyzer open until it is done.`;
+}
+
 /** Where a provider's key comes from, as Settings shows it (never the key): *saved*, *from VAR*, or *none*. */
 export function keyStatus(p: ProviderInfo): string {
   if (p.key_source === "keychain") return "saved";

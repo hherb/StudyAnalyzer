@@ -1458,6 +1458,9 @@ pub struct EmbedderStatus {
     pub downloaded: bool,
     /// The download's size in bytes.
     pub size_bytes: u64,
+    /// Whether the device is on mobile data (a network iOS calls expensive),
+    /// where the download asks once more. Always false off iOS.
+    pub expensive_network: bool,
 }
 
 /// How far the search-model download has got.
@@ -1478,6 +1481,7 @@ pub async fn embedder_status<R: Runtime>(
         Ok(EmbedderStatus {
             downloaded: s.embedder.downloaded(),
             size_bytes: EMBEDDING_MODEL.size,
+            expensive_network: crate::phone::network_is_expensive(),
         })
     })
     .await
