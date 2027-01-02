@@ -1162,3 +1162,66 @@ Plans `docs/superpowers/plans/2026-11-1{3,4}-library-*.md`, each with an
 - **Capping the embedder's batch (bmlib #990) does not bump
   `EMBEDDING_RECIPE_VERSION`** (the maintainer's decision, 2026-12-31): stored
   sets stay valid.
+
+### iOS, step 1: the app on the iPhone (plan `2027-01-01-ios-1-app-on-iphone.md`)
+
+The builder's calls unless marked; the design is
+`docs/superpowers/specs/2027-01-01-ios-design.md`. **Not measured yet**: the
+app's memory on a phone and the hand-off's peak (#70); both are owed
+(`docs/HAND-CHECKS.md`).
+
+- **The Xcode project is committed without what a build writes into it.**
+  `src-tauri/gen/apple` holds `project.yml` and the sources; `*.xcodeproj` and
+  the generated `Info.plist` are git-ignored, because a device build writes
+  the builder's signing team into the first and every build merges
+  `Info.ios.plist` into the second. The team id, the provisioning profile and
+  the device id never enter the repository.
+- **`scripts/ios.sh` builds and signs, not `tauri ios build`.** Tauri's build
+  signs automatically, which may register the app in the developer account,
+  and refuses the simulator without the runtime of Xcode's own SDK version.
+  The script does Tauri's steps (its plist merge and the file types of
+  `fileAssociations` included) unsigned, then signs with a profile already on
+  the Mac. Whether the account gets an app of its own is the maintainer's to
+  decide, before TestFlight at the latest.
+- **A framework the Rust code calls is named twice**: in `project.yml` and in
+  `bundle.iOS.frameworks`. The static library cannot ask for one itself
+  (Accelerate for llama.cpp, Network for the watch on mobile data).
+- **Calls into iOS are `objc2` in `src-tauri/src/phone/ios.rs`**; what decides
+  is in `phone.rs` and tested on any platform. Network.framework's path
+  monitor is declared by hand (no binding crate).
+- **The page fills the screen and keeps clear by itself.** The web view's
+  scroll view no longer insets its content; `app.css` pads by
+  `env(safe-area-inset-*)`, and the height follows `visualViewport`, so the
+  keyboard shrinks the layout instead of covering it.
+- **A page iOS ended is loaded again**, and what is told once stays told once:
+  `take_interrupted` empties its list.
+- **The *Original* tab draws only the pages near the view** and releases the
+  rest (`pdfPages.ts`), on every platform.
+- **Providers on the same computer are not offered on a phone**
+  (`LOCAL_MODELS`); a stored Ollama model says why, in words.
+- **Every command keeps the screen on while it runs** (`blocking` holds
+  `phone::keep_awake`'s guard), as does the Retraction Watch refresh. Leaving
+  the app with work running asks iOS for its extra time. The screen-on change
+  is not logged (two lines per command); the extra time and the memory warning
+  are.
+- **A memory warning unloads the search model unless it is embedding**, and
+  the next embedding call loads it again, also inside an answer that had
+  begun (`ModelSlot::unload_if_idle`, `SharedEmbedder`).
+- **Mobile data.** `phone::network_is_expensive()` is what iOS calls
+  expensive; until iOS has said, for at most two seconds, it counts as mobile
+  data. The model's download then asks once more (*Not now* declines). A
+  Retraction Watch download that is due is held: the index says it waits for a
+  network other than mobile data, which comes before an earlier failure; a
+  held refresh waits for the network alone, and the next Overview opened off
+  mobile data starts it. Nothing starts it unasked when the network changes.
+- **Only work that stores nothing until it ends is named after a cut-off**: an
+  answer and a PICO run, by a `settings` row each while they run
+  (`running_work`). PRISMA and Evidence weight keep their finished parts. The
+  question goes back into its paper's box, once.
+- **A copy iOS made is deleted only where it really lies in an inbox**
+  (canonical paths, so not through a link or `..`), as soon as it is read, or
+  once its hand-off is stored. A launch clears what is older than an hour by
+  the file's change time, since a copy keeps its original's modification
+  date. Off iOS there are no inboxes and nothing is deleted.
+- **The model's download starts over after a break** (bmlib #1006); on mobile
+  data the app says to keep it open.

@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2027-01-01 (this session: phase 4's iOS design, approved, the
-test it rests on, and the plan of its step 1). Earlier sessions are in git
-history._
+_Last updated: 2027-01-02 (this session: phase 4's iOS design, approved, the
+test it rests on, and its step 1 built, not yet run on a phone). Earlier
+sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -180,26 +180,34 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad), step 1: the app running on the iPhone**, by the
-   plan `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md`, once the
-   maintainer has read it. The design
-   (`docs/superpowers/specs/2027-01-01-ios-design.md`) is approved: reading and
-   asking first, on one paper library shared with MedicalFactChecker. That two
-   apps can share a folder was tried on the maintainer's iPhone
+1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is built (plan
+   `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md`, Tasks 1 to 8;
+   the calls are in DECISIONS, *Phase 4*): an iOS project, the screen on a
+   phone, Q8_0 and hosted models only, the screen kept on and the model
+   unloaded on a memory warning, mobile data, interrupted work named, and the
+   copies iOS makes deleted. CI lints the Rust for iOS. It runs in the iOS
+   simulator. **Nothing of it has run on a phone**: Task 9 is owed, with the
+   maintainer (`docs/HAND-CHECKS.md`, its first entry), including the two
+   measurements the design wants from this step (memory with the search model
+   and the *Original* tab; the hand-off's peak, #70). A signed release build
+   is made by `scripts/ios.sh phone` (README) with Xcode's wildcard profile,
+   so the developer account is not touched; `tauri ios build` itself has not
+   been run on a device build.
+
+   Then, by the design (`docs/superpowers/specs/2027-01-01-ios-design.md`,
+   §9): bmlib's rule for the library's folder, StudyAnalyzer's library on iOS,
+   MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. That two apps can
+   share a folder was tried on the maintainer's iPhone
    (`spikes/library-phone/FINDINGS.md`). **Still owed by that test, before step
    3**: open both test apps after the next restart of the phone; then delete
    *Library A* and open *Library B*. After that `phone.sh remove` and delete
    the folder *Paper library test* in Files.
 
-   In the pin already: the search model's memory (bmlib #990) and the iOS
-   keychain (#74). The whole app type-checks for iOS without a warning.
-   There is no iOS project yet
-   (`tauri ios init` has not been run; `.gitignore` leaves out all of
-   `src-tauri/gen`, where it would go). **Not run on a phone**:
-   - the fixed embedder (the 512-token runs used a smaller llama.cpp context,
-     not bmlib's own code);
-   - the keychain. The app must be signed with an application identifier or a
-     keychain access group, or every key call fails.
+   Known and not done in step 1: the model's download starts over after a
+   break (bmlib #1006); nothing starts the Retraction Watch refresh by itself
+   when the phone leaves mobile data (the next Overview opened does);
+   Settings' hint about pulling a model for a local provider still shows on a
+   phone; the 1024-pixel icon has an alpha channel (a store matter, #20).
 
    Still open beside it: the agreement view's hand check and a release, since
    v0.3.0 (2026-12-26) has none of it.
@@ -276,6 +284,14 @@ hand-off and phase 2's click-throughs) are in
 - **Say if a charge should not count as digits** (`Ca²⁺`, `SO₄²⁻`): bmlib PR
   #955 is merged with it, in our pin; your call named exponents, subscripts
   and citation marks.
+- **Say whether the app may be installed on the iPhone** with Xcode's
+  wildcard profile (no change to the developer account), and be there for the
+  phone checks (`docs/HAND-CHECKS.md`, first entry). Later, before TestFlight:
+  whether the app gets an identifier of its own in the developer account.
+- **Confirm the calls of iOS step 1** (DECISIONS, *Phase 4*): *Not now*
+  declines the download; on mobile data the Retraction Watch line says it
+  waits for another network even when an earlier download had failed; the
+  screen-on change is not logged.
 - **Confirm bmlib PR #998's two calls**: on iOS a key is readable only while
   the phone is unlocked (an encrypted backup carries it to a new phone), and is
   not synced to iCloud.
