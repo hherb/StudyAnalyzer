@@ -1240,3 +1240,22 @@ app's memory on a phone and the hand-off's peak (#70); both are owed
 - **The model's download starts over after a break** (bmlib #1006); on mobile
   data the app says to keep it open. One ended with the app leaves its partial
   file in the models folder for good (bmlib #1008).
+
+### iOS, step 2: bmlib's rule for the library's folder (plan `2027-01-02-ios-2-bmlib-library-folder.md`)
+
+The rule is bmlib's (`Library::open_in`, `Library::find_in`; bmlib #1009), and
+its calls are in bmlib's `docs/DECISIONS.md`, *A folder picked on a phone*.
+What step 3 builds on:
+
+- **After a pick, `open_in`; at launch and on coming to the front,
+  `find_in`.** Only the first may make a library. The bookmark kept is of the
+  folder the user picked, not of the library's folder (design §4.3).
+- **`Chosen::made` chooses between the design's two messages** (§4.2).
+- **A folder inside a library is `NotALibrary`** with bmlib's reason in words;
+  there is no error kind of its own to match on.
+- **Not refused on a phone**: a folder inside another app's library that
+  holds no record (an empty `papers/`), since iOS is expected to hide the
+  folders above the picked one. Not seen on a device (`docs/HAND-CHECKS.md`).
+- **bmlib reads little of the picked folder**: only `.json` files of at most
+  1 MiB (`MAX_RECORD_PROBE_BYTES`), in it and in folders named `records`. The
+  app need not guard *On My iPhone*'s other files itself.

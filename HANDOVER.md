@@ -1,8 +1,9 @@
 # HANDOVER
 
-_Last updated: 2027-01-02 (this session: phase 4's iOS design, approved, the
-test it rests on, and its step 1 built, not yet run on a phone). Earlier
-sessions are in git history._
+_Last updated: 2027-01-02 (this session: iOS step 2, bmlib's rule for the
+library's folder, built as bmlib PR #1010; the pin moved to bmlib 0.16.0;
+step 1 is merged, not yet run on a phone). Earlier sessions are in git
+history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -20,8 +21,31 @@ Each merged phase's full notes are in git history (this file before
   marked *draft for approval*.
 - **Phase 1 is done** (every bmlib item of spec §7 and item 11, last merged
   2026-10-31 as bmlib PR #586, in bmlib 0.12.0 / Rust crate 0.3.0).
-- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `7212a9cb`, bmlib
-  `main` after PR #998. **New since the last pin** (`ccac2838`):
+- **The bmlib pin** (`rev` in the root `Cargo.toml`) is `a6a12267`, bmlib
+  `main` after PR #1007: bmlib 0.16.0, crate 0.7.0. It does not hold bmlib PR
+  #1010 (the library's folder on a phone). No code here changed with it.
+  **New since the last pin** (`7212a9cb`):
+  - bmlib #999, #730: OpenAI's GPT-5 and GPT-6 models can be talked to.
+    OpenAI ends `gpt-4o`, `gpt-4o-mini`, `gpt-4.1` and `gpt-4.1-mini` on
+    2027-01-14. Settings lists the provider's own models, and proposes
+    bmlib's default when a provider is chosen: now `gpt-6-luna` for OpenAI
+    (it was `gpt-4o-mini`) and `deepseek-flash` for DeepSeek (bmlib #995; it
+    was `deepseek-chat`). Both think before they answer, which is slower and
+    dearer and counts against the reply's room (`MAX_REPLY_TOKENS`). We send
+    no `think=`. **A stored choice is not changed**: a reader who keeps one
+    of the four ended models gets the provider's refusal after that day, and
+    picks another in Settings (the builder's call, for the maintainer to
+    confirm). **Not seen**: a call to `gpt-6-luna` from the app (bmlib's
+    HANDOVER says the OpenAI account had no credits on 2027-01-02);
+  - bmlib #996, #733: a call whose price bmlib does not know has no cost,
+    where it had a guess. We show and store no cost, so nothing changes, and
+    we do not call `refresh_prices`;
+  - bmlib #731: `honours_temperature` is false for DeepSeek's models but
+    `deepseek-chat`, so `chat_json` asks again after a truncated reply of
+    theirs, where at temperature 0 it otherwise would not.
+
+  From the pin before that (`7212a9cb`, bmlib `main` after PR #998; it was
+  new against `ccac2838`):
   - bmlib #990 (PR #994): the embedder packs at most 512 tokens into a batch,
     so 16 table-like chunks take 0.8 GB on a Mac instead of 8.1, in half the
     time (bmlib's numbers). Stored vectors stay valid;
@@ -180,9 +204,9 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is built and
-   reviewed, in **PR #254** (open; it holds the design's PR #253 too; what
-   the review left is #255). The plan is
+1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is merged (**PR
+   #254**, with the design's PR #253; what its reviews left is #255). The
+   plan is
    `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md` (Tasks 1 to 8),
    the calls are in DECISIONS, *Phase 4*: an iOS project, the screen on a
    phone, Q8_0 and hosted models only, the screen kept on and the model
@@ -196,14 +220,40 @@ Each merged phase's full notes are in git history (this file before
    so the developer account is not touched; `tauri ios build` itself has not
    been run on a device build.
 
-   Then, by the design (`docs/superpowers/specs/2027-01-01-ios-design.md`,
-   §9): bmlib's rule for the library's folder, StudyAnalyzer's library on iOS,
-   MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. That two apps can
-   share a folder was tried on the maintainer's iPhone
+   **Step 2, bmlib's rule for the library's folder, is built**: bmlib **PR
+   #1010** (open; bmlib #1009; plan
+   `2027-01-02-ios-2-bmlib-library-folder.md`). `Library::open_in` takes the
+   folder the user picked: it is the library if it holds the marker, else its
+   `Paper library` is, else that folder is made; `Chosen::made` says which.
+   `Library::find_in` does the same without ever making one, for the bookmark
+   resumed at launch. Both are in `bmlib-ffi` for MedicalFactChecker. A folder
+   seen to lie inside a library is refused: one above it holds the marker, or
+   a library's record shows it to be a `papers/`, a paper's folder, the
+   Retraction Watch folder or a `records/`. To see that, bmlib reads only
+   `.json` files of at most 1 MiB, in the picked folder and in folders named
+   `records`, since *On My iPhone* holds every app's files. **Not seen on a
+   phone**: iOS is expected to hide the folders above a picked one, so there a
+   folder inside another app's library with no record in it (an *empty*
+   `papers/`) is not refused (`docs/HAND-CHECKS.md`, first entry).
+
+   **Then**, by the design (`docs/superpowers/specs/2027-01-01-ios-design.md`,
+   §9): step 3, StudyAnalyzer's library on iOS (§4: the folder picker and the
+   bookmark, `open_in` after a pick and `find_in` at launch and on coming to
+   the front, the two messages, the two refusals); then MedicalFactChecker's,
+   and *Open in StudyAnalyzer* on iOS. Step 3 starts with a re-pin to a
+   bmlib `main` that holds PR #1010.
+   That two apps can share a folder was tried on the maintainer's iPhone
    (`spikes/library-phone/FINDINGS.md`). **Still owed by that test, before step
    3**: open both test apps after the next restart of the phone; then delete
    *Library A* and open *Library B*. After that `phone.sh remove` and delete
    the folder *Paper library test* in Files.
+
+   **A release before 2027-01-14.** The pin is at bmlib 0.16.0 (*State*),
+   but v0.3.0 (2026-12-26) has the old one, which can talk to none of the
+   models OpenAI keeps after that day. A reader of the released app who chose
+   OpenAI has no working model from then on, until a release with this pin.
+   It would also be the first with the agreement view and iOS step 1's
+   desktop changes (the *Original* tab draws only the pages near the view).
 
    Known and not done in step 1: the model's download starts over after a
    break (bmlib #1006), and one ended with the app leaves its partial file
@@ -294,6 +344,9 @@ hand-off and phase 2's click-throughs) are in
   wildcard profile (no change to the developer account), and be there for the
   phone checks (`docs/HAND-CHECKS.md`, first entry). Later, before TestFlight:
   whether the app gets an identifier of its own in the developer account.
+- **Confirm the re-pin's call** (*State*, the bmlib pin): the app does not
+  change a stored choice of a model OpenAI ends on 2027-01-14; the provider
+  refuses it and the reader picks another. And say when to release.
 - **Confirm the calls of iOS step 1** (DECISIONS, *Phase 4*): *Not now*
   declines the download; on mobile data the Retraction Watch line says it
   waits for another network even when an earlier download had failed; the
