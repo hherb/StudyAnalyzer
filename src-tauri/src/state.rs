@@ -71,9 +71,9 @@ pub struct AppState {
     /// so it is asked once per model.
     pub limits: Mutex<HashMap<String, ModelLimits>>,
     /// The search model, kept under app data (not the cache, so a cache clear
-    /// does not cost another 1.1 GB download), loaded once needed. Unloaded
-    /// before the app exits: on Metal, llama.cpp aborts at exit while a model
-    /// is loaded.
+    /// does not cost another download of 1.1 GB, or 0.6 GB on a phone or
+    /// tablet), loaded once needed. Unloaded before the app exits: on Metal,
+    /// llama.cpp aborts at exit while a model is loaded.
     pub embedder: ModelSlot<Embedder>,
     /// The files the user chose or dropped, by grant (the webview can only pass a grant back, never a path).
     pub grants: FileGrants,

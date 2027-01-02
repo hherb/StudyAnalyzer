@@ -67,8 +67,9 @@ you ask.
    shows where the key comes from.
 3. A paper too long for the model's context window (or any paper, while the
    window is unknown) is answered from its best passages. That needs a
-   search model (1.1 GB), which the app offers to download the first time it
-   is needed. It is downloaded once and kept in the app's data directory.
+   search model (1.1 GB; 0.6 GB on a phone or tablet), which the app offers
+   to download the first time it is needed. It is downloaded once and kept
+   in the app's data directory.
 
 ## How it fits in
 

@@ -422,8 +422,20 @@ pub const ANSWER_TEMPERATURE: f64 = 0.0;
 /// How many passages a retrieval prompt carries.
 pub const RETRIEVAL_PASSAGES: usize = 8;
 
-/// The embedding model passages are found with.
+/// The embedding model passages are found with: 16-bit (1.1 GB) on a
+/// computer, 8-bit (0.6 GB) on a phone or tablet (DECISIONS, *Phase 4*).
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub const EMBEDDING_MODEL: bmlib::embed::ModelFile = bmlib::embed::ARCTIC_EMBED_L_V2_F16;
+
+/// The embedding model passages are found with: 8-bit (0.6 GB) on a phone
+/// or tablet, 16-bit (1.1 GB) on a computer (DECISIONS, *Phase 4*).
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub const EMBEDDING_MODEL: bmlib::embed::ModelFile = bmlib::embed::ARCTIC_EMBED_L_V2_Q8_0;
+
+/// Whether providers that run on the same computer as the app (Ollama, oMLX)
+/// are offered: not on a phone or tablet, which cannot run them (design
+/// 2027-01-01, §6; a server of the user's own needs an address setting, later).
+pub const LOCAL_MODELS: bool = !cfg!(any(target_os = "ios", target_os = "android"));
 
 /// The folder under app storage the embedding model is kept in.
 pub const EMBEDDER_SUBDIR: &str = "models";

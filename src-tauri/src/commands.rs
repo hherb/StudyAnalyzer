@@ -1477,9 +1477,9 @@ pub async fn embedder_status<R: Runtime>(
     .await
 }
 
-/// Downloads the search model (once; 1.1 GB) into app storage and loads it,
-/// reporting progress to `on_progress`. [`cancel_download`] stops it
-/// (`cancelled`, nothing kept).
+/// Downloads the search model (once; 1.1 GB, 0.6 GB on a phone or tablet)
+/// into app storage and loads it, reporting progress to `on_progress`.
+/// [`cancel_download`] stops it (`cancelled`, nothing kept).
 #[tauri::command]
 pub async fn download_embedder<R: Runtime>(
     app: AppHandle<R>,
