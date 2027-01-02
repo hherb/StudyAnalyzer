@@ -128,6 +128,9 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
     };
+    if let Some(models) = state.embedder.path().parent() {
+        phone::keep_out_of_backup(models);
+    }
     std::fs::create_dir_all(state.scratch_dir())?;
     clear_scratch(&state.scratch_dir());
     std::fs::create_dir_all(state.fulltext_dir())?;
@@ -710,7 +713,8 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(handoff::EarlyOpened::default())
         .manage(handoff::EarlyLinks::default())
-        .manage(SettleInbox::default());
+        .manage(SettleInbox::default())
+        .manage(phone::Awake::default());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(second_instance));
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -734,6 +738,7 @@ pub fn run() {
             // no state, stay hidden until the dialog exits the app.
             let current = listen_for_links(app.handle());
             phone::fill_screen(app.handle());
+            phone::start(app.handle());
             match setup_state(app) {
                 Ok(()) => {
                     settle_waiting(app.handle(), true);
@@ -750,6 +755,9 @@ pub fn run() {
         .on_window_event(|window, event| {
             files_dropped(window, event);
             settle_on_focus(window, event);
+            if let tauri::WindowEvent::Focused(focused) = event {
+                phone::focus_changed(window.app_handle(), *focused);
+            }
         })
         .invoke_handler(handler())
         .build(tauri::generate_context!())

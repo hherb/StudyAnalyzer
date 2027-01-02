@@ -1,10 +1,11 @@
-//! The search model on this device: whether it is downloaded, loading it once
-//! per launch, downloading it, and lending it to an ask.
+//! The search model on this device: whether it is downloaded, loading it when
+//! it is needed, downloading it, lending it to an ask, and giving its memory
+//! back when the system asks.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 
 use bmlib::embed::store::{BoxError, ChunkEmbedder};
@@ -113,17 +114,20 @@ impl<E> ModelSlot<E> {
     fn lock(&self) -> MutexGuard<'_, Option<E>> {
         match self.slot.lock() {
             Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut guard = poisoned.into_inner();
-                if guard.take().is_some() {
-                    log::error!(
-                        "the search model was dropped after a panic while in use; it is loaded again when next needed"
-                    );
-                }
-                self.slot.clear_poison();
-                guard
-            }
+            Err(poisoned) => self.recovered(poisoned.into_inner()),
         }
+    }
+
+    /// The slot made usable again after a panic while the embedder was in
+    /// use: the embedder is dropped and the lock's poison mark cleared.
+    fn recovered<'a>(&self, mut guard: MutexGuard<'a, Option<E>>) -> MutexGuard<'a, Option<E>> {
+        if guard.take().is_some() {
+            log::error!(
+                "the search model was dropped after a panic while in use; it is loaded again when next needed"
+            );
+        }
+        self.slot.clear_poison();
+        guard
     }
 
     /// Whether the embedder is loaded.
@@ -149,7 +153,11 @@ impl<E> ModelSlot<E> {
     /// [`EmbedderError::Check`] when the file cannot be read;
     /// [`EmbedderError::Load`] when it cannot be loaded.
     pub fn ensure_loaded(&self) -> Result<bool, EmbedderError> {
-        let mut slot = self.lock();
+        self.load_into(&mut self.lock())
+    }
+
+    /// [`ModelSlot::ensure_loaded`] for a caller that holds the lock already.
+    fn load_into(&self, slot: &mut Option<E>) -> Result<bool, EmbedderError> {
         if slot.is_some() {
             return Ok(true);
         }
@@ -213,6 +221,22 @@ impl<E> ModelSlot<E> {
         self.lock().take()
     }
 
+    /// Drops the embedder to give its memory back, unless it is embedding
+    /// right now: it never waits, so it is safe to call when the system asks
+    /// for memory. True when a model was unloaded. The next embedding call
+    /// loads it again, also one of an answer that had begun.
+    pub fn unload_if_idle(&self) -> bool {
+        match self.slot.try_lock() {
+            Ok(mut guard) => guard.take().is_some(),
+            Err(TryLockError::WouldBlock) => false,
+            // The panic's clean-up drops the embedder: nothing left to unload.
+            Err(TryLockError::Poisoned(poisoned)) => {
+                drop(self.recovered(poisoned.into_inner()));
+                false
+            }
+        }
+    }
+
     /// The embedder for an ask, locked only while it embeds.
     pub fn shared(&self) -> SharedEmbedder<'_, E> {
         SharedEmbedder { slot: self }
@@ -227,9 +251,13 @@ pub struct SharedEmbedder<'a, E> {
 }
 
 impl<E: ChunkEmbedder> SharedEmbedder<'_, E> {
-    /// Runs `f` on the loaded embedder; an error when none is loaded.
+    /// Runs `f` on the embedder, loading it first when it was unloaded since
+    /// the ask began ([`ModelSlot::unload_if_idle`]); an error when there is
+    /// none to load.
     fn with<T>(&self, f: impl FnOnce(&mut E) -> Result<T, BoxError>) -> Result<T, BoxError> {
-        match self.slot.lock().as_mut() {
+        let mut slot = self.slot.lock();
+        self.slot.load_into(&mut slot)?;
+        match slot.as_mut() {
             Some(e) => f(e),
             None => Err("the search model is not loaded".into()),
         }
@@ -437,6 +465,87 @@ pub(crate) mod tests {
         assert!(s.ensure_loaded().unwrap());
         assert_eq!(shared.embed_documents(&["a", "b"]).unwrap().len(), 2);
         assert!(s.is_loaded(), "not held between calls");
+        std::fs::remove_dir_all(&s.dir).unwrap();
+    }
+
+    /// An embedder that says when it starts embedding and then waits to be
+    /// let go, as a long embedding call does.
+    struct Held {
+        started: std::sync::mpsc::Sender<()>,
+        go: std::sync::mpsc::Receiver<()>,
+    }
+
+    impl ChunkEmbedder for Held {
+        fn model(&self) -> Option<&ModelFile> {
+            None
+        }
+        fn embed_documents(&mut self, _: &[&str]) -> Result<Vec<Vec<f32>>, BoxError> {
+            self.started.send(())?;
+            self.go.recv()?;
+            Ok(vec![])
+        }
+        fn embed_query(&mut self, _: &str) -> Result<Vec<f32>, BoxError> {
+            Ok(vec![])
+        }
+    }
+
+    /// A model that is embedding is left loaded, without waiting for it; an
+    /// idle one is unloaded, once.
+    #[test]
+    fn unload_if_idle_leaves_a_model_in_use() {
+        let (started, has_started) = std::sync::mpsc::channel();
+        let (let_go, go) = std::sync::mpsc::channel();
+        let s: ModelSlot<Held> = ModelSlot::new(TINY, std::env::temp_dir(), |_, _| {
+            Err(EmbedderError::Load("not loaded in this test".into()))
+        });
+        assert!(!s.unload_if_idle(), "nothing loaded");
+        *s.lock() = Some(Held { started, go });
+        std::thread::scope(|t| {
+            t.spawn(|| s.shared().embed_documents(&["x"]).unwrap());
+            has_started.recv().unwrap();
+            // Still embedding (not let go yet): had this waited, the test would hang.
+            assert!(!s.unload_if_idle());
+            let_go.send(()).unwrap();
+        });
+        assert!(s.is_loaded());
+        assert!(s.unload_if_idle());
+        assert!(!s.is_loaded());
+        assert!(!s.unload_if_idle());
+    }
+
+    /// A model unloaded while idle is loaded again by the next embedding
+    /// call, also one of an answer that began before.
+    #[test]
+    fn an_unloaded_model_is_loaded_again_when_next_needed() {
+        let s = tiny_slot();
+        put_file(&s, b"model");
+        assert!(s.ensure_loaded().unwrap());
+        let mut shared = s.shared();
+        assert!(s.unload_if_idle());
+        assert!(!s.is_loaded());
+        assert_eq!(shared.embed_documents(&["a"]).unwrap().len(), 1);
+        assert!(s.is_loaded());
+        std::fs::remove_dir_all(&s.dir).unwrap();
+    }
+
+    /// After a panic while the model was in use it is gone already, so there
+    /// is nothing to unload, and the slot works again.
+    #[test]
+    fn unload_if_idle_recovers_a_poisoned_slot() {
+        let s = tiny_slot();
+        put_file(&s, b"model");
+        assert!(s.ensure_loaded().unwrap());
+        std::thread::scope(|t| {
+            let _ = t
+                .spawn(|| {
+                    let _held = s.slot.lock().unwrap();
+                    panic!("llama.cpp went wrong");
+                })
+                .join();
+        });
+        assert!(!s.unload_if_idle());
+        assert!(!s.slot.is_poisoned());
+        assert!(s.ensure_loaded().unwrap());
         std::fs::remove_dir_all(&s.dir).unwrap();
     }
 }

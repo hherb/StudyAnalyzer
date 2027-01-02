@@ -117,10 +117,14 @@ impl Drop for Running<'_> {
 }
 
 /// Refreshes the index off the main thread, unless a refresh runs
-/// ([`refresh_with`]), telling the webview by [`RETRACTION_WATCH_EVENT`].
+/// ([`refresh_with`]), telling the webview by [`RETRACTION_WATCH_EVENT`]. The
+/// device is kept awake meanwhile: a download cut off by the screen locking
+/// would count as a failed refresh, and the next one waits a day.
 pub fn refresh_retraction_watch<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
+    let awake = crate::phone::keep_awake(&app);
     tauri::async_runtime::spawn_blocking(move || {
+        let _awake = awake;
         let Some(state) = app.try_state::<AppState>() else {
             log::error!("no app state; the Retraction Watch database is not refreshed");
             return;

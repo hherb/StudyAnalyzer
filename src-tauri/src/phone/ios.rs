@@ -1,12 +1,189 @@
-//! The calls into iOS (UIKit through `objc2`), for [`super`].
+//! The calls into iOS (UIKit and Foundation through `objc2`), for [`super`].
 
-use objc2::msg_send;
+use std::cell::Cell;
+use std::path::Path;
+use std::ptr::NonNull;
+
+use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2_ui_kit::{UIScrollView, UIScrollViewContentInsetAdjustmentBehavior};
+use objc2::{msg_send, MainThreadMarker};
+use objc2_foundation::{
+    NSNotification, NSNotificationCenter, NSNumber, NSString, NSURLIsExcludedFromBackupKey, NSURL,
+};
+use objc2_ui_kit::{
+    UIApplication, UIApplicationDidReceiveMemoryWarningNotification, UIBackgroundTaskIdentifier,
+    UIBackgroundTaskInvalid, UIScrollView, UIScrollViewContentInsetAdjustmentBehavior,
+};
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::Awake;
+use crate::state::AppState;
 use crate::MAIN_WINDOW;
+
+/// What iOS calls the time it gives to finish work, in its own logs.
+const BACKGROUND_TASK_NAME: &str = "StudyAnalyzer: finishing the running work";
+
+thread_local! {
+    /// The time iOS gave to finish work after the app left the front, while
+    /// it lasts. Only the main thread uses it.
+    static BACKGROUND_TASK: Cell<Option<UIBackgroundTaskIdentifier>> = const { Cell::new(None) };
+}
+
+/// Runs `work` on the main thread, where UIKit must be called. `failure`
+/// says in the log what was not done, should that not be possible.
+fn on_main<R: Runtime>(
+    app: &AppHandle<R>,
+    failure: &'static str,
+    work: impl FnOnce(MainThreadMarker) + Send + 'static,
+) {
+    let sent = app.run_on_main_thread(move || match MainThreadMarker::new() {
+        Some(main) => work(main),
+        None => log::error!("{failure}: not on the main thread"),
+    });
+    if let Err(e) = sent {
+        log::error!("{failure}: {e}");
+    }
+}
+
+/// Whether any work that must not be cut off is running.
+fn working<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.try_state::<Awake>()
+        .is_some_and(|awake| awake.working())
+}
+
+/// Keeps the screen on while work runs and lets it sleep after
+/// ([`super::keep_awake`]); work that ended needs iOS's extra time no more.
+pub fn awake_changed<R: Runtime>(app: &AppHandle<R>) {
+    let handle = app.clone();
+    on_main(app, "the screen's sleep timer was not set", move |main| {
+        // Read now, not when the change was sent: two changes may arrive in
+        // the other order.
+        let working = working(&handle);
+        // Not logged: every command passes here, twice.
+        UIApplication::sharedApplication(main).setIdleTimerDisabled(working);
+        if !working {
+            end_background_task(main, "the work ended");
+        }
+    });
+}
+
+/// Asks iOS for time to finish running work when the app leaves the front,
+/// and gives it back when the app returns ([`super::focus_changed`]).
+pub fn focus_changed<R: Runtime>(app: &AppHandle<R>, focused: bool) {
+    let handle = app.clone();
+    on_main(
+        app,
+        "iOS was not asked for time to finish the running work",
+        move |main| {
+            if focused {
+                end_background_task(main, "the app came back to the front");
+            } else if working(&handle) {
+                begin_background_task(main);
+            }
+        },
+    );
+}
+
+/// Asks iOS for time to finish the running work, unless it gave some
+/// already. iOS says when that time runs out, and the work is then cut off.
+fn begin_background_task(main: MainThreadMarker) {
+    if BACKGROUND_TASK.get().is_some() {
+        return;
+    }
+    // iOS calls this on the main thread, shortly before the time is up.
+    let expired = RcBlock::new(|| match MainThreadMarker::new() {
+        Some(main) => end_background_task(main, "it ran out, and the work is cut off"),
+        None => log::error!("iOS's time to finish the work ran out off the main thread"),
+    });
+    let id = UIApplication::sharedApplication(main).beginBackgroundTaskWithName_expirationHandler(
+        Some(&NSString::from_str(BACKGROUND_TASK_NAME)),
+        Some(&*expired),
+    );
+    // SAFETY: a constant of UIKit, never written.
+    if id == unsafe { UIBackgroundTaskInvalid } {
+        return log::warn!(
+            "the app left the front with work running, and iOS gives no time to finish it"
+        );
+    }
+    BACKGROUND_TASK.set(Some(id));
+    log::info!("the app left the front with work running; iOS gives time to finish it");
+}
+
+/// Gives iOS's time to finish work back, once; `why` is for the log.
+fn end_background_task(main: MainThreadMarker, why: &str) {
+    if let Some(id) = BACKGROUND_TASK.take() {
+        UIApplication::sharedApplication(main).endBackgroundTask(id);
+        log::info!("iOS's time to finish the work is given back: {why}");
+    }
+}
+
+/// Listens for iOS's memory warning for as long as the app runs
+/// ([`super::start`]). The model is dropped on a thread of its own, so the
+/// main thread does not wait for the memory to be freed.
+pub fn start<R: Runtime>(app: &AppHandle<R>) {
+    let handle = app.clone();
+    let warned = RcBlock::new(move |_: NonNull<NSNotification>| {
+        let handle = handle.clone();
+        tauri::async_runtime::spawn_blocking(move || give_memory_back(&handle));
+    });
+    // SAFETY: the name is UIKit's constant, and the block takes the
+    // notification it is given and nothing else from the caller.
+    let observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(UIApplicationDidReceiveMemoryWarningNotification),
+            None,
+            None,
+            &warned,
+        )
+    };
+    // Never removed: the app listens until it ends.
+    std::mem::forget(observer);
+}
+
+/// Unloads the search model unless it is in use, and logs which.
+fn give_memory_back<R: Runtime>(app: &AppHandle<R>) {
+    match app.try_state::<AppState>() {
+        Some(state) if state.embedder.unload_if_idle() => log::warn!(
+            "iOS is short of memory: the search model was unloaded, to be loaded again when next needed"
+        ),
+        Some(_) => log::warn!(
+            "iOS is short of memory: the search model is in use or not loaded, so nothing was unloaded"
+        ),
+        None => log::warn!("iOS is short of memory, and the app has not started"),
+    }
+}
+
+/// Makes `dir` and marks it as not to be backed up
+/// ([`super::keep_out_of_backup`]).
+pub fn keep_out_of_backup(dir: &Path) {
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        return log::error!(
+            "could not make {}, so it is not kept out of backups: {e}",
+            dir.display()
+        );
+    }
+    let Some(path) = dir.to_str() else {
+        return log::error!(
+            "{} is not kept out of backups: its name is not text",
+            dir.display()
+        );
+    };
+    let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path), true);
+    let yes = NSNumber::new_bool(true);
+    let value: &AnyObject = &yes;
+    // SAFETY: the key is Foundation's constant, and a boolean number is the
+    // value it takes.
+    let marked =
+        unsafe { url.setResourceValue_forKey_error(Some(value), NSURLIsExcludedFromBackupKey) };
+    if let Err(e) = marked {
+        log::error!(
+            "{} is not kept out of backups: {}",
+            dir.display(),
+            e.localizedDescription()
+        );
+    }
+}
 
 /// Tells the web view's scroll view not to keep clear of the notch and the
 /// home bar itself ([`super::fill_screen`]).

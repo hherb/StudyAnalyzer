@@ -45,7 +45,9 @@ use crate::state::{lock, AppState, Claim, EndLookup, Release, StopSlot};
 use crate::{LibrarySettled, SettleInbox};
 
 /// Runs `work` on a blocking thread with the managed state; `internal` when
-/// the state is missing (a failed startup).
+/// the state is missing (a failed startup). The device is kept awake from
+/// now until the work ends (`phone::keep_awake`), so every command that
+/// takes a while is covered here.
 pub(crate) async fn blocking<R: Runtime, T, F>(
     app: AppHandle<R>,
     work: F,
@@ -54,9 +56,13 @@ where
     T: Send + 'static,
     F: FnOnce(&AppState) -> Result<T, CommandError> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || match app.try_state::<AppState>() {
-        Some(state) => work(&state),
-        None => Err(CommandError::internal("the app did not start")),
+    let awake = crate::phone::keep_awake(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _awake = awake;
+        match app.try_state::<AppState>() {
+            Some(state) => work(&state),
+            None => Err(CommandError::internal("the app did not start")),
+        }
     })
     .await
     .map_err(|e| CommandError::internal(format!("background task failed: {e}")))?
