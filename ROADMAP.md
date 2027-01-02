@@ -203,15 +203,14 @@ bmlib **#990** (the embedder's batches took 1 MB per token) and **#74** (the iOS
 keychain), is in our pin. **iOS** is designed in
 `docs/superpowers/specs/2027-01-01-ios-design.md` (approved), in five steps:
 the app on the iPhone (built, PR #254; its phone checks owed: HANDOVER,
-*Next*),
-bmlib's rule for the library's folder, StudyAnalyzer's library on iOS,
-MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. Later on iOS: a
-library in iCloud Drive, a server address for Ollama, the other tabs by touch,
-export and import, a download that continues after a break (bmlib #1006), and
-the Retraction Watch refresh starting by itself when the phone leaves mobile
-data. **Android** gets its own test and design. Not measured yet: the app and
-the fixed embedder on a phone, an iPhone or iPad with less memory, and
-Android.
+*Next*), bmlib's rule for the library's folder, StudyAnalyzer's library on
+iOS, MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. Later on iOS:
+a library in iCloud Drive, a server address for Ollama, the other tabs by
+touch, export and import, a download that continues after a break (bmlib
+#1006), and the Retraction Watch refresh starting by itself when the phone
+leaves mobile data. **Android** gets its own test and design. Not measured
+yet: the app and the fixed embedder on a phone, an iPhone or iPad with less
+memory, and Android.
 
 ## Later, outside the design
 
