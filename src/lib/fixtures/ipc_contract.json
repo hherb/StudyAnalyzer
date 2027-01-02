@@ -4453,6 +4453,7 @@
       "id": "number"
     },
     "download_embedder": {
+      "mobileDataAgreed": "boolean",
       "onProgress": "channel"
     },
     "edit_appraisal": {
@@ -4613,6 +4614,7 @@
     "stop_prisma": {},
     "stop_transparency": {},
     "take_interrupted": {},
+    "take_page_reloaded": {},
     "transparency": {
       "paperId": "string"
     },
@@ -11425,6 +11427,7 @@
     "stop_prisma": "boolean",
     "stop_transparency": "boolean",
     "take_interrupted": "Interrupted[]",
+    "take_page_reloaded": "boolean | null",
     "transparency": "TransparencyView",
     "transparency_run": "TransparencyRunView",
     "update_reviewer": "ReviewersView",

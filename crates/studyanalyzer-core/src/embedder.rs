@@ -82,6 +82,8 @@ fn download_outcome(
 /// and the loaded embedder once it is needed.
 pub struct ModelSlot<E> {
     slot: Mutex<Option<E>>,
+    /// Set by the exit's [`ModelSlot::unload`]: nothing is loaded after it.
+    closed: AtomicBool,
     model: ModelFile,
     dir: PathBuf,
     load: Loader<E>,
@@ -92,6 +94,7 @@ impl<E> ModelSlot<E> {
     pub fn new(model: ModelFile, dir: PathBuf, load: Loader<E>) -> Self {
         ModelSlot {
             slot: Mutex::new(None),
+            closed: AtomicBool::new(false),
             model,
             dir,
             load,
@@ -161,6 +164,9 @@ impl<E> ModelSlot<E> {
         if slot.is_some() {
             return Ok(true);
         }
+        if self.closed.load(Ordering::SeqCst) {
+            return Ok(false);
+        }
         let path = self.path();
         if !path.is_file() {
             return Ok(false);
@@ -209,15 +215,18 @@ impl<E> ModelSlot<E> {
         );
         let path = download_outcome(result, stop)?;
         let mut slot = self.lock();
-        if slot.is_none() {
+        if slot.is_none() && !self.closed.load(Ordering::SeqCst) {
             // Just verified by the download: no second hash.
             *slot = Some((self.load)(&self.model, &path)?);
         }
         Ok(())
     }
 
-    /// Takes the embedder out, to drop it before the app exits.
+    /// Takes the embedder out, to drop it before the app exits. Nothing is
+    /// loaded into the slot after this, so that an answer still running
+    /// cannot load the model again while the process ends.
     pub fn unload(&self) -> Option<E> {
+        self.closed.store(true, Ordering::SeqCst);
         self.lock().take()
     }
 
@@ -354,6 +363,21 @@ pub(crate) mod tests {
             "already loaded: the file is not read again"
         );
         assert!(s.unload().is_some() && !s.is_loaded());
+        std::fs::remove_dir_all(&s.dir).unwrap();
+    }
+
+    /// After the exit's unload nothing is loaded again, neither on request
+    /// nor by an embedding call of an answer still running: llama.cpp must
+    /// hold no model as the process ends.
+    #[test]
+    fn nothing_is_loaded_after_the_exit_unload() {
+        let s = tiny_slot();
+        put_file(&s, b"model");
+        assert!(s.ensure_loaded().unwrap());
+        assert!(s.unload().is_some());
+        assert!(!s.ensure_loaded().unwrap(), "loaded again at exit");
+        assert!(s.shared().embed_documents(&["a"]).is_err());
+        assert!(!s.is_loaded());
         std::fs::remove_dir_all(&s.dir).unwrap();
     }
 

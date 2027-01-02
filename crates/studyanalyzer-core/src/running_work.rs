@@ -2,7 +2,9 @@
 //! 2027-01-01, §6). An answer is stored only when it ends and a PICO run only
 //! when it is done, so one cut off with the app (iOS ends an app it needs the
 //! memory of) would vanish without a word. While one runs, a row in
-//! `settings` says so, one row per kind: at most one of a kind runs at a time.
+//! `settings` says so, one row per kind. Only one PICO run is going at a
+//! time; of two answers going at once (the app does not refuse a second) the
+//! row names the later one, and is gone once that one ends.
 
 use bmlib::db::{execute, transaction, Db, Value};
 use serde::{Deserialize, Serialize};

@@ -4,6 +4,7 @@ import {
   CREATED_AT_FORMAT,
   conversationCaption,
   earlierLabel,
+  afterDownloadPress,
   embedderPrompt,
   keyStatus,
   mobileDataPrompt,
@@ -75,6 +76,10 @@ describe("interrogator helpers", () => {
     expect(mobileDataPrompt(null)).toBe(
       "This device is on mobile data. Download now? Keep StudyAnalyzer open until it is done.",
     );
+  });
+  test("afterDownloadPress asks once more on mobile data and downloads otherwise", () => {
+    expect(afterDownloadPress(true)).toBe("ask");
+    expect(afterDownloadPress(false)).toBe("download");
   });
   test("keyStatus names where the key comes from", () => {
     expect(keyStatus(provider(null))).toBe("none");

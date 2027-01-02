@@ -1,5 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { interruptedLine, questionOnOpen } from "./interrupted";
+import { interruptedLine, questionOnOpen, reloadedLine } from "./interrupted";
+
+describe("reloadedLine", () => {
+  test("says that a running answer goes on, so it is not asked twice", () => {
+    expect(reloadedLine(true)).toBe(
+      "The system reloaded StudyAnalyzer's page, as it does when memory is short. The answer that was being written goes on: open its paper again once it is done to read it, there is no need to ask again.",
+    );
+  });
+  test("says what is lost when nothing was being answered", () => {
+    expect(reloadedLine(false)).toBe(
+      "The system reloaded StudyAnalyzer's page, as it does when memory is short. Anything typed and not yet sent is gone.",
+    );
+  });
+});
 
 describe("interruptedLine", () => {
   test("an answer's line names the paper and says where the question is", () => {

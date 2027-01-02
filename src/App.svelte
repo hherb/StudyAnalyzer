@@ -14,7 +14,7 @@
   import { AGREEMENT_LABELS } from "./lib/agreement";
   import * as api from "./lib/api";
   import { LOOKING, OPENING, handoffBusyText, nextHandoff, waitingNote } from "./lib/handoff";
-  import { interruptedLine, questionOnOpen } from "./lib/interrupted";
+  import { interruptedLine, questionOnOpen, reloadedLine } from "./lib/interrupted";
   import { settledNote, unreachableNote } from "./lib/library";
   import { retractionStatusLine } from "./lib/overview";
   import { bannerNotes, bannerText, retryIdentifier } from "./lib/paper";
@@ -393,6 +393,13 @@
         api.logFailure("interrupted work", err);
         noteHandoff(`What was running when the app was last closed could not be read: ${err.message}`);
       });
+    // The system ended the page and loaded it again: said once, with whether an answer still runs unseen.
+    api
+      .takePageReloaded()
+      .then((answering) => {
+        if (answering !== null) noteHandoff(reloadedLine(answering));
+      })
+      .catch((e) => api.logFailure("page reloaded", api.toCommandError(e)));
     let unlisten: (() => void) | undefined;
     let unlistenHandoff: (() => void) | undefined;
     // Subscribed before the first listing: an arrival between the two is then not lost.

@@ -13,6 +13,17 @@ export function interruptedLine(i: Interrupted): string {
 }
 
 /**
+ * What the page says at its start when the system ended it and loaded it again while the app ran;
+ * `answering`: an answer is still being written, which this page can no longer show.
+ */
+export function reloadedLine(answering: boolean): string {
+  const what = "The system reloaded StudyAnalyzer's page, as it does when memory is short.";
+  return answering
+    ? `${what} The answer that was being written goes on: open its paper again once it is done to read it, there is no need to ask again.`
+    : `${what} Anything typed and not yet sent is gone.`;
+}
+
+/**
  * The question box's text when paper `opened` opens while paper `shown` (if any)
  * is on screen with `typed` in the box: what is typed stays when the same paper
  * opens again; another paper gets the question `kept` for it (one the app was

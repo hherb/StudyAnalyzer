@@ -16,7 +16,7 @@ names another build.
   `scripts/ios.sh install` (README, *Building from source*). The app's log is
   `Library/Application Support/com.bmlibrarian.studyanalyzer/logs/StudyAnalyzer.log`
   in its container (`xcrun devicectl device copy from … --domain-type
-  appDataContainer`).
+  appDataContainer`); on a phone its times are UTC.
   - The screen: [ ] the start screen keeps clear of the notch and the home
     bar, with no blank strip at the bottom; [ ] light and dark (in dark mode
     the status bar's clock on the light-blue bar was hard to read in the
@@ -35,7 +35,9 @@ names another build.
   - The search model: [ ] a paper too long for the model's window offers the
     0.6 GB download, and on Wi-Fi it downloads and the answer follows;
     [ ] with Wi-Fi off, *Download* asks once more (*Download on mobile data*,
-    *Not now*), and *Not now* downloads nothing; [ ] with an email set and no
+    *Not now*), and *Not now* downloads nothing; [ ] start the download on
+    Wi-Fi and turn Wi-Fi off: it stops and says the device is on mobile data,
+    and *Download* then asks; [ ] with an email set and no
     Retraction Watch copy, on mobile data the Overview says it waits for a
     network other than mobile data, and back on Wi-Fi the next Overview opened
     downloads it.

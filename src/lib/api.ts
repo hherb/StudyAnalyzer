@@ -1962,9 +1962,13 @@ export const modelWindow = (model: string) => invoke<number | null>("model_windo
 export const listModels = (provider: string) => invoke<string[]>("list_models", { provider });
 /** Whether the search model is downloaded, and its size. */
 export const embedderStatus = () => invoke<EmbedderStatus>("embedder_status");
-/** Downloads (once) and loads the search model; progress arrives at `onProgress`. */
-export const downloadEmbedder = (onProgress: (progress: DownloadProgress) => void) =>
-  invoke<void>("download_embedder", { onProgress: new Channel(onProgress) });
+/**
+ * Downloads (once) and loads the search model; progress arrives at `onProgress`. Without
+ * `mobileDataAgreed` (the user's yes to the second question) it stops itself, with an error
+ * saying so, once the device is on mobile data.
+ */
+export const downloadEmbedder = (onProgress: (progress: DownloadProgress) => void, mobileDataAgreed: boolean) =>
+  invoke<void>("download_embedder", { onProgress: new Channel(onProgress), mobileDataAgreed });
 /** Cancels the running download; it then rejects with kind `cancelled`. Resolves to whether one was running. */
 export const cancelDownload = () => invoke<boolean>("cancel_download");
 
@@ -2035,6 +2039,11 @@ export interface Interrupted {
 }
 /** What was running when the app was last closed, given once: a later call (the page loaded again) gets nothing. */
 export const takeInterrupted = () => invoke<Interrupted[]>("take_interrupted");
+/**
+ * Whether the system ended the page and loaded it again while the app ran: null when it did not,
+ * else whether an answer is still being written. Given once.
+ */
+export const takePageReloaded = () => invoke<boolean | null>("take_page_reloaded");
 /**
  * Opens a waiting hand-off (a lookup by its identifiers when it carries no full text, which
  * `cancelLookup` stops). Rejects with `needs_email` for such a lookup without a contact email; the

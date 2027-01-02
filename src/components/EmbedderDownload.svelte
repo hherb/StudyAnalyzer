@@ -11,7 +11,7 @@
    */
   import { onMount } from "svelte";
   import * as api from "../lib/api";
-  import { embedderPrompt, mobileDataPrompt } from "../lib/interrogator";
+  import { afterDownloadPress, embedderPrompt, mobileDataPrompt } from "../lib/interrogator";
 
   let {
     downloading = $bindable(false),
@@ -29,6 +29,8 @@
   let size = $state<number | null>(null);
   /** Whether the second question, asked on mobile data, is showing. */
   let asking = $state(false);
+  /** Whether a press on *Download* is reading the network: a second press then does nothing. */
+  let reading = $state(false);
   /** The running download's progress; null before its first report. */
   let progress = $state<api.DownloadProgress | null>(null);
   /** Counts downloads started, so a re-sent cancel never reaches a later download than the one it was pressed on. */
@@ -50,28 +52,34 @@
 
   /** *Download*: reads the network again, and on mobile data asks once more instead of downloading. A failure to read it downloads nothing. */
   async function press() {
+    if (reading) return;
+    reading = true;
+    let next: "ask" | "download";
     try {
       const status = await api.embedderStatus();
       size = status.size_bytes;
-      if (status.expensive_network) {
-        asking = true;
-        return;
-      }
+      next = afterDownloadPress(status.expensive_network);
     } catch (e) {
       return report("embedder status", e);
+    } finally {
+      reading = false;
     }
-    await download();
+    if (next === "ask") asking = true;
+    else await download(false);
   }
 
-  /** Downloads and loads the model; a cancel closes the offer, a failure leaves it open to try again. */
-  async function download() {
+  /**
+   * Downloads and loads the model; a cancel closes the offer, a failure leaves it open to try again.
+   * `mobileDataAgreed`: the user said yes to mobile data; without it the download stops itself there.
+   */
+  async function download(mobileDataAgreed: boolean) {
     asking = false;
     downloading = true;
     downloadCount++;
     progress = null;
     // `downloading` is cleared before the callbacks: they may close this offer.
     try {
-      await api.downloadEmbedder((p) => (progress = p));
+      await api.downloadEmbedder((p) => (progress = p), mobileDataAgreed);
       downloading = false;
       ondone();
     } catch (e) {
@@ -100,10 +108,10 @@
     {#if progress?.total}<span>{Math.floor((progress.done / progress.total) * 100)} %</span>{/if}
     <button onclick={cancel}>Cancel</button>
   {:else if asking}
-    <button class="primary" onclick={download}>Download on mobile data</button>
+    <button class="primary" onclick={() => download(true)}>Download on mobile data</button>
     <button onclick={() => oncancel()}>Not now</button>
   {:else}
-    <button class="primary" onclick={press}>Download</button>
+    <button class="primary" disabled={reading} onclick={press}>Download</button>
     <button onclick={cancel}>Cancel</button>
   {/if}
 </div>

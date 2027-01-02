@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,6 +15,7 @@ use studyanalyzer_core::config::{
     NO_FULL_TEXT_YET, PAPER_FILE_EXTENSIONS, RETRIEVAL_ATTEMPTS, RETRY_BASE_DELAY,
 };
 use studyanalyzer_core::conversations;
+use studyanalyzer_core::embedder::EmbedderError;
 use studyanalyzer_core::evidence_store::clear_too_long;
 use studyanalyzer_core::handoff_store::{self, HandoffSummary};
 use studyanalyzer_core::interrogate::{self, AnswerEvent, Asker};
@@ -866,19 +867,20 @@ pub(crate) fn run_room(
 
 /// Runs `run` as `work`, on record while it runs (core's `running_work`), so
 /// that the next launch can name it if the app is ended meanwhile. The record
-/// goes when `run` returns, whatever it returns; a failure to remove it is
-/// logged, and the next launch then names work that did end.
+/// goes when `run` returns, whatever it returns, and when it panics (a
+/// defect: the app was not ended; the panic goes on to the caller). A failure
+/// to remove it is logged, and the next launch then names work that did end.
 fn recorded<T>(
     db: &mut dyn bmlib::db::Db,
     work: &Work,
     run: impl FnOnce(&mut dyn bmlib::db::Db) -> Result<T, CommandError>,
 ) -> Result<T, CommandError> {
     running_work::began(db, work)?;
-    let result = run(db);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut *db)));
     if let Err(e) = running_work::ended(db, work) {
         log::error!("the record of running work could not be removed: {e}");
     }
-    result
+    result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// The work that was running when the app was last ended, once: later calls
@@ -895,6 +897,26 @@ pub async fn take_interrupted<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<Vec<Interrupted>, CommandError> {
     blocking(app, |s| Ok(take_interrupted_with(s))).await
+}
+
+/// Whether the system ended the web page since this was last asked (the page
+/// was then loaded again, `page_ended` in lib.rs), told once: `None` when it
+/// did not, else whether an answer is still being written, which the new
+/// page cannot see.
+fn take_page_reloaded_with(s: &AppState) -> Option<bool> {
+    s.page_ended
+        .swap(false, Ordering::SeqCst)
+        .then(|| s.answer_stop.busy())
+}
+
+/// Whether the system ended the web page and loaded it again (`null` when it
+/// did not), with whether an answer is still being written, for the new page
+/// to say at its start. Given once.
+#[tauri::command]
+pub async fn take_page_reloaded<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Option<bool>, CommandError> {
+    blocking(app, |s| Ok(take_page_reloaded_with(s))).await
 }
 
 /// Asks `question` of the paper `paper_id` with the chosen model, streaming
@@ -1544,32 +1566,72 @@ pub async fn embedder_status<R: Runtime>(
     .await
 }
 
+/// What the user reads when the search-model download stops because the
+/// device moved to mobile data, which they were not asked about.
+const STOPPED_ON_MOBILE_DATA: &str = "This device is now on mobile data, so the download was \
+    stopped. Download again to be asked about mobile data, or wait for another network.";
+
+/// Stops a search-model download that finds itself on mobile data the user
+/// has not `agreed` to (design 2027-01-01, §6): one begun on another network
+/// is tried again when its connection breaks, and would else fetch the whole
+/// model over mobile data unasked. True when it stops the download, by
+/// setting `stop`, which ends it as a cancel ([`download_result`]).
+fn held_off_mobile_data(agreed: bool, expensive: impl Fn() -> bool, stop: &AtomicBool) -> bool {
+    let held = !agreed && expensive();
+    if held {
+        stop.store(true, Ordering::SeqCst);
+    }
+    held
+}
+
+/// A download's result for the page: one that [`held_off_mobile_data`]
+/// stopped (`held`) says so, and is not the user's cancel, which would
+/// close the offer without a word.
+fn download_result(result: Result<(), EmbedderError>, held: bool) -> Result<(), CommandError> {
+    match result {
+        Err(EmbedderError::Cancelled) if held => {
+            Err(CommandError::internal(STOPPED_ON_MOBILE_DATA))
+        }
+        other => Ok(other?),
+    }
+}
+
 /// Downloads the search model (once; 1.1 GB, 0.6 GB on a phone or tablet)
 /// into app storage and loads it, reporting progress to `on_progress`.
-/// [`cancel_download`] stops it (`cancelled`, nothing kept).
+/// [`cancel_download`] stops it (`cancelled`, nothing kept). Without
+/// `mobile_data_agreed` (the user's yes to the second question) it stops
+/// itself once the device is on mobile data, and says so.
 #[tauri::command]
 pub async fn download_embedder<R: Runtime>(
     app: AppHandle<R>,
     on_progress: Channel<DownloadProgress>,
+    mobile_data_agreed: bool,
 ) -> Result<(), CommandError> {
     // Registered before the blocking task is queued, so a Cancel pressed at once is not lost.
     let stop = app.try_state::<AppState>().map(|s| s.download_stop.begin());
     blocking(app, move |s| {
         let claim = stop.ok_or_else(|| CommandError::internal("the app did not start"))?;
         let release = Release::new(&s.download_stop, claim);
+        let held = std::cell::Cell::new(false);
         let mut progress = |done, total| {
+            let expensive = crate::phone::network_is_expensive;
+            if !held.get() && held_off_mobile_data(mobile_data_agreed, expensive, release.flag()) {
+                log::warn!("the device moved to mobile data: the model download is stopped");
+                held.set(true);
+            }
             if let Err(e) = on_progress.send(DownloadProgress { done, total }) {
                 log::warn!("download progress could not reach the window: {e}");
             }
         };
         let url = s.embedder.model().url();
-        Ok(s.embedder.download(
+        let result = s.embedder.download(
             &url,
             release.flag(),
             RETRIEVAL_ATTEMPTS,
             RETRY_BASE_DELAY,
             &mut progress,
-        )?)
+        );
+        download_result(result, held.get())
     })
     .await
 }
@@ -2026,6 +2088,67 @@ pub(crate) mod tests {
             assert!(interrupted(&mut db).unwrap().is_empty());
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A run that panics (a defect) is off the record too: the app was not
+    /// ended, so the next launch must not say it was. The panic goes on to
+    /// the caller.
+    #[test]
+    fn a_run_that_panics_is_off_the_record() {
+        use studyanalyzer_core::running_work::{interrupted, Work};
+        let (s, dir) = temp_state();
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = s.connect().unwrap();
+        let p = store::create_paper(&mut db, &Default::default(), Some("T")).unwrap();
+        let work = Work::Pico {
+            paper_id: p.as_str().into(),
+        };
+        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            recorded(&mut db, &work, |_| -> Result<(), CommandError> {
+                panic!("a run crashed")
+            })
+        }));
+        assert!(unwound.is_err(), "the panic reaches the caller");
+        assert!(interrupted(&mut db).unwrap().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The page is told once that the system ended and reloaded it, with
+    /// whether an answer is still being written.
+    #[test]
+    fn a_reloaded_page_is_told_once() {
+        let (s, _dir) = temp_state();
+        assert_eq!(take_page_reloaded_with(&s), None);
+        s.page_ended.store(true, Ordering::SeqCst);
+        assert_eq!(take_page_reloaded_with(&s), Some(false));
+        assert_eq!(take_page_reloaded_with(&s), None);
+        let _answering = s.answer_stop.begin();
+        s.page_ended.store(true, Ordering::SeqCst);
+        assert_eq!(take_page_reloaded_with(&s), Some(true));
+    }
+
+    /// A download stops itself on mobile data the user did not agree to, and
+    /// only then; the page is told why, not that the user cancelled.
+    #[test]
+    fn a_download_stops_on_mobile_data_not_agreed_to() {
+        let stop = AtomicBool::new(false);
+        assert!(!held_off_mobile_data(false, || false, &stop));
+        assert!(!held_off_mobile_data(true, || true, &stop));
+        assert!(!stop.load(Ordering::SeqCst));
+        assert!(held_off_mobile_data(false, || true, &stop));
+        assert!(stop.load(Ordering::SeqCst));
+        let stopped = download_result(Err(EmbedderError::Cancelled), true).unwrap_err();
+        assert_eq!(
+            (stopped.kind, stopped.message.as_str()),
+            (ErrorKind::Internal, STOPPED_ON_MOBILE_DATA)
+        );
+        assert_eq!(
+            download_result(Err(EmbedderError::Cancelled), false)
+                .unwrap_err()
+                .kind,
+            ErrorKind::Cancelled
+        );
+        assert!(download_result(Ok(()), false).is_ok());
     }
 
     /// What was interrupted is given once: the page, loaded again while the

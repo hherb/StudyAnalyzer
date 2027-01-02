@@ -27,6 +27,12 @@ APPLE=src-tauri/gen/apple
 OUT="$PWD/target/ios-app"
 PHONE_APP="$OUT/dd/Build/Products/release-iphoneos/StudyAnalyzer.app"
 
+# Says which step ($1) failed and where its output is ($2), and stops.
+failed() {
+    echo "ios.sh: $1 failed; see $2" >&2
+    exit 1
+}
+
 # Builds the unsigned app: $1 the Rust target, $2 the Xcode configuration
 # (debug or release), $3 the SDK, $4 the destination. Prints nothing but errors.
 build() {
@@ -34,21 +40,24 @@ build() {
     local profile=()
     if [ "$configuration" = release ]; then profile=(--release); fi
     mkdir -p "$OUT"
-    pnpm run vite:build >"$OUT/vite.log" 2>&1
+    pnpm run vite:build >"$OUT/vite.log" 2>&1 || failed "the page's build" "$OUT/vite.log"
     # macOS's bash 3.2 takes an empty array for unset under `set -u`.
     IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p studyanalyzer --lib \
         ${profile[@]+"${profile[@]}"} \
         --target "$target" --features tauri/custom-protocol
     mkdir -p "$APPLE/Externals/arm64/$configuration" "$APPLE/assets"
-    cp "target/$target/$configuration/libstudyanalyzer_lib.a" \
+    cp "${CARGO_TARGET_DIR:-target}/$target/$configuration/libstudyanalyzer_lib.a" \
         "$APPLE/Externals/arm64/$configuration/libapp.a"
     # The project without its last phase, in which Tauri builds the Rust code
     # (done above), under another name so that Tauri's own project is kept.
     sed -e 's/^name: studyanalyzer$/name: unsigned/' -e '/^    preBuildScripts:/,$d' \
         "$APPLE/project.yml" >"$OUT/project.yml"
     grep -q '^name: unsigned$' "$OUT/project.yml"
+    if grep -q 'preBuildScripts' "$OUT/project.yml"; then
+        failed "taking Tauri's build phase out of the project" "$OUT/project.yml"
+    fi
     (cd "$APPLE" && xcodegen generate --spec "$OUT/project.yml" --project-root . --project . \
-        >"$OUT/xcodegen.log" 2>&1)
+        >"$OUT/xcodegen.log" 2>&1) || failed xcodegen "$OUT/xcodegen.log"
     # As Tauri's build does, into the plist xcodegen wrote: the file types of
     # tauri.conf.json (`fileAssociations`), then Info.ios.plist over it.
     python3 - "$APPLE/studyanalyzer_iOS/Info.plist" src-tauri/Info.ios.plist \

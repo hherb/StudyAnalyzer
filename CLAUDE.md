@@ -14,10 +14,11 @@ model settings and API keys in the OS keychain), and Phase 2c's: the PICO tab
 by the paper's own spans), and Phase 2d's: the hand-off file and link, single
 instance, and file grants (the webview never holds a path). Phase 4's first
 iOS step exists (design
-[2027-01-01](docs/superpowers/specs/2027-01-01-ios-design.md)): the Xcode
-project in `src-tauri/gen/apple`, the calls into iOS in `src-tauri/src/phone/`,
-and `scripts/ios.sh` to build for the simulator or a phone. bmlib is a git
-dependency pinned by `rev` in the root `Cargo.toml`. The source of truth is
+[2027-01-01](docs/superpowers/specs/2027-01-01-ios-design.md)): what the
+Xcode project is generated from in `src-tauri/gen/apple` (`project.yml` and
+sources), the calls into iOS in `src-tauri/src/phone/`, and `scripts/ios.sh`
+to build for the simulator or a phone. bmlib is a git dependency pinned by
+`rev` in the root `Cargo.toml`. The source of truth is
 [docs/superpowers/specs/2026-10-21-studyanalyzer-design.md](docs/superpowers/specs/2026-10-21-studyanalyzer-design.md);
 read it before any work. Items marked *decided* or *my call* are settled; §11
 lists what is left to the builder. Each phase (§9) gets its own implementation

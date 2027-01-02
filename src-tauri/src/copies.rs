@@ -1,4 +1,4 @@
-//! The copies iOS makes of files handed to the app (design 2027-01-01, §6).
+//! The copies iOS makes of files handed to the app (design 2027-01-01, §5).
 //! A file picked in the Files dialog or opened with the app is copied into
 //! the app's own folders by iOS, which never removes the copy. The app keeps
 //! what it needs in its own storage, so each copy is deleted once it is read,

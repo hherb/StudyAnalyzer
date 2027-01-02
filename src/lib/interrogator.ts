@@ -57,6 +57,11 @@ export function mobileDataPrompt(sizeBytes: number | null): string {
   return `This device is on mobile data. Download ${size}now? Keep StudyAnalyzer open until it is done.`;
 }
 
+/** What a press on *Download* does, given whether the device is on mobile data now: ask once more there, else download. */
+export function afterDownloadPress(expensiveNetwork: boolean): "ask" | "download" {
+  return expensiveNetwork ? "ask" : "download";
+}
+
 /** Where a provider's key comes from, as Settings shows it (never the key): *saved*, *from VAR*, or *none*. */
 export function keyStatus(p: ProviderInfo): string {
   if (p.key_source === "keychain") return "saved";

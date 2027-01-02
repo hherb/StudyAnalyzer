@@ -1194,7 +1194,10 @@ app's memory on a phone and the hand-off's peak (#70); both are owed
   `env(safe-area-inset-*)`, and the height follows `visualViewport`, so the
   keyboard shrinks the layout instead of covering it.
 - **A page iOS ended is loaded again**, and what is told once stays told once:
-  `take_interrupted` empties its list.
+  `take_interrupted` empties its list. The new page says once that it was
+  loaded again, and whether an answer is still being written
+  (`take_page_reloaded`): that answer goes on and is stored, so asking again
+  would pay for it twice.
 - **The *Original* tab draws only the pages near the view** and releases the
   rest (`pdfPages.ts`), on every platform.
 - **Providers on the same computer are not offered on a phone**
@@ -1206,18 +1209,24 @@ app's memory on a phone and the hand-off's peak (#70); both are owed
   are.
 - **A memory warning unloads the search model unless it is embedding**, and
   the next embedding call loads it again, also inside an answer that had
-  begun (`ModelSlot::unload_if_idle`, `SharedEmbedder`).
+  begun (`ModelSlot::unload_if_idle`, `SharedEmbedder`). After the exit's
+  unload nothing is loaded again (llama.cpp aborts at exit with a model
+  loaded).
 - **Mobile data.** `phone::network_is_expensive()` is what iOS calls
   expensive; until iOS has said, for at most two seconds, it counts as mobile
-  data. The model's download then asks once more (*Not now* declines). A
-  Retraction Watch download that is due is held: the index says it waits for a
-  network other than mobile data, which comes before an earlier failure; a
-  held refresh waits for the network alone, and the next Overview opened off
-  mobile data starts it. Nothing starts it unasked when the network changes.
+  data. The model's download then asks once more (*Not now* declines). One
+  begun on another network stops itself, and says so, once the device is on
+  mobile data: its retry would else fetch everything there unasked. Only
+  *Download on mobile data* lets a download go on there. A Retraction Watch
+  download that is due is held: the index says it waits for a network other
+  than mobile data, which comes before an earlier failure; a held refresh
+  waits for the network alone, and the next Overview opened off mobile data
+  starts it. Nothing starts it unasked when the network changes.
 - **Only work that stores nothing until it ends is named after a cut-off**: an
   answer and a PICO run, by a `settings` row each while they run
   (`running_work`). PRISMA and Evidence weight keep their finished parts. The
-  question goes back into its paper's box, once.
+  question goes back into its paper's box, once. A run that panics is taken
+  off the record: the app was not ended.
 - **A copy iOS made is deleted only where it really lies in an inbox**
   (canonical paths, so not through a link or `..`), as soon as it is read, or
   once its hand-off is stored. A launch clears what is older than an hour by

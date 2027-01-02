@@ -904,10 +904,11 @@ describe("the Rust↔TS contract", () => {
       api.modelWindow("m"),
       api.listModels("ollama"),
       api.embedderStatus(),
-      api.downloadEmbedder(onProgress),
+      api.downloadEmbedder(onProgress, false),
       api.cancelDownload(),
       api.pendingHandoffs(),
       api.takeInterrupted(),
+      api.takePageReloaded(),
       api.openHandoff(1),
       api.discardHandoff(1),
     ]);

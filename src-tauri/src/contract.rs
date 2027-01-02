@@ -249,10 +249,11 @@ fn commands() -> Value {
         "model_window": {"model": "string"},
         "list_models": {"provider": "string"},
         "embedder_status": {},
-        "download_embedder": {"onProgress": "channel"},
+        "download_embedder": {"onProgress": "channel", "mobileDataAgreed": "boolean"},
         "cancel_download": {},
         "pending_handoffs": {},
         "take_interrupted": {},
+        "take_page_reloaded": {},
         "open_handoff": {"id": "number"},
         "discard_handoff": {"id": "number"},
     })
@@ -262,7 +263,7 @@ fn commands() -> Value {
 /// `api.ts` must give `invoke` for it. A `Response` arrives as raw bytes, not
 /// JSON. A command returning a type not listed here fails [`returns`]: add it
 /// with the type the frontend receives.
-const RETURN_TYPES: [(&str, &str); 37] = [
+const RETURN_TYPES: [(&str, &str); 38] = [
     ("RetractionWatchStatus", "RetractionWatchStatus"),
     ("OpenOutcome", "OpenOutcome"),
     ("Vec<PaperSummary>", "PaperSummary[]"),
@@ -295,6 +296,7 @@ const RETURN_TYPES: [(&str, &str); 37] = [
     ("Option<GrantedFile>", "GrantedFile | null"),
     ("Vec<HandoffSummary>", "HandoffSummary[]"),
     ("Vec<Interrupted>", "Interrupted[]"),
+    ("Option<bool>", "boolean | null"),
     ("LibraryStatus", "LibraryStatus"),
     ("Option<LibrarySettled>", "LibrarySettled | null"),
     ("Option<Changed>", "Changed | null"),

@@ -100,7 +100,6 @@ fn report_startup_failure(app: &tauri::AppHandle, error: &dyn std::error::Error)
     });
 }
 
-/// Creates the app's directories, opens the database and registers the state.
 /// The folders iOS copies handed-over files into (`copies::inboxes`, none
 /// off iOS), logged once per launch. With the app's folder unknown there are
 /// none, which is logged: the copies are then kept.
@@ -120,6 +119,7 @@ fn phone_inboxes(app: &tauri::App) -> Vec<std::path::PathBuf> {
     }
 }
 
+/// Creates the app's directories, opens the database and registers the state.
 fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     let cache_dir = app.path().app_cache_dir()?;
@@ -159,6 +159,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
         interrupted: Mutex::new(interrupted),
+        page_ended: Default::default(),
         inboxes: phone_inboxes(app),
     };
     if let Some(models) = state.embedder.path().parent() {
@@ -307,6 +308,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         commands::cancel_download,
         commands::pending_handoffs,
         commands::take_interrupted,
+        commands::take_page_reloaded,
         commands::open_handoff,
         commands::discard_handoff,
     ]
@@ -728,10 +730,15 @@ fn is_logged(record: &log::Metadata) -> bool {
 
 /// Loads the page again after the system ended the web page's process, as iOS
 /// does when memory is short (macOS can too); the window would otherwise stay
-/// blank. What the page held in memory is lost; what the app stored is not.
+/// blank. What the page held in memory is lost; what the app stored is not,
+/// and work that runs goes on. The new page is told (`take_page_reloaded`).
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 fn page_ended<R: Runtime>(webview: &tauri::Webview<R>) {
     log::warn!("the system ended the web page's process; loading the page again");
+    if let Some(s) = webview.try_state::<AppState>() {
+        s.page_ended
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
     if let Err(e) = webview.reload() {
         log::error!("the page could not be loaded again: {e}");
     }
@@ -754,20 +761,22 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(second_instance));
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     let builder = builder.on_web_content_process_terminate(page_ended);
+    let log = tauri_plugin_log::Builder::default()
+        .filter(is_logged)
+        .max_file_size(LOG_FILE_BYTES)
+        .rotation_strategy(RotationStrategy::KeepSome(LOG_FILES_KEPT))
+        .targets([
+            Target::new(TargetKind::Stdout),
+            Target::new(TargetKind::LogDir { file_name: None }),
+        ]);
+    // On a phone the plugin's lines carry neither time nor level unless a
+    // timezone is named.
+    #[cfg(mobile)]
+    let log = log.timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseUtc);
     match builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_log::Builder::default()
-                .filter(is_logged)
-                .max_file_size(LOG_FILE_BYTES)
-                .rotation_strategy(RotationStrategy::KeepSome(LOG_FILES_KEPT))
-                .targets([
-                    Target::new(TargetKind::Stdout),
-                    Target::new(TargetKind::LogDir { file_name: None }),
-                ])
-                .build(),
-        )
+        .plugin(log.build())
         .setup(|app| {
             // A failure is shown to the user; on desktop the windows, which have
             // no state, stay hidden until the dialog exits the app.

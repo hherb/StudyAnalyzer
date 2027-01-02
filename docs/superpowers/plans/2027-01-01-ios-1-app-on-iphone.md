@@ -442,3 +442,10 @@ Tasks 1 to 8 are built; Task 9's phone checks are owed
 - **Task 9.** A signed release build is made and checked for its application
   identifier; it is not installed. bmlib #1006 is filed. The measurements and
   the checks with the maintainer are owed.
+- **After the whole-branch review.** A download begun off mobile data stops
+  itself once the device is on it (`download_embedder` takes the user's yes).
+  A page the system reloaded says so, with whether an answer still runs
+  (`take_page_reloaded`). Nothing is loaded after the exit's unload. A run
+  that panics is taken off the record (Task 7 left its row). *Download* is
+  dead while the network is read. `scripts/ios.sh` honours
+  `CARGO_TARGET_DIR`. A phone's log lines carry time and level.
