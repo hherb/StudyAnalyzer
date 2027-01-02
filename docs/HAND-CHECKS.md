@@ -10,6 +10,17 @@ it filed an issue); add new ones at the top.
 Each check runs in `pnpm tauri dev` (which `pnpm dev` also starts) unless it
 names another build.
 
+- **On the iPhone, once step 3 (the library) is built: bmlib's rule for the
+  picked folder** (bmlib #1009, plan `2027-01-02-ios-2-bmlib-library-folder.md`;
+  no app calls it yet). [ ] A first pick of *On My iPhone* makes
+  `Paper library` there and says a library was made; [ ] a second app that
+  picks *On My iPhone*, or `Paper library` itself, says it uses the one that
+  is there; [ ] picking the `papers` folder of a library that holds a paper is
+  refused in words; [ ] picking an **empty** folder inside the other app's
+  library: note whether it is refused. Expected: it is not, since iOS hides
+  the folders above the picked one, and the app says it made a new library.
+  If it *is* refused, bmlib's DECISIONS (*A folder picked on a phone*) and its
+  HANDOVER say otherwise and want correcting.
 - **On the iPhone: phase 4's step 1** (plan
   `2027-01-01-ios-1-app-on-iphone.md`, Task 9; nothing of it has run on a
   phone). Build and install with `scripts/ios.sh phone` and

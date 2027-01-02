@@ -1,8 +1,8 @@
 # HANDOVER
 
-_Last updated: 2027-01-02 (this session: phase 4's iOS design, approved, the
-test it rests on, and its step 1 built, not yet run on a phone). Earlier
-sessions are in git history._
+_Last updated: 2027-01-02 (this session: iOS step 2, bmlib's rule for the
+library's folder, built as bmlib PR #1010; step 1 is merged, not yet run on a
+phone). Earlier sessions are in git history._
 
 Working notes: what is in flight, what is next and what the maintainer
 owes. The calls later work builds on are in `docs/DECISIONS.md` (read it
@@ -180,9 +180,9 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is built and
-   reviewed, in **PR #254** (open; it holds the design's PR #253 too; what
-   the review left is #255). The plan is
+1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is merged (**PR
+   #254**, with the design's PR #253; what its reviews left is #255). The
+   plan is
    `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md` (Tasks 1 to 8),
    the calls are in DECISIONS, *Phase 4*: an iOS project, the screen on a
    phone, Q8_0 and hosted models only, the screen kept on and the model
@@ -196,14 +196,43 @@ Each merged phase's full notes are in git history (this file before
    so the developer account is not touched; `tauri ios build` itself has not
    been run on a device build.
 
-   Then, by the design (`docs/superpowers/specs/2027-01-01-ios-design.md`,
-   §9): bmlib's rule for the library's folder, StudyAnalyzer's library on iOS,
-   MedicalFactChecker's, and *Open in StudyAnalyzer* on iOS. That two apps can
-   share a folder was tried on the maintainer's iPhone
+   **Step 2, bmlib's rule for the library's folder, is built**: bmlib **PR
+   #1010** (open; bmlib #1009; plan
+   `2027-01-02-ios-2-bmlib-library-folder.md`). `Library::open_in` takes the
+   folder the user picked: it is the library if it holds the marker, else its
+   `Paper library` is, else that folder is made; `Chosen::made` says which.
+   `Library::find_in` does the same without ever making one, for the bookmark
+   resumed at launch. Both are in `bmlib-ffi` for MedicalFactChecker. A folder
+   seen to lie inside a library is refused: one above it holds the marker, or
+   a library's record shows it to be a `papers/`, a paper's folder, the
+   Retraction Watch folder or a `records/`. To see that, bmlib reads only
+   `.json` files of at most 1 MiB, in the picked folder and in folders named
+   `records`, since *On My iPhone* holds every app's files. **Not seen on a
+   phone**: iOS is expected to hide the folders above a picked one, so there a
+   folder inside another app's library with no record in it (an *empty*
+   `papers/`) is not refused (`docs/HAND-CHECKS.md`, first entry).
+
+   **Then**, by the design (`docs/superpowers/specs/2027-01-01-ios-design.md`,
+   §9): step 3, StudyAnalyzer's library on iOS (§4: the folder picker and the
+   bookmark, `open_in` after a pick and `find_in` at launch and on coming to
+   the front, the two messages, the two refusals); then MedicalFactChecker's,
+   and *Open in StudyAnalyzer* on iOS. Step 3 starts with the re-pin below.
+   That two apps can share a folder was tried on the maintainer's iPhone
    (`spikes/library-phone/FINDINGS.md`). **Still owed by that test, before step
    3**: open both test apps after the next restart of the phone; then delete
    *Library A* and open *Library B*. After that `phone.sh remove` and delete
    the folder *Paper library test* in Files.
+
+   **Re-pin bmlib before 2027-01-14** (its own PR, once bmlib PR #1010 is
+   merged). bmlib 0.16.0 (crate 0.7.0, released 2027-01-02) is not in our pin.
+   OpenAI ends `gpt-4o`, `gpt-4o-mini`, `gpt-4.1` and `gpt-4.1-mini` that day
+   and the pinned bmlib can talk to none of their successors, so a reader who
+   chose OpenAI has no working model after it. With the re-pin: a stored
+   choice of one of those four moves to another model, in words; the default
+   models of OpenAI and DeepSeek now think before they answer (slower and
+   dearer); a call's cost may be unknown (we show no cost). bmlib's HANDOVER
+   (*OpenAI after 2027-01-14*, *What a call costs*, *DeepSeek thinks*) lists
+   what a downstream app owes. v0.3.0 has the old pin, so a release follows.
 
    Known and not done in step 1: the model's download starts over after a
    break (bmlib #1006), and one ended with the app leaves its partial file
