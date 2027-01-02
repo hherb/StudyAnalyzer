@@ -228,14 +228,28 @@ fn spawn_receive<R: Runtime>(
 /// Receives the hand-off file at `path`, read at most one byte past
 /// `MAX_HANDOFF_BYTES` (a failure to read is stored as the refusal). `route`
 /// names how it came ("an opened file", "a command-line argument", "a drop")
-/// for the log and any failure shown.
+/// for the log and any failure shown. A copy iOS made of the file is deleted
+/// once the hand-off is stored ([`receive_copy`]).
 pub fn receive_file<R: Runtime>(app: &AppHandle<R>, path: PathBuf, route: &'static str) {
-    spawn_receive(app, route, move |db| {
-        let read = read_chosen_file(&path, MAX_HANDOFF_BYTES)
-            .map(|(_, bytes)| bytes)
-            .map_err(|e| e.message);
-        receive(db, read)
-    });
+    // Without the state nothing is stored, so nothing is deleted either.
+    let inboxes = app
+        .try_state::<AppState>()
+        .map(|s| s.inboxes.clone())
+        .unwrap_or_default();
+    spawn_receive(app, route, move |db| receive_copy(db, &path, &inboxes));
+}
+
+/// Reads and stores the hand-off file at `path` ([`receive`]), then deletes
+/// it if it is a copy iOS made (it lies in one of `inboxes`). One that could
+/// not be stored is kept: the next launch clears it
+/// (`copies::clear_left_over`).
+fn receive_copy(db: &mut dyn Db, path: &Path, inboxes: &[PathBuf]) -> Result<i64, StoreError> {
+    let read = read_chosen_file(path, MAX_HANDOFF_BYTES)
+        .map(|(_, bytes)| bytes)
+        .map_err(|e| e.message);
+    let id = receive(db, read)?;
+    crate::copies::delete_copy(path, inboxes);
+    Ok(id)
 }
 
 /// The route of a `studyanalyzer://` link, for the log and any failure shown.
@@ -315,6 +329,28 @@ mod tests {
     use super::*;
     use studyanalyzer_core::handoff_store::pending_handoffs;
     use studyanalyzer_core::store::open_memory_store;
+
+    /// A hand-off file that is a copy iOS made is deleted once the hand-off
+    /// is stored; when it could not be stored the copy is kept, for the next
+    /// launch to clear.
+    #[test]
+    fn a_stored_hand_off_deletes_its_copy() {
+        let inbox = std::env::temp_dir().join(format!("sa-inbox-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&inbox).unwrap();
+        let copy = inbox.join("paper.studyanalyzer");
+        let inboxes = std::slice::from_ref(&inbox);
+        let file = br#"{"format":"studyanalyzer-handoff","version":1,"sender":"MFC","identifiers":{"pmid":"123"}}"#;
+        std::fs::write(&copy, file).unwrap();
+        // A database with no tables: nothing can be stored in it.
+        let mut bare = bmlib::db::open_memory().unwrap();
+        assert!(receive_copy(&mut bare, &copy, inboxes).is_err());
+        assert!(copy.exists(), "not stored, so kept");
+        let mut db = open_memory_store().unwrap();
+        receive_copy(&mut db, &copy, inboxes).unwrap();
+        assert!(!copy.exists());
+        assert_eq!(pending_handoffs(&mut db).unwrap().len(), 1);
+        std::fs::remove_dir_all(&inbox).unwrap();
+    }
 
     /// A valid file is stored as a hand-off, not a refusal.
     #[test]

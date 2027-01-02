@@ -8,6 +8,7 @@ mod appraisal_commands;
 mod commands;
 #[cfg(test)]
 mod contract;
+mod copies;
 mod error;
 mod evidence_commands;
 mod grants;
@@ -25,7 +26,9 @@ use std::sync::Mutex;
 
 use bmlib::secrets::KeyBundle;
 use studyanalyzer_core::bookmark::Access;
-use studyanalyzer_core::config::{DB_FILE_NAME, KEYCHAIN_SERVICE, LOG_FILES_KEPT, LOG_FILE_BYTES};
+use studyanalyzer_core::config::{
+    DB_FILE_NAME, KEYCHAIN_SERVICE, LEFT_OVER_COPY_AGE, LOG_FILES_KEPT, LOG_FILE_BYTES,
+};
 use studyanalyzer_core::library::{SettleFailed, Settled};
 use studyanalyzer_core::library_setting::{self, Resumed};
 use studyanalyzer_core::store::open_store;
@@ -98,6 +101,25 @@ fn report_startup_failure(app: &tauri::AppHandle, error: &dyn std::error::Error)
 }
 
 /// Creates the app's directories, opens the database and registers the state.
+/// The folders iOS copies handed-over files into (`copies::inboxes`, none
+/// off iOS), logged once per launch. With the app's folder unknown there are
+/// none, which is logged: the copies are then kept.
+fn phone_inboxes(app: &tauri::App) -> Vec<std::path::PathBuf> {
+    match app.path().home_dir() {
+        Ok(home) => {
+            let inboxes = copies::inboxes(&home, &app.config().identifier);
+            if !inboxes.is_empty() {
+                log::info!("copies of files handed to the app are deleted from {inboxes:?}");
+            }
+            inboxes
+        }
+        Err(e) => {
+            log::warn!("the app's folder is unknown, so copies iOS makes of files are kept: {e}");
+            Vec::new()
+        }
+    }
+}
+
 fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     let cache_dir = app.path().app_cache_dir()?;
@@ -137,12 +159,14 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
         interrupted: Mutex::new(interrupted),
+        inboxes: phone_inboxes(app),
     };
     if let Some(models) = state.embedder.path().parent() {
         phone::keep_out_of_backup(models);
     }
     std::fs::create_dir_all(state.scratch_dir())?;
     clear_scratch(&state.scratch_dir());
+    copies::clear_left_over(&state.inboxes, LEFT_OVER_COPY_AGE);
     std::fs::create_dir_all(state.fulltext_dir())?;
     app.manage(state);
     Ok(())

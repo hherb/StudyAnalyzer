@@ -442,6 +442,11 @@ pub const LOCAL_MODELS: bool = !cfg!(any(target_os = "ios", target_os = "android
 /// network counts as mobile data: a large download asks or waits.
 pub const NETWORK_ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// How long a file iOS copied into the app may lie in its inbox before a
+/// launch deletes it (design 2027-01-01, §6). Long enough that a file being
+/// opened at launch is never taken for one left behind.
+pub const LEFT_OVER_COPY_AGE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
 /// The folder under app storage the embedding model is kept in.
 pub const EMBEDDER_SUBDIR: &str = "models";
 

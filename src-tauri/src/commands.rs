@@ -234,6 +234,17 @@ pub async fn pick_file<R: Runtime>(app: AppHandle<R>) -> Result<Option<GrantedFi
     .await
 }
 
+/// Reads the file behind `grant` as an open request, spending the grant
+/// ([`granted_path`]). A copy iOS made of the file is deleted once it is
+/// read, and also when it cannot be read: the grant is spent either way, and
+/// the request holds the bytes.
+fn granted_request(s: &AppState, grant: u64) -> Result<OpenRequest, CommandError> {
+    let path = granted_path(s, grant)?;
+    let request = read_for_open(&path);
+    crate::copies::delete_copy(&path, &s.inboxes);
+    request
+}
+
 /// Opens a file the user chose or dropped, by its grant.
 #[tauri::command]
 pub async fn open_file<R: Runtime>(
@@ -241,7 +252,7 @@ pub async fn open_file<R: Runtime>(
     grant: u64,
 ) -> Result<OpenOutcome, CommandError> {
     blocking(app, move |s| {
-        let req = read_for_open(&granted_path(s, grant)?)?;
+        let req = granted_request(s, grant)?;
         with_context(s, None, |ctx| Ok(open::open(ctx, req)?))
     })
     .await
@@ -437,7 +448,7 @@ pub async fn attach_file<R: Runtime>(
     grant: u64,
 ) -> Result<OpenOutcome, CommandError> {
     blocking(app, move |s| {
-        let req = read_for_open(&granted_path(s, grant)?)?;
+        let req = granted_request(s, grant)?;
         with_context(s, None, |ctx| Ok(open::attach(ctx, &paper_id, req)?))
     })
     .await
@@ -1946,6 +1957,42 @@ pub(crate) mod tests {
         }));
         assert!(unwound.is_err());
         assert!(with_claim(&slot, slot.try_begin(), PICO_RUNNING, |_| Ok(())).is_ok());
+    }
+
+    /// A granted file that is a copy iOS made is deleted once it is read, and
+    /// also when it cannot be read: its grant is spent either way. The
+    /// user's own file (no inboxes, as off iOS) is left where it is.
+    #[test]
+    fn a_granted_copy_is_deleted_once_read() {
+        let (mut s, dir) = temp_state();
+        let inbox = dir.join("Inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let (copy, large) = (inbox.join("paper.pdf"), inbox.join("large.pdf"));
+        std::fs::write(&copy, b"%PDF-1.4").unwrap();
+        std::fs::File::create(&large)
+            .unwrap()
+            .set_len(MAX_PDF_BYTES as u64 + 1)
+            .unwrap();
+        let grant = |s: &AppState, path: &Path| s.grants.replace(vec![path.to_path_buf()])[0].id;
+
+        let own = grant(&s, &copy);
+        assert!(granted_request(&s, own).is_ok());
+        assert!(copy.exists(), "no inboxes: the user's own file");
+
+        s.inboxes = vec![inbox.clone()];
+        let id = grant(&s, &copy);
+        assert!(matches!(
+            granted_request(&s, id),
+            Ok(OpenRequest::File { name: Some(name), bytes }) if name == "paper.pdf" && bytes == b"%PDF-1.4"
+        ));
+        assert!(!copy.exists());
+        let id = grant(&s, &large);
+        assert_eq!(
+            granted_request(&s, id).unwrap_err().kind,
+            ErrorKind::TooLarge
+        );
+        assert!(!large.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Work is on record while it runs and no longer once it ends, whether

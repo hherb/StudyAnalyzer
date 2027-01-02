@@ -102,6 +102,9 @@ pub struct AppState {
     /// The work that was running when the app was last ended, read at
     /// launch, until the page takes it (`take_interrupted`).
     pub interrupted: Mutex<Vec<Interrupted>>,
+    /// The folders iOS copies handed-over files into (`copies::inboxes`):
+    /// a file read from one is deleted. Empty off iOS.
+    pub inboxes: Vec<PathBuf>,
 }
 
 /// This installation's label in the shared library's records: the app and
@@ -365,6 +368,7 @@ impl AppState {
             library_launch_note: Mutex::new(None),
             retraction: RetractionSlot::default(),
             interrupted: Mutex::new(Vec::new()),
+            inboxes: Vec::new(),
         }
     }
 
