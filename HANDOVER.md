@@ -180,9 +180,11 @@ Each merged phase's full notes are in git history (this file before
 
 ## Next
 
-1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is built (plan
+1. **Phase 4 (iPhone/iPad), step 1, on the phone.** The step is built and
+   reviewed, in **PR #254** (open; it holds the design's PR #253 too; what
+   the review left is #255). Plan
    `docs/superpowers/plans/2027-01-01-ios-1-app-on-iphone.md`, Tasks 1 to 8;
-   the calls are in DECISIONS, *Phase 4*): an iOS project, the screen on a
+   the calls are in DECISIONS, *Phase 4*: an iOS project, the screen on a
    phone, Q8_0 and hosted models only, the screen kept on and the model
    unloaded on a memory warning, mobile data, interrupted work named, and the
    copies iOS makes deleted. CI lints the Rust for iOS. It runs in the iOS
