@@ -22,8 +22,10 @@ names another build.
     the status bar's clock on the light-blue bar was hard to read in the
     simulator); [ ] rotation, also with the keyboard up; [ ] the keyboard does
     not cover the question box, and the page does not stay scrolled after it
-    goes; [ ] no *drop a file* hint; [ ] an iPad: the split layout, and
-    *Chat | Paper* when narrow.
+    goes; [ ] no *drop a file* hint; [ ] held upright, a paper's tabs take two
+    or three rows and every one can be tapped, *Interrogator* included (the
+    row used to run off both sides), and the page does not pan sideways;
+    [ ] an iPad: the split layout, and *Chat | Paper* when narrow.
   - Reading and asking: [ ] save a model key, swipe the app away, open it and
     ask (the key is read back from the keychain); [ ] Settings offers no
     Ollama or oMLX; [ ] open a paper from Files, by identifier and by paste;
@@ -37,7 +39,8 @@ names another build.
     [ ] with Wi-Fi off, *Download* asks once more (*Download on mobile data*,
     *Not now*), and *Not now* downloads nothing; [ ] start the download on
     Wi-Fi and turn Wi-Fi off: it stops and says the device is on mobile data,
-    and *Download* then asks; [ ] with an email set and no
+    and *Download* then asks; [ ] press *Download* and at once *Cancel*: the
+    offer closes and nothing downloads; [ ] with an email set and no
     Retraction Watch copy, on mobile data the Overview says it waits for a
     network other than mobile data, and back on Wi-Fi the next Overview opened
     downloads it.
@@ -45,11 +48,15 @@ names another build.
     (auto-lock at 30 seconds) and locks again after; [ ] leave the app during
     an answer for a minute and come back: it finished or goes on, and the log
     has *the app left the front with work running* and *is given back*;
-    [ ] leave it for ten minutes: what came back is an error like any failed
-    request, and nothing is shown as complete that is not; [ ] swipe the app
-    away during an answer: the next launch names the paper, and opening it
-    puts the question back in its box; [ ] the same for PICO (*Open the paper
-    to start it again*).
+    [ ] ask about a long paper that needs the search model and leave the app
+    for five seconds **while it is indexing**: the answer follows, or the
+    error can be understood (#255 expects "Could not find passages … norm is
+    below 1e-12", as iOS refuses GPU work from an app not in front; note which
+    on #255); [ ] leave it for ten minutes: what came back is an error like
+    any failed request, and nothing is shown as complete that is not;
+    [ ] swipe the app away during an answer: the next launch names the paper,
+    and opening it puts the question back in its box; [ ] the same for PICO
+    (*Open the paper to start it again*).
   - Files: [ ] after a PDF was opened from Files, `tmp/…-Inbox` in the app's
     container is empty; [ ] a `.studyanalyzer` file opened with the app from
     Files is received, and `Documents/Inbox` is empty after.

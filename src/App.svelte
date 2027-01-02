@@ -399,7 +399,11 @@
       .then((answering) => {
         if (answering !== null) noteHandoff(reloadedLine(answering));
       })
-      .catch((e) => api.logFailure("page reloaded", api.toCommandError(e)));
+      .catch((e) => {
+        const err = api.toCommandError(e);
+        api.logFailure("page reloaded", err);
+        noteHandoff(`Whether the system loaded the page again could not be read: ${err.message}`);
+      });
     let unlisten: (() => void) | undefined;
     let unlistenHandoff: (() => void) | undefined;
     // Subscribed before the first listing: an arrival between the two is then not lost.

@@ -101,18 +101,22 @@ pub fn ended(db: &mut dyn Db, work: &Work) -> Result<(), StoreError> {
 /// The work that began and never ended, the answer first, and forgets it: a
 /// second call gives nothing. Call it once at launch, before any work can
 /// begin. A row that cannot be read is removed and logged; work on a paper
-/// that is no longer stored is left out.
+/// that is no longer stored is left out. The rows are forgotten only once
+/// all of them are read: a failure before that keeps them for the next
+/// launch. A row that cannot be forgotten is logged, and its work is named
+/// again at the next launch.
 ///
 /// # Errors
 ///
-/// A database failure.
+/// A database failure while reading; nothing is forgotten then.
 pub fn interrupted(db: &mut dyn Db) -> Result<Vec<Interrupted>, StoreError> {
     let mut out = Vec::new();
+    let mut read = Vec::new();
     for key in [RUNNING_ANSWER_KEY, RUNNING_PICO_KEY] {
         let Some(row) = get_setting(db, key)? else {
             continue;
         };
-        delete_setting(db, key)?;
+        read.push(key);
         let work = match serde_json::from_str::<Work>(&row) {
             Ok(work) if work.key() == key => work,
             Ok(_) => {
@@ -138,6 +142,11 @@ pub fn interrupted(db: &mut dyn Db) -> Result<Vec<Interrupted>, StoreError> {
             paper_id,
             question,
         });
+    }
+    for key in read {
+        if let Err(e) = delete_setting(db, key) {
+            log::error!("the record of running work in {key} could not be removed: {e}");
+        }
     }
     Ok(out)
 }
@@ -271,6 +280,21 @@ mod tests {
         began(&mut db, &answer("no-such-paper", "q")).unwrap();
         assert!(interrupted(&mut db).unwrap().is_empty());
         assert_eq!(get_setting(&mut db, RUNNING_ANSWER_KEY).unwrap(), None);
+    }
+
+    /// A failure while reading forgets nothing: the next launch names the
+    /// work.
+    #[test]
+    fn a_failed_read_keeps_the_rows() {
+        let mut db = open_memory_store().unwrap();
+        let (a, b) = (paper(&mut db, "A"), paper(&mut db, "B"));
+        began(&mut db, &answer(&a, "q")).unwrap();
+        began(&mut db, &Work::Pico { paper_id: b }).unwrap();
+        // With the table of papers away, looking a paper up fails.
+        execute(&mut db, "ALTER TABLE papers RENAME TO papers_away", &[]).unwrap();
+        assert!(interrupted(&mut db).is_err());
+        execute(&mut db, "ALTER TABLE papers_away RENAME TO papers", &[]).unwrap();
+        assert_eq!(interrupted(&mut db).unwrap().len(), 2);
     }
 
     /// The webview is sent the kind as `answer` or `pico`.

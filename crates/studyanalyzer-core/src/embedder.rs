@@ -149,8 +149,8 @@ impl<E> ModelSlot<E> {
     /// Whether the embedder is loaded, loading it first when its file is on
     /// disk and passes its size and checksum check (about 1 s per GB, so call
     /// it on first need, not to show status). A file that fails the check is
-    /// left for [`ModelSlot::download`], which replaces it: false then, and
-    /// when there is no file.
+    /// left for [`ModelSlot::download`], which replaces it: false then, when
+    /// there is no file, and after the exit's [`ModelSlot::unload`].
     ///
     /// # Errors
     /// [`EmbedderError::Check`] when the file cannot be read;
@@ -187,8 +187,9 @@ impl<E> ModelSlot<E> {
     }
 
     /// Downloads the model from `url` into its directory (bmlib verifies it
-    /// and keeps nothing unverified), then loads it. Network and disk faults
-    /// are retried `attempts` times with backoff from `base_delay`.
+    /// and keeps nothing unverified), then loads it (not after the exit's
+    /// [`ModelSlot::unload`]). Network and disk faults are retried
+    /// `attempts` times with backoff from `base_delay`.
     /// `on_progress(done, total)` sees every block; setting `stop` cancels.
     ///
     /// # Errors
@@ -230,10 +231,10 @@ impl<E> ModelSlot<E> {
         self.lock().take()
     }
 
-    /// Drops the embedder to give its memory back, unless it is embedding
-    /// right now: it never waits, so it is safe to call when the system asks
-    /// for memory. True when a model was unloaded. The next embedding call
-    /// loads it again, also one of an answer that had begun.
+    /// Drops the embedder to give its memory back, unless it is embedding or
+    /// being loaded right now: it never waits, so it is safe to call when the
+    /// system asks for memory. True when a model was unloaded. The next
+    /// embedding call loads it again, also one of an answer that had begun.
     pub fn unload_if_idle(&self) -> bool {
         match self.slot.try_lock() {
             Ok(mut guard) => guard.take().is_some(),

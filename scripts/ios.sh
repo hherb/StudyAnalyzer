@@ -34,7 +34,8 @@ failed() {
 }
 
 # Builds the unsigned app: $1 the Rust target, $2 the Xcode configuration
-# (debug or release), $3 the SDK, $4 the destination. Prints nothing but errors.
+# (debug or release), $3 the SDK, $4 the destination. Prints nothing to stdout;
+# cargo's progress and the errors go to stderr.
 build() {
     local target=$1 configuration=$2 sdk=$3 destination=$4
     local profile=()
@@ -52,14 +53,16 @@ build() {
     # (done above), under another name so that Tauri's own project is kept.
     sed -e 's/^name: studyanalyzer$/name: unsigned/' -e '/^    preBuildScripts:/,$d' \
         "$APPLE/project.yml" >"$OUT/project.yml"
-    grep -q '^name: unsigned$' "$OUT/project.yml"
+    grep -q '^name: unsigned$' "$OUT/project.yml" ||
+        failed "renaming the project" "$OUT/project.yml"
     if grep -q 'preBuildScripts' "$OUT/project.yml"; then
         failed "taking Tauri's build phase out of the project" "$OUT/project.yml"
     fi
     (cd "$APPLE" && xcodegen generate --spec "$OUT/project.yml" --project-root . --project . \
         >"$OUT/xcodegen.log" 2>&1) || failed xcodegen "$OUT/xcodegen.log"
-    # As Tauri's build does, into the plist xcodegen wrote: the file types of
-    # tauri.conf.json (`fileAssociations`), then Info.ios.plist over it.
+    # As Tauri's build does, into the plist xcodegen wrote: the version and
+    # the file types (`fileAssociations`) of tauri.conf.json, then
+    # Info.ios.plist over it.
     python3 - "$APPLE/studyanalyzer_iOS/Info.plist" src-tauri/Info.ios.plist \
         src-tauri/tauri.conf.json <<'MERGE'
 import json, plistlib, sys
@@ -67,7 +70,10 @@ generated, ours, conf = sys.argv[1:4]
 with open(generated, "rb") as f:
     merged = plistlib.load(f)
 with open(conf, encoding="utf-8") as f:
-    associations = json.load(f)["bundle"].get("fileAssociations", [])
+    conf = json.load(f)
+# The version is tauri.conf.json's, not the one written in project.yml.
+merged["CFBundleShortVersionString"] = merged["CFBundleVersion"] = conf["version"]
+associations = conf["bundle"].get("fileAssociations", [])
 documents, exported = [], []
 for a in associations:
     document = {
@@ -108,7 +114,6 @@ MERGE
 # Signs the device build with PROFILE. The app's identifier in the signature
 # is what the keychain goes by: without it every key call fails.
 sign() {
-    : "${PROFILE:?set PROFILE to a development .mobileprovision that covers $BUNDLE_ID}"
     local team entitlements="$OUT/entitlements.plist"
     team=$(security cms -D -i "$PROFILE" | plutil -extract TeamIdentifier.0 raw -o - -)
     cp "$PROFILE" "$PHONE_APP/embedded.mobileprovision"
@@ -119,7 +124,7 @@ sign() {
     plutil -insert get-task-allow -bool YES "$entitlements"
     if [ -d "$PHONE_APP/Frameworks" ]; then
         find "$PHONE_APP/Frameworks" -mindepth 1 -maxdepth 1 \
-            -exec codesign --force --sign "Apple Development" {} \;
+            -exec codesign --force --sign "Apple Development" {} +
     fi
     codesign --force --sign "Apple Development" --entitlements "$entitlements" "$PHONE_APP"
     codesign --verify --strict "$PHONE_APP"
@@ -131,6 +136,7 @@ sim)
     echo "$OUT/dd/Build/Products/debug-iphonesimulator/StudyAnalyzer.app"
     ;;
 phone)
+    : "${PROFILE:?set PROFILE to a development .mobileprovision that covers $BUNDLE_ID}"
     build aarch64-apple-ios release iphoneos 'generic/platform=iOS'
     sign
     echo "$PHONE_APP"

@@ -1551,7 +1551,9 @@ pub struct DownloadProgress {
     pub total: u64,
 }
 
-/// Whether the search model is downloaded: cheap, it neither hashes nor loads it.
+/// Whether the search model is downloaded (it neither hashes nor loads it),
+/// its size, and whether the device is on mobile data (on iOS this can wait
+/// up to `NETWORK_ANSWER_WAIT` for iOS's first word).
 #[tauri::command]
 pub async fn embedder_status<R: Runtime>(
     app: AppHandle<R>,
@@ -1726,6 +1728,27 @@ pub(crate) mod tests {
         };
         forget_launch_note(&s, &Err::<(), _>(switched));
         assert_eq!(note(&s), None);
+    }
+
+    /// A command counts as work that keeps the device awake for as long as
+    /// it runs, and no longer, also one that fails.
+    #[test]
+    fn a_command_keeps_the_device_awake_while_it_runs() {
+        use crate::phone::Awake;
+        let (s, _dir) = temp_state();
+        let (app, h) = mock_app(s);
+        app.manage(Awake::default());
+        let inner = h.clone();
+        let during = tauri::async_runtime::block_on(blocking(h.clone(), move |_| {
+            Ok(inner.state::<Awake>().working())
+        }));
+        assert!(during.unwrap());
+        assert!(!app.state::<Awake>().working());
+        let failed = tauri::async_runtime::block_on(blocking(h, |_| {
+            Err::<(), _>(CommandError::internal("x"))
+        }));
+        assert!(failed.is_err());
+        assert!(!app.state::<Awake>().working());
     }
 
     /// A mock app managing `s`, and its handle.

@@ -31,6 +31,7 @@ use studyanalyzer_core::config::{
 };
 use studyanalyzer_core::library::{SettleFailed, Settled};
 use studyanalyzer_core::library_setting::{self, Resumed};
+use studyanalyzer_core::running_work::{self, Interrupted};
 use studyanalyzer_core::store::open_store;
 use tauri::ipc::Invoke;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime};
@@ -119,6 +120,27 @@ fn phone_inboxes(app: &tauri::App) -> Vec<std::path::PathBuf> {
     }
 }
 
+/// The work the app was ended during (`running_work::interrupted`), logged.
+/// A failure to read it is logged and shown, and names nothing: the app
+/// starts all the same, and the record is kept for the next launch.
+fn interrupted_work(app: &AppHandle, db: &mut rusqlite::Connection) -> Vec<Interrupted> {
+    let interrupted = running_work::interrupted(db).unwrap_or_else(|e| {
+        handoff::show_error(
+            app,
+            format!("What was running when the app was last closed could not be read: {e}"),
+        );
+        Vec::new()
+    });
+    for work in &interrupted {
+        log::warn!(
+            "the app was ended while {:?} work on paper {} was running",
+            work.kind,
+            work.paper_id
+        );
+    }
+    interrupted
+}
+
 /// Creates the app's directories, opens the database and registers the state.
 fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
@@ -127,16 +149,6 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&data_dir)?;
     let mut db = open_store(&data_dir.join(DB_FILE_NAME))?;
     let (library_access, library_launch_note) = resume_library(&mut db);
-    // Read before any command can begin work of its own.
-    let interrupted = studyanalyzer_core::running_work::interrupted(&mut db)?;
-    for work in &interrupted {
-        log::warn!(
-            "the app was ended while {:?} work on paper {} was running",
-            work.kind,
-            work.paper_id
-        );
-    }
-    drop(db);
     let state = AppState {
         embedder: AppState::embedder_slot(&data_dir),
         data_dir,
@@ -158,7 +170,7 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         library_access: Mutex::new(library_access),
         library_launch_note: Mutex::new(library_launch_note),
         retraction: Default::default(),
-        interrupted: Mutex::new(interrupted),
+        interrupted: Default::default(),
         page_ended: Default::default(),
         inboxes: phone_inboxes(app),
     };
@@ -169,6 +181,10 @@ fn setup_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     clear_scratch(&state.scratch_dir());
     copies::clear_left_over(&state.inboxes, LEFT_OVER_COPY_AGE);
     std::fs::create_dir_all(state.fulltext_dir())?;
+    // Read last, as the read forgets the work: nothing after it can fail and
+    // lose what it names. Before any command can begin work of its own.
+    *lock(&state.interrupted) = interrupted_work(app.handle(), &mut db);
+    drop(db);
     app.manage(state);
     Ok(())
 }
@@ -740,7 +756,14 @@ fn page_ended<R: Runtime>(webview: &tauri::Webview<R>) {
             .store(true, std::sync::atomic::Ordering::SeqCst);
     }
     if let Err(e) = webview.reload() {
-        log::error!("the page could not be loaded again: {e}");
+        // The page is gone, so only a dialog of the system's can say it.
+        handoff::show_error(
+            webview.app_handle(),
+            format!(
+                "The system ended StudyAnalyzer's page, and it could not be loaded again ({e}). \
+                 Close the app and open it again."
+            ),
+        );
     }
 }
 

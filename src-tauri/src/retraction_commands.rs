@@ -72,7 +72,8 @@ pub struct RetractionSlot {
     /// email, so one is downloaded as soon as an email is set.
     pub waits_on_email: AtomicBool,
     /// Whether the last refresh held a download back because the device was
-    /// on mobile data, so it is made as soon as the device is not.
+    /// on mobile data, so the next Overview opened off mobile data makes it
+    /// (nothing watches the network).
     pub waits_on_network: AtomicBool,
 }
 
@@ -436,8 +437,7 @@ mod tests {
             s.waits_on_network.store(true, Ordering::SeqCst);
             s
         };
-        let waiting =
-            || IndexState::Unusable("waiting for a network other than mobile data".into());
+        let waiting = || IndexState::Unusable(WAITING_FOR_NETWORK.into());
         for retry_in in [Some(HOUR), Some(DUE), None] {
             assert!(!wants_refresh(
                 &held(waiting(), retry_in),
@@ -518,7 +518,7 @@ mod tests {
         refresh_with(&s, &Never, true, &|| {});
         assert!(matches!(
             &*lock(&s.retraction.index),
-            IndexState::Unusable(why) if why == "waiting for a network other than mobile data"
+            IndexState::Unusable(why) if why == WAITING_FOR_NETWORK
         ));
         assert_eq!(
             *lock(&s.retraction.status),
@@ -641,6 +641,18 @@ mod tests {
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+
+    /// A refresh held back on mobile data that fails once the network is
+    /// another is not wanted again at once either.
+    #[test]
+    fn a_failed_refresh_for_a_free_network_is_not_started_over() {
+        let (s, dir) = state_with_email();
+        s.retraction.waits_on_network.store(true, Ordering::SeqCst);
+        assert!(wants_refresh(&s.retraction, true, false, "2026-12-10"));
+        refresh_with(&s, &Panics, false, &|| {});
+        assert!(!wants_refresh(&s.retraction, true, false, "2026-12-10"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A panic's message is kept whether it was formatted or a literal;

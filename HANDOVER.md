@@ -206,10 +206,14 @@ Each merged phase's full notes are in git history (this file before
    the folder *Paper library test* in Files.
 
    Known and not done in step 1: the model's download starts over after a
-   break (bmlib #1006); nothing starts the Retraction Watch refresh by itself
+   break (bmlib #1006), and one ended with the app leaves its partial file
+   behind (bmlib #1008); nothing starts the Retraction Watch refresh by itself
    when the phone leaves mobile data (the next Overview opened does);
    Settings' hint about pulling a model for a local provider still shows on a
-   phone; the 1024-pixel icon has an alpha channel (a store matter, #20).
+   phone; the 1024-pixel icon has an alpha channel (a store matter; the store
+   itself waits on #20). What the two reviews of #254 left is **#255**; its
+   one item that may bite on a phone is leaving the app while a paper is being
+   indexed (read in the code only, so it is a hand check first).
 
    Still open beside it: the agreement view's hand check and a release, since
    v0.3.0 (2026-12-26) has none of it.

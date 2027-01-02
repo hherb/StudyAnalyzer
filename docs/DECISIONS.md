@@ -167,10 +167,11 @@ in flight and what is owed stays in `HANDOVER.md` (the hand checks in
 - **The Interrogator always shows** a paper with text; an unconfirmed text
   shows earlier conversations and `askBlockedNote`. `paper_view_at` shows
   the text an earlier conversation was held on.
-- **The embedder** (`embedder.rs`, `ModelSlot`): the pinned
-  `EMBEDDING_MODEL` (F16, 1.1 GB), downloaded with backoff, unloaded on
-  `RunEvent::Exit`; `needs_embedder` is the authority. The `embed` feature
-  pulls llama.cpp and CMake into every target (phase 4).
+- **The embedder** (`embedder.rs`, `ModelSlot`): the pinned `EMBEDDING_MODEL`
+  (F16, 1.1 GB; Q8_0, 0.6 GB on a phone or tablet), downloaded with backoff,
+  unloaded on `RunEvent::Exit` and, while idle, on an iOS memory warning;
+  `needs_embedder` is the authority. The `embed` feature pulls llama.cpp and
+  CMake into every target (phase 4).
 - **Keys**: bmlib's `KeyBundle::keyring(KEYCHAIN_SERVICE)`, one item
   `api-keys`, read once per launch; env var fallback
   (`llm_settings::key_source`); `keychain_advice(kind)` says what helps.
@@ -1170,7 +1171,7 @@ The builder's calls unless marked; the design is
 app's memory on a phone and the hand-off's peak (#70); both are owed
 (`docs/HAND-CHECKS.md`).
 
-- **The Xcode project is committed without what a build writes into it.**
+- **What the Xcode project is generated from is committed, not the project.**
   `src-tauri/gen/apple` holds `project.yml` and the sources; `*.xcodeproj` and
   the generated `Info.plist` are git-ignored, because a device build writes
   the builder's signing team into the first and every build merges
@@ -1202,35 +1203,40 @@ app's memory on a phone and the hand-off's peak (#70); both are owed
   rest (`pdfPages.ts`), on every platform.
 - **Providers on the same computer are not offered on a phone**
   (`LOCAL_MODELS`); a stored Ollama model says why, in words.
-- **Every command keeps the screen on while it runs** (`blocking` holds
-  `phone::keep_awake`'s guard), as does the Retraction Watch refresh. Leaving
-  the app with work running asks iOS for its extra time. The screen-on change
-  is not logged (two lines per command); the extra time and the memory warning
-  are.
+- **Every command that takes a while keeps the screen on while it runs**
+  (`blocking` holds `phone::keep_awake`'s guard; the commands that only stop
+  or cancel do not go through it), as does the Retraction Watch refresh.
+  Leaving the app with work running asks iOS for its extra time. The screen-on
+  change is not logged (two lines per command); the extra time and the memory
+  warning are.
 - **A memory warning unloads the search model unless it is embedding**, and
   the next embedding call loads it again, also inside an answer that had
   begun (`ModelSlot::unload_if_idle`, `SharedEmbedder`). After the exit's
   unload nothing is loaded again (llama.cpp aborts at exit with a model
   loaded).
 - **Mobile data.** `phone::network_is_expensive()` is what iOS calls
-  expensive; until iOS has said, for at most two seconds, it counts as mobile
-  data. The model's download then asks once more (*Not now* declines). One
-  begun on another network stops itself, and says so, once the device is on
-  mobile data: its retry would else fetch everything there unasked. Only
-  *Download on mobile data* lets a download go on there. A Retraction Watch
-  download that is due is held: the index says it waits for a network other
-  than mobile data, which comes before an earlier failure; a held refresh
-  waits for the network alone, and the next Overview opened off mobile data
-  starts it. Nothing starts it unasked when the network changes.
+  expensive. A call waits at most two seconds for iOS's first word; with none,
+  the network counts as mobile data, and the log says so. On mobile data the
+  model's download asks once more (*Not now* declines). One begun on another
+  network stops itself, and says so, once the device is on mobile data: its
+  retry would else fetch everything there unasked. Only *Download on mobile
+  data* lets a download go on there. A Retraction Watch download that is due
+  is held: the index says it waits for a network other than mobile data, which
+  comes before an earlier failure; a held refresh waits for the network alone,
+  and the next Overview opened off mobile data starts it. Nothing starts it
+  unasked when the network changes.
 - **Only work that stores nothing until it ends is named after a cut-off**: an
   answer and a PICO run, by a `settings` row each while they run
   (`running_work`). PRISMA and Evidence weight keep their finished parts. The
   question goes back into its paper's box, once. A run that panics is taken
-  off the record: the app was not ended.
+  off the record: the app was not ended. The launch reads the record last and
+  forgets it only once all of it is read; a read that fails is shown and does
+  not stop the app from starting.
 - **A copy iOS made is deleted only where it really lies in an inbox**
   (canonical paths, so not through a link or `..`), as soon as it is read, or
   once its hand-off is stored. A launch clears what is older than an hour by
   the file's change time, since a copy keeps its original's modification
   date. Off iOS there are no inboxes and nothing is deleted.
 - **The model's download starts over after a break** (bmlib #1006); on mobile
-  data the app says to keep it open.
+  data the app says to keep it open. One ended with the app leaves its partial
+  file in the models folder for good (bmlib #1008).

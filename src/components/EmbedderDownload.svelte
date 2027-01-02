@@ -35,6 +35,8 @@
   let progress = $state<api.DownloadProgress | null>(null);
   /** Counts downloads started, so a re-sent cancel never reaches a later download than the one it was pressed on. */
   let downloadCount = 0;
+  /** Whether the offer was closed (declined, or the screen left): a press still reading the network then downloads nothing. */
+  let gone = false;
 
   /** Logs and reports a failure. */
   function report(where: string, e: unknown) {
@@ -48,6 +50,9 @@
       .embedderStatus()
       .then((s) => (size = s.size_bytes))
       .catch((e) => report("embedder status", e));
+    return () => {
+      gone = true;
+    };
   });
 
   /** *Download*: reads the network again, and on mobile data asks once more instead of downloading. A failure to read it downloads nothing. */
@@ -64,6 +69,7 @@
     } finally {
       reading = false;
     }
+    if (gone) return;
     if (next === "ask") asking = true;
     else await download(false);
   }

@@ -1,4 +1,5 @@
-//! The calls into iOS (UIKit and Foundation through `objc2`), for [`super`].
+//! The calls into iOS (UIKit and Foundation through `objc2`; Network.framework
+//! and libdispatch declared by hand), for [`super`].
 
 use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr};
@@ -175,7 +176,9 @@ fn watch_network() {
         let monitor = nw_path_monitor_create();
         let queue = dispatch_queue_create(NETWORK_QUEUE.as_ptr(), std::ptr::null());
         if monitor.is_null() || queue.is_null() {
-            // Unknown then counts as mobile data: downloads ask or wait.
+            // Said here, as iOS never will: downloads ask or wait, and no
+            // one waits for its first word.
+            NETWORK_COST.set(true);
             return log::error!(
                 "iOS gave no way to watch the network; it is taken for mobile data"
             );

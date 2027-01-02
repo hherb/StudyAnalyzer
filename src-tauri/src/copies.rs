@@ -32,20 +32,33 @@ pub fn inboxes(home: &Path, identifier: &str) -> Vec<PathBuf> {
 /// Deletes the file `path` if it really lies inside one of `inboxes`; true
 /// when it was deleted. Links and `..` are followed first, so a path that
 /// only passes through an inbox to the user's own file is left alone, as is
-/// a folder. A deletion that fails is logged.
+/// a folder. With inboxes (on iOS), whatever is kept is logged with the
+/// reason, but for a file that is gone already.
 pub fn delete_copy(path: &Path, inboxes: &[PathBuf]) -> bool {
     if inboxes.is_empty() {
         return false;
     }
-    // Gone already, or unreadable: nothing to delete either way.
-    let Ok(real) = path.canonicalize() else {
-        return false;
+    let real = match path.canonicalize() {
+        Ok(real) => real,
+        // Gone already: nothing to delete.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
+        Err(e) => {
+            log::warn!(
+                "the copy {} cannot be reached, so it is kept: {e}",
+                path.display()
+            );
+            return false;
+        }
     };
     let inside = inboxes
         .iter()
         .filter_map(|inbox| inbox.canonicalize().ok())
         .any(|inbox| real.starts_with(inbox));
     if !inside || !real.is_file() {
+        log::warn!(
+            "{} is not a file in an inbox, so it is kept",
+            real.display()
+        );
         return false;
     }
     match std::fs::remove_file(&real) {

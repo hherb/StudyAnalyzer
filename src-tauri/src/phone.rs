@@ -15,9 +15,10 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::state::lock;
 
-/// Counts the work that must not be cut off (an answer, a PICO, a download):
-/// while there is any, the screen stays on, and work still running when the
-/// app leaves the front is given iOS's extra time to finish.
+/// Counts the commands that are running (an answer, a PICO, a download, and
+/// every other one that takes a while): while there is any, the screen stays
+/// on, and work still running when the app leaves the front is given iOS's
+/// extra time to finish.
 #[derive(Default)]
 pub struct Awake(AtomicUsize);
 
@@ -55,6 +56,7 @@ impl Awake {
 
 /// One piece of work counted in [`Awake`] until this is dropped, also when
 /// the work panics.
+#[must_use = "the device is kept awake only while this is held"]
 pub struct AwakeGuard<R: Runtime> {
     /// The app whose counter this work is counted in.
     app: AppHandle<R>,
@@ -129,13 +131,16 @@ impl NetworkCost {
     }
 
     /// Whether the network is expensive, waiting up to `wait` for iOS's
-    /// first word. Still unknown then: true, the careful answer.
+    /// first word. Still unknown then: true, the careful answer, and logged.
     pub fn expensive(&self, wait: Duration) -> bool {
         let (known, _) = self
             .said
             .wait_timeout_while(lock(&self.known), wait, |known| known.is_none())
             .unwrap_or_else(PoisonError::into_inner);
-        known.unwrap_or(true)
+        known.unwrap_or_else(|| {
+            log::warn!("iOS has not said what the network costs; it is taken for mobile data");
+            true
+        })
     }
 }
 

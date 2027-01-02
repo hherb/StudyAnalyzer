@@ -1960,7 +1960,7 @@ export const deleteApiKey = (provider: string) => invoke<void>("delete_api_key",
 export const modelWindow = (model: string) => invoke<number | null>("model_window", { model });
 /** The models `provider` offers, sorted, for Settings' model menu; every page read, nothing filtered out. */
 export const listModels = (provider: string) => invoke<string[]>("list_models", { provider });
-/** Whether the search model is downloaded, and its size. */
+/** Whether the search model is downloaded, its size, and whether the device is on mobile data. */
 export const embedderStatus = () => invoke<EmbedderStatus>("embedder_status");
 /**
  * Downloads (once) and loads the search model; progress arrives at `onProgress`. Without

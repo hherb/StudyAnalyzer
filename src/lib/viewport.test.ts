@@ -14,7 +14,8 @@ function fakeWindow(visual: { height: number; scale: number }, fills: boolean) {
   const w = {
     visualViewport: {
       ...visual,
-      addEventListener(_type: string, fit: () => void) {
+      addEventListener(type: string, fit: () => void) {
+        if (type !== "resize") return;
         seen.resize = (next) => {
           Object.assign(w.visualViewport, next);
           fit();
